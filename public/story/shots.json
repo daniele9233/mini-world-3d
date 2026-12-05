@@ -1,0 +1,151 @@
+{
+ "ricordo-fontana": {
+  "segments": [
+   {
+    "type": "orbit",
+    "duration": 3.4,
+    "blend": 1.5,
+    "ease": "sine.inOut",
+    "center": "player",
+    "relative": true,
+    "radius": [
+     3.1,
+     2.55
+    ],
+    "angle": [
+     150,
+     38
+    ],
+    "height": [
+     1.8,
+     1.52
+    ],
+    "look": "between",
+    "fov": [
+     40,
+     35
+    ]
+   },
+   {
+    "type": "orbit",
+    "duration": 16,
+    "blend": 0,
+    "ease": "none",
+    "center": "player",
+    "relative": true,
+    "radius": [
+     2.55,
+     2.3
+    ],
+    "angle": [
+     38,
+     24
+    ],
+    "height": [
+     1.52,
+     1.48
+    ],
+    "look": "between",
+    "fov": [
+     35,
+     32
+    ]
+   }
+  ]
+ },
+ "piazza-tour": {
+  "segments": [
+   {
+    "type": "crane",
+    "duration": 9,
+    "blend": 2,
+    "ease": "sine.inOut",
+    "base": [
+     5.5,
+     -10.5,
+     0
+    ],
+    "height": [
+     1.4,
+     6.5
+    ],
+    "look": [
+     0,
+     0.5,
+     1.2
+    ],
+    "fov": 42
+   },
+   {
+    "type": "orbit",
+    "duration": 16,
+    "blend": 2.5,
+    "ease": "none",
+    "center": [
+     0,
+     0.5,
+     1
+    ],
+    "radius": 9,
+    "angle": [
+     200,
+     320
+    ],
+    "height": 4.2,
+    "fov": 40
+   },
+   {
+    "type": "dolly",
+    "duration": 10,
+    "blend": 2.5,
+    "ease": "sine.inOut",
+    "path": [
+     [
+      -9,
+      6,
+      1.7
+     ],
+     [
+      -4,
+      7.5,
+      1.6
+     ],
+     [
+      2,
+      8.5,
+      1.8
+     ]
+    ],
+    "look": [
+     [
+      0,
+      0.5,
+      1.4
+     ],
+     [
+      3,
+      -2,
+      1.5
+     ]
+    ],
+    "fov": 38
+   },
+   {
+    "type": "focus",
+    "duration": 8,
+    "blend": 2.5,
+    "ease": "none",
+    "from": [
+     9.5,
+     -7.5,
+     1.6
+    ],
+    "look": "player",
+    "fov": [
+     34,
+     30
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,1054 @@
+{
+ "model": "gioia.glb",
+ "fps": 30,
+ "units": "metres",
+ "interpolation": "LINEAR (30 fps keys; one-shots that are not a whole number of frames have one extra key exactly at the end)",
+ "axes": {
+  "up": "+Y",
+  "forward": "+Z (the model faces +Z in glTF space)",
+  "left": "+X",
+  "bone_axis": "+Y of every joint points along the bone towards its child (Blender convention); knee and elbow hinge about local X"
+ },
+ "root": {
+  "node": "Gioia (scene root, identity) -> Hips",
+  "in_place": true,
+  "note": "No root motion: only Hips translates (vertical bob, small sway, and the move back onto the seat in the sit clips). Rotations on all 22 joints, translation on Hips only, no scale tracks."
+ },
+ "skeleton": {
+  "joints": [
+   "Hips",
+   "LeftUpLeg",
+   "LeftLeg",
+   "LeftFoot",
+   "LeftToeBase",
+   "RightUpLeg",
+   "RightLeg",
+   "RightFoot",
+   "RightToeBase",
+   "Spine",
+   "Spine1",
+   "Spine2",
+   "LeftShoulder",
+   "LeftArm",
+   "LeftForeArm",
+   "LeftHand",
+   "Neck",
+   "Head",
+   "RightShoulder",
+   "RightArm",
+   "RightForeArm",
+   "RightHand"
+  ],
+  "hips_height": 0.817,
+  "hip_joint_height": 0.791,
+  "knee_height": 0.4,
+  "ankle_height": {
+   "Left": 0.103,
+   "Right": 0.103
+  },
+  "toe_joint_height": 0.023,
+  "shoulder_height": 1.201,
+  "head_joint_height": 1.332,
+  "skull_top": 1.579,
+  "total_height": 1.725,
+  "shoe_length": 0.252,
+  "foot_width": 0.105,
+  "idle_feet": {
+   "Left": [
+    0.1,
+    0.03,
+    14.0
+   ],
+   "Right": [
+    -0.086,
+    -0.01,
+    -8.0
+   ],
+   "format": "x, z (m), toe-out yaw (deg) of the ankle projection on the ground"
+  }
+ },
+ "clips": {
+  "Idle": {
+   "duration": 7.0,
+   "loop": true,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      7.0
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      7.0
+     ]
+    ]
+   },
+   "note": "7 s loop: breathing (3.5 s), weight shift right->left->right with planted feet, small head glances. Its FIRST pose is the shared start/end pose of every one-shot.",
+   "first_pose": "Idle[0]",
+   "last_pose": "equals first (perfect loop)",
+   "measured": {
+    "Left": {
+     "slide_mm": 0.1,
+     "max_slide_speed_cm_s": 0.0,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "Right": {
+     "slide_mm": 0.1,
+     "max_slide_speed_cm_s": 0.0,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 7.8,
+      "knee_max_deg": 19.8,
+      "elbow_min_deg": 19.6
+     },
+     "Right": {
+      "knee_min_deg": 7.9,
+      "knee_max_deg": 19.3,
+      "elbow_min_deg": 19.6
+     }
+    },
+    "clearance_mm": {
+     "armL": 4.6,
+     "armR": 1.4,
+     "shin": 52.2,
+     "thigh": 8.3
+    }
+   }
+  },
+  "IdleLook": {
+   "duration": 6.4,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      6.4
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      6.4
+     ]
+    ]
+   },
+   "note": "one-shot variation of Idle: looks left, sweeps right, tucks a curl behind her right ear with the right hand.",
+   "first_pose": "Idle[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 0.2,
+     "max_slide_speed_cm_s": 0.1,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "Right": {
+     "slide_mm": 0.2,
+     "max_slide_speed_cm_s": 0.1,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 7.8,
+      "knee_max_deg": 19.7,
+      "elbow_min_deg": 19.7
+     },
+     "Right": {
+      "knee_min_deg": 7.8,
+      "knee_max_deg": 18.8,
+      "elbow_min_deg": 22.0
+     }
+    },
+    "clearance_mm": {
+     "armL": 3.4,
+     "armR": 4.5,
+     "headL": 457.3,
+     "headR": 27.2,
+     "shin": 52.0,
+     "thigh": 8.2
+    }
+   }
+  },
+  "Walk": {
+   "duration": 0.8667,
+   "loop": true,
+   "speed": 1.46,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      0.5
+     ]
+    ],
+    "Right": [
+     [
+      0.433,
+      0.933
+     ]
+    ]
+   },
+   "note": "1 cycle loop, left heel strike at t=0. Scale playback by (ground speed / speed) to avoid foot sliding.",
+   "first_pose": "own loop",
+   "last_pose": "equals first (perfect loop)",
+   "measured": {
+    "Left": {
+     "slide_mm": 9.0,
+     "max_slide_speed_cm_s": 6.9,
+     "sole_min_mm": -1.8,
+     "sole_max_while_planted_mm": 0.5
+    },
+    "Right": {
+     "slide_mm": 9.6,
+     "max_slide_speed_cm_s": 6.8,
+     "sole_min_mm": -1.7,
+     "sole_max_while_planted_mm": 0.9
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 5.5,
+      "knee_max_deg": 69.3,
+      "elbow_min_deg": 13.0
+     },
+     "Right": {
+      "knee_min_deg": 5.9,
+      "knee_max_deg": 69.3,
+      "elbow_min_deg": 13.0
+     }
+    },
+    "clearance_mm": {
+     "armL": 4.0,
+     "armR": 3.8,
+     "shin": 17.5,
+     "thigh": 6.2
+    }
+   }
+  },
+  "WalkBack": {
+   "duration": 1.0,
+   "loop": true,
+   "speed": 0.856,
+   "contacts": {
+    "Left": [
+     [
+      0.367,
+      1.0
+     ]
+    ],
+    "Right": [
+     [
+      0.867,
+      1.5
+     ]
+    ]
+   },
+   "note": "backward walk loop, toes land first. The ground moves towards +Z under her (she travels towards -Z).",
+   "first_pose": "own loop",
+   "last_pose": "equals first (perfect loop)",
+   "measured": {
+    "Left": {
+     "slide_mm": 5.4,
+     "max_slide_speed_cm_s": 74.8,
+     "sole_min_mm": -0.4,
+     "sole_max_while_planted_mm": 0.3
+    },
+    "Right": {
+     "slide_mm": 12.2,
+     "max_slide_speed_cm_s": 74.8,
+     "sole_min_mm": -0.4,
+     "sole_max_while_planted_mm": 0.2
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 5.8,
+      "knee_max_deg": 52.3,
+      "elbow_min_deg": 22.3
+     },
+     "Right": {
+      "knee_min_deg": 5.2,
+      "knee_max_deg": 52.3,
+      "elbow_min_deg": 22.3
+     }
+    },
+    "clearance_mm": {
+     "armL": 7.7,
+     "armR": 9.6,
+     "shin": 14.2,
+     "thigh": 6.3
+    }
+   }
+  },
+  "Run": {
+   "duration": 0.6667,
+   "loop": true,
+   "speed": 4.224,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      0.167
+     ]
+    ],
+    "Right": [
+     [
+      0.333,
+      0.5
+     ]
+    ]
+   },
+   "note": "relaxed run loop with flight phases, left foot strike at t=0.",
+   "first_pose": "own loop",
+   "last_pose": "equals first (perfect loop)",
+   "measured": {
+    "Left": {
+     "slide_mm": 12.4,
+     "max_slide_speed_cm_s": 22.0,
+     "sole_min_mm": -7.4,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "Right": {
+     "slide_mm": 10.9,
+     "max_slide_speed_cm_s": 21.8,
+     "sole_min_mm": -7.3,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 9.9,
+      "knee_max_deg": 101.3,
+      "elbow_min_deg": 70.1
+     },
+     "Right": {
+      "knee_min_deg": 10.1,
+      "knee_max_deg": 101.3,
+      "elbow_min_deg": 70.1
+     }
+    },
+    "clearance_mm": {
+     "armL": 6.4,
+     "armR": 4.8,
+     "shin": 23.4,
+     "thigh": 6.7
+    }
+   }
+  },
+  "JumpStart": {
+   "duration": 0.25,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      0.167
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      0.167
+     ]
+    ]
+   },
+   "note": "crouch, push, take-off. Apply the vertical jump impulse at takeoff_s (feet leave the ground there). Ends on JumpLoop first pose.",
+   "first_pose": "Idle[0]",
+   "last_pose": "JumpLoop[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 6.3,
+     "max_slide_speed_cm_s": 17.9,
+     "sole_min_mm": -4.8,
+     "sole_max_while_planted_mm": 0.8
+    },
+    "Right": {
+     "slide_mm": 5.7,
+     "max_slide_speed_cm_s": 17.6,
+     "sole_min_mm": -7.5,
+     "sole_max_while_planted_mm": 1.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 19.7,
+      "knee_max_deg": 59.9,
+      "elbow_min_deg": 19.7
+     },
+     "Right": {
+      "knee_min_deg": 10.4,
+      "knee_max_deg": 58.5,
+      "elbow_min_deg": 22.0
+     }
+    },
+    "clearance_mm": {
+     "armL": 8.3,
+     "armR": 6.3,
+     "shin": 62.8,
+     "thigh": 8.7
+    }
+   },
+   "takeoff_s": 0.2
+  },
+  "JumpLoop": {
+   "duration": 0.8,
+   "loop": true,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [],
+    "Right": []
+   },
+   "note": "airborne loop (legs slightly reaching down, feet 3-7 cm above the root). Start and end pose of the jump chain.",
+   "first_pose": "JumpLoop[0]",
+   "last_pose": "equals first (perfect loop)",
+   "measured": {
+    "Left": {
+     "planted": false,
+     "min_sole_mm_air": 32.1
+    },
+    "Right": {
+     "planted": false,
+     "min_sole_mm_air": 0.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 41.6,
+      "knee_max_deg": 53.5,
+      "elbow_min_deg": 39.9
+     },
+     "Right": {
+      "knee_min_deg": 20.6,
+      "knee_max_deg": 32.5,
+      "elbow_min_deg": 37.4
+     }
+    },
+    "clearance_mm": {
+     "armL": 58.9,
+     "armR": 36.7,
+     "shin": 200.0,
+     "thigh": 8.5
+    }
+   }
+  },
+  "Land": {
+   "duration": 0.45,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.033,
+      0.45
+     ]
+    ],
+    "Right": [
+     [
+      0.033,
+      0.45
+     ]
+    ]
+   },
+   "note": "starts on JumpLoop first pose, toes touch at touchdown_s, absorbs and settles on Idle first pose. Play it when the capsule hits the ground.",
+   "first_pose": "JumpLoop[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 3.9,
+     "max_slide_speed_cm_s": 10.8,
+     "sole_min_mm": -2.3,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "Right": {
+     "slide_mm": 5.0,
+     "max_slide_speed_cm_s": 9.1,
+     "sole_min_mm": -2.5,
+     "sole_max_while_planted_mm": 5.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 10.6,
+      "knee_max_deg": 67.3,
+      "elbow_min_deg": 19.3
+     },
+     "Right": {
+      "knee_min_deg": 4.6,
+      "knee_max_deg": 66.2,
+      "elbow_min_deg": 21.6
+     }
+    },
+    "clearance_mm": {
+     "armL": 6.6,
+     "armR": 7.2,
+     "shin": 61.8,
+     "thigh": 8.5
+    }
+   },
+   "touchdown_s": 0.033
+  },
+  "TurnLeft": {
+   "duration": 0.6,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      0.033
+     ],
+     [
+      0.267,
+      0.6
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      0.267
+     ],
+     [
+      0.533,
+      0.6
+     ]
+    ]
+   },
+   "note": "90 deg stepping turn to her left. The clip contains only the body mechanics: the ENGINE must rotate the root by root_yaw (deg) over the clip, yaw(t)=+90*smoothstep(t/0.6), smoothstep(s)=s*s*(3-2*s). With that curve the feet stay planted.",
+   "first_pose": "Idle[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 4.4,
+     "max_slide_speed_cm_s": 8.1,
+     "sole_min_mm": -0.6,
+     "sole_max_while_planted_mm": 0.4
+    },
+    "Right": {
+     "slide_mm": 15.8,
+     "max_slide_speed_cm_s": 13.5,
+     "sole_min_mm": -0.5,
+     "sole_max_while_planted_mm": 0.8
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 4.6,
+      "knee_max_deg": 52.0,
+      "elbow_min_deg": 19.7
+     },
+     "Right": {
+      "knee_min_deg": 6.4,
+      "knee_max_deg": 48.4,
+      "elbow_min_deg": 22.0
+     }
+    },
+    "clearance_mm": {
+     "armL": 8.3,
+     "armR": 6.3,
+     "shin": 52.9,
+     "thigh": 8.7
+    }
+   },
+   "root_yaw": {
+    "curve": "+90 * smoothstep(t / 0.6)",
+    "times": [
+     0.0,
+     0.0333,
+     0.0667,
+     0.1,
+     0.1333,
+     0.1667,
+     0.2,
+     0.2333,
+     0.2667,
+     0.3,
+     0.3333,
+     0.3667,
+     0.4,
+     0.4333,
+     0.4667,
+     0.5,
+     0.5333,
+     0.5667,
+     0.6
+    ],
+    "deg": [
+     0.0,
+     0.802,
+     3.086,
+     6.667,
+     11.358,
+     16.975,
+     23.333,
+     30.247,
+     37.531,
+     45.0,
+     52.469,
+     59.753,
+     66.667,
+     73.025,
+     78.642,
+     83.333,
+     86.914,
+     89.198,
+     90.0
+    ]
+   }
+  },
+  "TurnRight": {
+   "duration": 0.6,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      0.3
+     ],
+     [
+      0.533,
+      0.6
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      0.1
+     ],
+     [
+      0.3,
+      0.6
+     ]
+    ]
+   },
+   "note": "as TurnLeft, to her right: yaw(t)=-90*smoothstep(t/0.6). The right foot steps first (her weight starts on the right leg).",
+   "first_pose": "Idle[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 19.7,
+     "max_slide_speed_cm_s": 21.2,
+     "sole_min_mm": -0.5,
+     "sole_max_while_planted_mm": 0.4
+    },
+    "Right": {
+     "slide_mm": 4.4,
+     "max_slide_speed_cm_s": 38.8,
+     "sole_min_mm": -1.2,
+     "sole_max_while_planted_mm": 1.5
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 12.4,
+      "knee_max_deg": 55.1,
+      "elbow_min_deg": 19.7
+     },
+     "Right": {
+      "knee_min_deg": 4.6,
+      "knee_max_deg": 48.6,
+      "elbow_min_deg": 22.0
+     }
+    },
+    "clearance_mm": {
+     "armL": 8.3,
+     "armR": 6.3,
+     "shin": 35.5,
+     "thigh": 8.7
+    }
+   },
+   "root_yaw": {
+    "curve": "-90 * smoothstep(t / 0.6)",
+    "times": [
+     0.0,
+     0.0333,
+     0.0667,
+     0.1,
+     0.1333,
+     0.1667,
+     0.2,
+     0.2333,
+     0.2667,
+     0.3,
+     0.3333,
+     0.3667,
+     0.4,
+     0.4333,
+     0.4667,
+     0.5,
+     0.5333,
+     0.5667,
+     0.6
+    ],
+    "deg": [
+     -0.0,
+     -0.802,
+     -3.086,
+     -6.667,
+     -11.358,
+     -16.975,
+     -23.333,
+     -30.247,
+     -37.531,
+     -45.0,
+     -52.469,
+     -59.753,
+     -66.667,
+     -73.025,
+     -78.642,
+     -83.333,
+     -86.914,
+     -89.198,
+     -90.0
+    ]
+   }
+  },
+  "SitDown": {
+   "duration": 1.1,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      1.1
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      1.1
+     ]
+    ]
+   },
+   "note": "sits on a seat behind her: seat top 0.45 m, seat FRONT EDGE 0.15 m behind the root origin (z=-0.15, local space), seat at least 0.32 m deep; the hips end 0.305 m behind the root. Feet stay on the idle footprints. Ends on SitIdle first pose.",
+   "first_pose": "Idle[0]",
+   "last_pose": "SitIdle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 5.4,
+     "max_slide_speed_cm_s": 2.7,
+     "sole_min_mm": -0.2,
+     "sole_max_while_planted_mm": 0.3
+    },
+    "Right": {
+     "slide_mm": 5.8,
+     "max_slide_speed_cm_s": 2.9,
+     "sole_min_mm": -0.2,
+     "sole_max_while_planted_mm": 0.4
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 19.7,
+      "knee_max_deg": 79.1,
+      "elbow_min_deg": 10.7
+     },
+     "Right": {
+      "knee_min_deg": 10.4,
+      "knee_max_deg": 86.5,
+      "elbow_min_deg": 10.7
+     }
+    },
+    "clearance_mm": {
+     "armL": -5.2,
+     "armR": 5.2,
+     "shin": 47.2,
+     "thigh": 6.1
+    }
+   },
+   "seat": {
+    "height": 0.45,
+    "front_edge_z": -0.15,
+    "min_depth": 0.32,
+    "hips_z_seated": -0.305
+   }
+  },
+  "SitIdle": {
+   "duration": 5.0,
+   "loop": true,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      5.0
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      5.0
+     ]
+    ]
+   },
+   "note": "5 s seated loop (same seat placement). Heels lifted: she rests on the balls of her feet because a 45 cm seat is high for her legs.",
+   "first_pose": "SitIdle[0]",
+   "last_pose": "equals first (perfect loop)",
+   "measured": {
+    "Left": {
+     "slide_mm": 0.9,
+     "max_slide_speed_cm_s": 0.1,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": -0.0
+    },
+    "Right": {
+     "slide_mm": 0.4,
+     "max_slide_speed_cm_s": 0.1,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": -0.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 77.6,
+      "knee_max_deg": 77.9,
+      "elbow_min_deg": 10.7
+     },
+     "Right": {
+      "knee_min_deg": 85.1,
+      "knee_max_deg": 85.6,
+      "elbow_min_deg": 10.7
+     }
+    },
+    "clearance_mm": {
+     "armL": 5.2,
+     "armR": 5.8,
+     "shin": 45.6,
+     "thigh": 6.0
+    }
+   },
+   "seat": {
+    "height": 0.45,
+    "front_edge_z": -0.15,
+    "min_depth": 0.32,
+    "hips_z_seated": -0.305
+   }
+  },
+  "StandUp": {
+   "duration": 0.9,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      0.9
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      0.9
+     ]
+    ]
+   },
+   "note": "from SitIdle first pose back to Idle first pose, hands push on the thighs.",
+   "first_pose": "SitIdle[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 6.3,
+     "max_slide_speed_cm_s": 3.0,
+     "sole_min_mm": -0.2,
+     "sole_max_while_planted_mm": 0.1
+    },
+    "Right": {
+     "slide_mm": 6.6,
+     "max_slide_speed_cm_s": 3.7,
+     "sole_min_mm": -0.3,
+     "sole_max_while_planted_mm": 0.3
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 18.0,
+      "knee_max_deg": 77.7,
+      "elbow_min_deg": 10.7
+     },
+     "Right": {
+      "knee_min_deg": 7.3,
+      "knee_max_deg": 85.2,
+      "elbow_min_deg": 10.7
+     }
+    },
+    "clearance_mm": {
+     "armL": -8.5,
+     "armR": 5.9,
+     "shin": 39.0,
+     "thigh": 5.7
+    }
+   },
+   "seat": {
+    "height": 0.45,
+    "front_edge_z": -0.15,
+    "min_depth": 0.32,
+    "hips_z_seated": -0.305
+   }
+  },
+  "Wave": {
+   "duration": 2.2,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      2.2
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      2.2
+     ]
+    ]
+   },
+   "note": "friendly wave with the right arm, three waves.",
+   "first_pose": "Idle[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 0.1,
+     "max_slide_speed_cm_s": 0.0,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "Right": {
+     "slide_mm": 0.1,
+     "max_slide_speed_cm_s": 0.0,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 17.1,
+      "knee_max_deg": 19.7,
+      "elbow_min_deg": 19.7
+     },
+     "Right": {
+      "knee_min_deg": 10.4,
+      "knee_max_deg": 15.3,
+      "elbow_min_deg": 22.0
+     }
+    },
+    "clearance_mm": {
+     "armL": 6.4,
+     "armR": 3.1,
+     "headL": 456.9,
+     "headR": 93.8,
+     "shin": 58.6,
+     "thigh": 8.6
+    }
+   }
+  },
+  "Interact": {
+   "duration": 1.6,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      1.6
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      1.6
+     ]
+    ]
+   },
+   "note": "right hand reaches forward to chest height (about x=-0.08, y=1.07, z=+0.43 m in local space) and presses lightly while she looks at it.",
+   "first_pose": "Idle[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 0.0,
+     "max_slide_speed_cm_s": 0.0,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "Right": {
+     "slide_mm": 0.1,
+     "max_slide_speed_cm_s": 0.0,
+     "sole_min_mm": -0.0,
+     "sole_max_while_planted_mm": 0.0
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 19.6,
+      "knee_max_deg": 20.1,
+      "elbow_min_deg": 19.7
+     },
+     "Right": {
+      "knee_min_deg": 7.8,
+      "knee_max_deg": 10.8,
+      "elbow_min_deg": 22.0
+     }
+    },
+    "clearance_mm": {
+     "armL": 7.7,
+     "armR": 6.3,
+     "shin": 62.4,
+     "thigh": 8.6
+    }
+   }
+  },
+  "Happy": {
+   "duration": 2.0,
+   "loop": false,
+   "speed": 0.0,
+   "contacts": {
+    "Left": [
+     [
+      0.0,
+      2.0
+     ]
+    ],
+    "Right": [
+     [
+      0.0,
+      2.0
+     ]
+    ]
+   },
+   "note": "two small joyful bounces on the balls of the feet with the hands together at the chest.",
+   "first_pose": "Idle[0]",
+   "last_pose": "Idle[0]",
+   "measured": {
+    "Left": {
+     "slide_mm": 11.7,
+     "max_slide_speed_cm_s": 4.0,
+     "sole_min_mm": -0.3,
+     "sole_max_while_planted_mm": 1.0
+    },
+    "Right": {
+     "slide_mm": 15.4,
+     "max_slide_speed_cm_s": 5.0,
+     "sole_min_mm": -0.8,
+     "sole_max_while_planted_mm": 2.5
+    },
+    "joints": {
+     "Left": {
+      "knee_min_deg": 11.0,
+      "knee_max_deg": 34.7,
+      "elbow_min_deg": 19.7
+     },
+     "Right": {
+      "knee_min_deg": 4.6,
+      "knee_max_deg": 32.1,
+      "elbow_min_deg": 22.0
+     }
+    },
+    "clearance_mm": {
+     "armL": -11.2,
+     "armR": -11.6,
+     "hands": -9.1,
+     "shin": 58.1,
+     "thigh": 8.3
+    }
+   }
+  }
+ },
+ "measurement_method": "Evaluated from gioia.glb itself at 120 Hz like three.js (linear translation, slerp rotation, inverse bind matrices) on the real shoe soles. speed = mean travel speed of the planted sole during mid-stance. contacts = authored plant intervals, verified by sole height (loops: an interval crossing the loop seam is written [start, end + duration]). slide_mm = worst per-contact integral of the horizontal motion of the sole vertices that stay within 1.5 mm of the ground on two consecutive samples, relative to the ground moving at `speed` (rolling over heel, ball and toe counts as 0). sole_min/max = lowest sole point while planted. knee/elbow angles = angle between the bone vectors (rest pose: knee 8.8, elbow 8.5). clearance_mm = signed distance (winding number) of sleeve/forearm/hand vertices to torso+thighs, every 3rd key; negative = inside."
+}

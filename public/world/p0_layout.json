@@ -1,0 +1,112 @@
+{
+ "R": 90.0,
+ "portion": "P0",
+ "sectors": [
+  "corralejo",
+  "riserva_1",
+  "riserva_2",
+  "riserva_3",
+  "riserva_4"
+ ],
+ "parts": {
+  "calle_geranio": {
+   "centre": [
+    94.47,
+    -128.69
+   ]
+  },
+  "av_carmen": {
+   "centre": [
+    58.16,
+    -152.77
+   ]
+  },
+  "calle_iglesia": {
+   "centre": [
+    22.44,
+    -175.48
+   ]
+  },
+  "av_maritima": {
+   "centre": [
+    26.18,
+    -176.75
+   ]
+  },
+  "dune": {
+   "centre": [
+    15.15,
+    -110.04
+   ]
+  }
+ },
+ "reserved": {
+  "riserva_1": {
+   "centre": [
+    -9.76,
+    111.57
+   ],
+   "entry": [
+    -7.41,
+    84.68
+   ]
+  },
+  "riserva_2": {
+   "centre": [
+    -96.99,
+    56.0
+   ],
+   "entry": [
+    -73.61,
+    42.5
+   ]
+  },
+  "riserva_3": {
+   "centre": [
+    -105.25,
+    -38.31
+   ],
+   "entry": [
+    -79.87,
+    -29.07
+   ]
+  },
+  "riserva_4": {
+   "centre": [
+    96.99,
+    56.0
+   ],
+   "entry": [
+    73.61,
+    42.5
+   ]
+  }
+ },
+ "spots": {
+  "tapas_oscar": [
+   38.95,
+   -179.3
+  ],
+  "clock": [
+   61.41,
+   -132.45
+  ],
+  "cove": [
+   90.9,
+   -173.22
+  ],
+  "ring": [
+   10.88,
+   -118.62
+  ],
+  "dune_road_start": [
+   21.0,
+   -66.79
+  ],
+  "roundabout": [
+   47.59,
+   -139.61
+  ]
+ },
+ "note": "Pole-chart coordinates (m): x east, y north, as look.mjs cams.json and the dev teleport."
+}

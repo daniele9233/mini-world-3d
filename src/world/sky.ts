@@ -1,0 +1,26 @@
+// Sky dome: gradient that follows the local up of the camera, sun glow, painterly clouds, stars and moon.
+import * as THREE from 'three';
+import { U } from './atmosphere';
+
+const VS = /* glsl */ `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`;
+const FS = /* glsl */ `precision highp float; varying vec3 vD; uniform vec3 uZenith,uMid,uHorizon,uSunGlow,uSunDir,uCloud,uCloudSh,uUp,uMoonDir; uniform float uSunDisc,uStars,uTime,uNightK,uDip;
+float h3(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p += dot(p, p.yxz+33.33); return fract((p.x+p.y)*p.z); }
+float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*n3(p); p=p*2.03+vec3(7.1,3.3,1.7); a*=.5; } return s; }
+void main(){ vec3 d = normalize(vD); float e = dot(d, uUp) + uDip; float sd = dot(d, uSunDir);
+  vec3 c = mix(uMid, uZenith, smoothstep(.05, .75, e)); float warm = pow(clamp(sd*.5+.5,0.,1.), 2.2); vec3 hz = mix(mix(uMid, uHorizon, .45), uHorizon, warm); c = mix(hz, c, smoothstep(-.02, .34 + .16*warm, e)); c = mix(c, hz*.82, smoothstep(0., -.5, e));
+  c += uSunGlow*(pow(max(sd,0.), 6.)*.18 + pow(max(sd,0.), 40.)*.30 + pow(max(sd,0.), 400.)*.9*uSunDisc);
+  if(e > -.12){ vec3 t = normalize(cross(abs(uUp.x)<.9?vec3(1,0,0):vec3(0,0,1), uUp)), b = cross(uUp, t); float ee = max(e + .16, .06); vec2 q = vec2(dot(d,t), dot(d,b))/ee; float far = smoothstep(.0, .16, e+.06);
+    vec3 p = vec3(q*.55 + uTime*.0022, 0.); float w = fbm(p*1.1 + 3.); float f = fbm(p*vec3(1.2,.85,1.) + w*1.4); float big = fbm(p*.45 + 11.); float cov = smoothstep(.50, .74, f*.72 + big*.42); float f2 = fbm(p*vec3(1.2,.85,1.) + w*1.4 + vec3(dot(uSunDir,t), dot(uSunDir,b), 0.)*.16);
+    float lit = clamp(.55 + (f - f2)*3.2, 0., 1.); float th = smoothstep(.55, .95, f*.72 + big*.42); vec3 cc = mix(uCloudSh, uCloud, lit*.75 + .25*warm); cc += uSunGlow*pow(max(sd,0.), 8.)*(1.-th)*.5; c = mix(c, cc, cov*far*.86);
+    float ci = smoothstep(.52,.80, fbm(vec3(q.x*.35+uTime*.0011, q.y*1.6, 5.))); c = mix(c, mix(uMid, uCloud, .6), ci*.22*far*(1.-cov)); }
+  if(uStars > .01){ vec3 g = d*170.; vec3 id = floor(g); float r = h3(id); if(r > .985){ vec3 o = fract(g)-.5; float s = smoothstep(.34, .0, length(o)); c += vec3(.9,.95,1.1)*s*(r-.985)*66.*uStars*(.65+.35*sin(uTime*(1.+r*3.)+r*90.))*smoothstep(-.05,.25,e); }
+    float md = dot(d, uMoonDir); float disc = smoothstep(.99925,.9994,md); c += vec3(.75,.82,1.)*(disc*(.75+.25*n3(d*90.)) + pow(max(md,0.),300.)*.18 + pow(max(md,0.),24.)*.05)*uNightK*1.6; }
+  gl_FragColor = vec4(c, 1.); }`;
+
+export function makeSky(): { mesh: THREE.Mesh; update: (cam: THREE.Camera) => void } {
+  const up = { value: new THREE.Vector3(0, 1, 0) }, dip = { value: 0.12 };
+  const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, uniforms: { ...U, uUp: up, uDip: dip } });
+  const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 5), mat); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.name = 'sky';
+  const cu = new THREE.Vector3(); return { mesh, update: cam => { const r = cam.position.length(), far = THREE.MathUtils.smoothstep(r, 115, 170); up.value.copy(cam.position).normalize(); cu.set(0, 1, 0).applyQuaternion(cam.quaternion); up.value.lerp(cu, far).normalize(); dip.value = 0.13 + far * 0.55; } };
+}

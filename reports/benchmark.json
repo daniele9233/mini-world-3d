@@ -1,0 +1,276 @@
+{
+ "date": "2026-12-02T17:52:54.023Z",
+ "seconds": 8,
+ "results": [
+  {
+   "size": "1920x1080",
+   "preset": "cinematic",
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 SUPER (0x00002702) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "walk": {
+    "fps": 82.9,
+    "avg": 12.06,
+    "p50": 13.4,
+    "p95": 16.5,
+    "p99": 17.1,
+    "max": 17.7,
+    "frames": 600,
+    "drawCalls": 361,
+    "triangles": 12859140,
+    "geometries": 298,
+    "textures": 86,
+    "programs": 43,
+    "dpr": 1.25,
+    "size": [
+     1920,
+     1080
+    ],
+    "heap": 216799041
+   },
+   "space": {
+    "fps": 127.5,
+    "avg": 7.84,
+    "p50": 7,
+    "p95": 14.6,
+    "p99": 16,
+    "max": 19.1,
+    "frames": 511,
+    "drawCalls": 550,
+    "triangles": 14511602,
+    "geometries": 298,
+    "textures": 86,
+    "programs": 43,
+    "dpr": 1.25,
+    "size": [
+     1920,
+     1080
+    ],
+    "heap": 219811729
+   }
+  },
+  {
+   "size": "1920x1080",
+   "preset": "high",
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 SUPER (0x00002702) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "walk": {
+    "fps": 128.6,
+    "avg": 7.77,
+    "p50": 7,
+    "p95": 11.1,
+    "p99": 13,
+    "max": 13.3,
+    "frames": 600,
+    "drawCalls": 362,
+    "triangles": 12859141,
+    "geometries": 298,
+    "textures": 88,
+    "programs": 44,
+    "dpr": 1,
+    "size": [
+     1920,
+     1080
+    ],
+    "heap": 216949422
+   },
+   "space": {
+    "fps": 76.5,
+    "avg": 13.08,
+    "p50": 13.1,
+    "p95": 13.9,
+    "p99": 14,
+    "max": 14.7,
+    "frames": 307,
+    "drawCalls": 551,
+    "triangles": 14511603,
+    "geometries": 298,
+    "textures": 88,
+    "programs": 44,
+    "dpr": 1,
+    "size": [
+     1920,
+     1080
+    ],
+    "heap": 215935386
+   }
+  },
+  {
+   "size": "1920x1080",
+   "preset": "balanced",
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 SUPER (0x00002702) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "walk": {
+    "fps": 136.3,
+    "avg": 7.34,
+    "p50": 7,
+    "p95": 9.4,
+    "p99": 10.2,
+    "max": 10.6,
+    "frames": 600,
+    "drawCalls": 347,
+    "triangles": 12710750,
+    "geometries": 297,
+    "textures": 73,
+    "programs": 37,
+    "dpr": 0.85,
+    "size": [
+     1920,
+     1080
+    ],
+    "heap": 224477403
+   },
+   "space": {
+    "fps": 96,
+    "avg": 10.42,
+    "p50": 10.4,
+    "p95": 11.2,
+    "p99": 11.6,
+    "max": 12.9,
+    "frames": 385,
+    "drawCalls": 499,
+    "triangles": 14346868,
+    "geometries": 297,
+    "textures": 73,
+    "programs": 37,
+    "dpr": 0.85,
+    "size": [
+     1920,
+     1080
+    ],
+    "heap": 221385099
+   }
+  },
+  {
+   "size": "2560x1440",
+   "preset": "cinematic",
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 SUPER (0x00002702) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "walk": {
+    "fps": 51.8,
+    "avg": 19.31,
+    "p50": 19.3,
+    "p95": 21.2,
+    "p99": 21.6,
+    "max": 22.5,
+    "frames": 415,
+    "drawCalls": 361,
+    "triangles": 12859140,
+    "geometries": 298,
+    "textures": 86,
+    "programs": 43,
+    "dpr": 1.25,
+    "size": [
+     2560,
+     1440
+    ],
+    "heap": 345133498
+   },
+   "space": {
+    "fps": 112.4,
+    "avg": 8.9,
+    "p50": 8.9,
+    "p95": 9.3,
+    "p99": 9.5,
+    "max": 10.2,
+    "frames": 451,
+    "drawCalls": 550,
+    "triangles": 14511602,
+    "geometries": 298,
+    "textures": 86,
+    "programs": 43,
+    "dpr": 1.25,
+    "size": [
+     2560,
+     1440
+    ],
+    "heap": 333331030
+   }
+  },
+  {
+   "size": "2560x1440",
+   "preset": "high",
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 SUPER (0x00002702) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "walk": {
+    "fps": 144,
+    "avg": 6.95,
+    "p50": 6.9,
+    "p95": 7.1,
+    "p99": 7.2,
+    "max": 7.3,
+    "frames": 600,
+    "drawCalls": 362,
+    "triangles": 12859141,
+    "geometries": 298,
+    "textures": 88,
+    "programs": 44,
+    "dpr": 1,
+    "size": [
+     2560,
+     1440
+    ],
+    "heap": 318647405
+   },
+   "space": {
+    "fps": 144,
+    "avg": 6.95,
+    "p50": 6.9,
+    "p95": 7.1,
+    "p99": 7.2,
+    "max": 7.3,
+    "frames": 577,
+    "drawCalls": 551,
+    "triangles": 14511603,
+    "geometries": 298,
+    "textures": 88,
+    "programs": 44,
+    "dpr": 1,
+    "size": [
+     2560,
+     1440
+    ],
+    "heap": 320568945
+   }
+  },
+  {
+   "size": "2560x1440",
+   "preset": "balanced",
+   "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 SUPER (0x00002702) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "walk": {
+    "fps": 144,
+    "avg": 6.95,
+    "p50": 6.9,
+    "p95": 7.1,
+    "p99": 7.1,
+    "max": 7.5,
+    "frames": 600,
+    "drawCalls": 347,
+    "triangles": 12710750,
+    "geometries": 297,
+    "textures": 73,
+    "programs": 37,
+    "dpr": 0.85,
+    "size": [
+     2560,
+     1440
+    ],
+    "heap": 345408786
+   },
+   "space": {
+    "fps": 144,
+    "avg": 6.95,
+    "p50": 6.9,
+    "p95": 7.1,
+    "p99": 7.2,
+    "max": 7.9,
+    "frames": 577,
+    "drawCalls": 499,
+    "triangles": 14346868,
+    "geometries": 297,
+    "textures": 73,
+    "programs": 37,
+    "dpr": 0.85,
+    "size": [
+     2560,
+     1440
+    ],
+    "heap": 341266342
+   }
+  }
+ ]
+}

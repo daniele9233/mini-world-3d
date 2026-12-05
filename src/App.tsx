@@ -1,0 +1,68 @@
+import { Canvas } from '@react-three/fiber';
+import { Suspense } from 'react';
+import { BasicShadowMap } from 'three';
+import { AudioSystem } from './audio/AudioSystem';
+import { CameraRig } from './camera/CameraRig';
+import { Gioia } from './characters/Gioia';
+import { useAdaptiveDpr } from './components/AdaptiveDpr';
+import { DevHooks } from './components/DevHooks';
+import { setDone } from './components/loading';
+import { WorldBridge } from './components/WorldBridge';
+import { WorldInspector3D } from './components/WorldInspector3D';
+import { InputBinder } from './interactions/InputBinder';
+import { PhysicsWorld } from './physics/PhysicsWorld';
+import { installSoftShadows } from './shaders/olw';
+import { Director } from './story/DirectorSystem';
+import { useGame } from './store/game';
+import { Hints, Prompt, AreaName, MuteMark, ViewBar } from './ui/Hud';
+import { InspectorPanel } from './ui/InspectorPanel';
+import { MemoryCard } from './ui/MemoryCard';
+import { Pause } from './ui/Pause';
+import { Perf } from './ui/Perf';
+import { FlyInHint, Loading, Title } from './ui/Screens';
+import { Touch } from './ui/Touch';
+
+// Soft shadows of the world (PCSS on the basic depth map): before the first shader is compiled.
+installSoftShadows(1);
+
+const SHADOWS = { type: BasicShadowMap } as const;
+const GL = { antialias: false, powerPreference: 'high-performance', stencil: false, alpha: false } as const;
+const CAMERA = { fov: 46, near: 0.08, far: 1200, position: [0, 380, 0] as [number, number, number] };
+
+export function App() {
+  useAdaptiveDpr();
+  const dpr = useGame((s) => s.dpr);
+  return (
+    <>
+      <Canvas shadows={SHADOWS} dpr={dpr} gl={GL} camera={CAMERA} frameloop="always" tabIndex={0} aria-label="Il nostro piccolo mondo">
+        <Suspense fallback={null}>
+          <PhysicsWorld onReady={() => setDone('physics')}>
+            <Gioia />
+          </PhysicsWorld>
+        </Suspense>
+        <WorldBridge />
+        <CameraRig />
+        <Director />
+        <AudioSystem />
+        <InputBinder />
+        <DevHooks />
+        {import.meta.env.DEV && <WorldInspector3D />}
+      </Canvas>
+      <div className="ui">
+        <Title />
+        <FlyInHint />
+        <Hints />
+        <ViewBar />
+        <Prompt />
+        <AreaName />
+        <MuteMark />
+        <Touch />
+        {import.meta.env.DEV && <InspectorPanel />}
+      </div>
+      <MemoryCard />
+      <Pause />
+      <Perf />
+      <Loading />
+    </>
+  );
+}

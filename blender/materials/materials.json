@@ -1,0 +1,421 @@
+{
+ "_doc": {
+  "fam": "none",
+  "text": "Single source of truth for Blender preview and web shaders. set=texture set, uv=tiles per metre, rough/metal multipliers, n=normal strength, fam=shader family, neutral=1 when albedo is tint*tex*2, m=meaning of tint alpha."
+ },
+ "PLASTER": {
+  "fam": "plaster",
+  "set": "plaster",
+  "uv": 0.4,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "damage"
+ },
+ "STONE": {
+  "fam": "std",
+  "set": "travertine",
+  "uv": 0.8,
+  "rough": 1.0,
+  "n": 0.8,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "STONEFINE": {
+  "fam": "std",
+  "set": "stonefine",
+  "uv": 1.1,
+  "rough": 0.95,
+  "n": 0.8,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "COBBLE": {
+  "fam": "std",
+  "set": "stonefine",
+  "uv": 2.2,
+  "rough": 0.82,
+  "n": 0.9,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "BLOCKS": {
+  "fam": "std",
+  "set": "blocks",
+  "uv": 0.42,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "RUBBLE": {
+  "fam": "std",
+  "set": "rubble",
+  "uv": 0.55,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "DRYSTONE": {
+  "fam": "std",
+  "set": "drystone",
+  "uv": 0.55,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "BRICK": {
+  "fam": "std",
+  "set": "brick",
+  "uv": 0.45,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "ROOF": {
+  "fam": "std",
+  "set": "plaster",
+  "uv": 1.3,
+  "rough": 1.05,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "TERRACOTTA": {
+  "fam": "std",
+  "set": "plaster",
+  "uv": 1.0,
+  "rough": 0.95,
+  "n": 0.8,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "WOODPAINT": {
+  "fam": "std",
+  "set": "woodpaint",
+  "uv": 1.1,
+  "rough": 0.8,
+  "n": 0.8,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "WOOD": {
+  "fam": "std",
+  "set": "wood",
+  "uv": 1.0,
+  "rough": 0.9,
+  "n": 0.8,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "PLANKS": {
+  "fam": "std",
+  "set": "planks",
+  "uv": 0.7,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "IRON": {
+  "fam": "std",
+  "set": "metal",
+  "uv": 1.2,
+  "rough": 0.75,
+  "n": 0.5,
+  "neutral": 1,
+  "metal": 0.55,
+  "m": "dirt"
+ },
+ "METAL": {
+  "fam": "std",
+  "set": "metal",
+  "uv": 1.0,
+  "rough": 0.7,
+  "n": 0.4,
+  "neutral": 1,
+  "metal": 0.9,
+  "m": "dirt"
+ },
+ "BRASS": {
+  "fam": "flat",
+  "rough": 0.32,
+  "metal": 1.0,
+  "m": "dirt"
+ },
+ "CERAMIC": {
+  "fam": "flat",
+  "rough": 0.28,
+  "metal": 0.0,
+  "m": "dirt"
+ },
+ "PAPER": {
+  "fam": "flat",
+  "rough": 0.85,
+  "metal": 0.0,
+  "m": "dirt"
+ },
+ "FOOD": {
+  "fam": "flat",
+  "rough": 0.42,
+  "metal": 0.0,
+  "m": "dirt"
+ },
+ "FABRIC": {
+  "fam": "leaf",
+  "set": "linen",
+  "uv": 1.6,
+  "rough": 1.0,
+  "n": 0.6,
+  "neutral": 1,
+  "ds": 1,
+  "trans": 0.35,
+  "m": "wind"
+ },
+ "WICKER": {
+  "fam": "std",
+  "set": "linen",
+  "uv": 3.0,
+  "rough": 0.8,
+  "n": 1.2,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "WINDOW": {
+  "fam": "window",
+  "rough": 0.08,
+  "metal": 0.0,
+  "m": "lit"
+ },
+ "GLASS": {
+  "fam": "glass",
+  "rough": 0.05,
+  "metal": 0.0,
+  "m": "lit"
+ },
+ "LAMP": {
+  "fam": "lamp",
+  "rough": 0.4,
+  "m": "power"
+ },
+ "LEAF": {
+  "fam": "leaf",
+  "rough": 0.55,
+  "ds": 1,
+  "trans": 0.55,
+  "m": "wind"
+ },
+ "PETAL": {
+  "fam": "leaf",
+  "rough": 0.6,
+  "ds": 1,
+  "trans": 0.5,
+  "m": "wind"
+ },
+ "GRASS": {
+  "fam": "leaf",
+  "rough": 0.65,
+  "ds": 1,
+  "trans": 0.5,
+  "m": "wind"
+ },
+ "BARK": {
+  "fam": "std",
+  "set": "bark",
+  "uv": 1.2,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "wind"
+ },
+ "BARKPINE": {
+  "fam": "std",
+  "set": "barkpine",
+  "uv": 0.9,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "wind"
+ },
+ "BARKOLIVE": {
+  "fam": "std",
+  "set": "barkolive",
+  "uv": 1.0,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "wind"
+ },
+ "SOIL": {
+  "fam": "std",
+  "set": "dirt",
+  "uv": 1.0,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "GROUND": {
+  "fam": "ground",
+  "set": "meadow",
+  "uv": 0.35,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "bare"
+ },
+ "GRAVEL": {
+  "fam": "std",
+  "set": "gravel",
+  "uv": 0.6,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "SAND": {
+  "fam": "std",
+  "set": "sand",
+  "uv": 0.4,
+  "rough": 1.0,
+  "n": 0.8,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "FLAG": {
+  "fam": "std",
+  "set": "flag",
+  "uv": 0.5,
+  "rough": 0.9,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "GRANITE": {
+  "fam": "std",
+  "set": "granite",
+  "uv": 0.5,
+  "rough": 0.9,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "COBBLEFAR": {
+  "fam": "std",
+  "set": "cobblefar",
+  "uv": 0.5,
+  "rough": 0.9,
+  "n": 1.0,
+  "neutral": 0,
+  "m": "dirt"
+ },
+ "WATER": {
+  "fam": "water",
+  "rough": 0.05,
+  "m": "foam"
+ },
+ "INTERIOR": {
+  "fam": "flat",
+  "rough": 0.9,
+  "metal": 0.0,
+  "m": "dirt"
+ },
+ "ROPE": {
+  "fam": "std",
+  "set": "linen",
+  "uv": 6.0,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "wind"
+ },
+ "POOL": {
+  "fam": "pool",
+  "rough": 0.03,
+  "m": "foam"
+ },
+ "BLOCK": {
+  "fam": "flat",
+  "rough": 0.9,
+  "metal": 0.0,
+  "m": "dirt"
+ },
+ "SLABS": {
+  "fam": "std",
+  "set": "slabs",
+  "uv": 0.9,
+  "rough": 0.88,
+  "n": 0.78,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "WHITEWASH": {
+  "fam": "std",
+  "set": "whitewash",
+  "uv": 0.42,
+  "rough": 0.92,
+  "n": 0.88,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "LAVA": {
+  "fam": "std",
+  "set": "lava",
+  "uv": 0.65,
+  "rough": 0.94,
+  "n": 1.15,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "PAINTMETAL": {
+  "fam": "std",
+  "set": "paintmetal",
+  "uv": 0.85,
+  "rough": 0.44,
+  "n": 0.25,
+  "neutral": 1,
+  "metal": 0.06,
+  "m": "dirt"
+ },
+ "BEACHSAND": {
+  "fam": "beachsand",
+  "set": "beachsand",
+  "uv": 0.55,
+  "rough": 0.88,
+  "n": 0.95,
+  "neutral": 1,
+  "m": "wet"
+ },
+ "DUNESAND": {
+  "fam": "dunesand",
+  "set": "dunesand",
+  "uv": 0.62,
+  "rough": 0.90,
+  "n": 1.05,
+  "neutral": 1,
+  "m": "wet"
+ },
+ "ASPHALT": {
+  "fam": "std",
+  "set": "asphalt",
+  "uv": 0.50,
+  "rough": 0.88,
+  "n": 0.85,
+  "neutral": 1,
+  "m": "dirt"
+ },
+ "SHALLOW": {
+  "fam": "shallow",
+  "rough": 0.04,
+  "m": "depth"
+ },
+ "SIGN": {
+  "fam": "sign",
+  "tex": "signs_c.png",
+  "rough": 0.55,
+  "m": "none"
+ }
+}

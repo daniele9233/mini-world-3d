@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "_note": "Testi segnaposto da sostituire con i vostri. Coordinate in metri nella piazza: x est, y nord, z in alto. 'media' è facoltativo: se l'immagine non c'è, la scheda la omette.",
+  "memories": [
+    {
+      "id": "ricordo-01",
+      "title": "Titolo del ricordo",
+      "description": "Scrivi qui il vostro ricordo: dove eravate, che cosa vi siete detti, che cosa vi è rimasto. Questo testo è un segnaposto e va sostituito.",
+      "location": "La piazza",
+      "position": { "area": "piazza", "x": 1.35, "y": -3.15, "z": 1.12 },
+      "date": "Data da scrivere",
+      "media": [{ "type": "image", "src": "/story/media/ricordo-01.jpg", "alt": "Foto del ricordo (facoltativa)" }],
+      "cameraPreset": "ricordo-fontana",
+      "animation": ["Interact", "Happy"],
+      "unlocked": true,
+      "nextMemory": "ricordo-02"
+    },
+    {
+      "id": "ricordo-02",
+      "title": "Secondo ricordo (da scrivere)",
+      "description": "Segnaposto del ricordo successivo: si sblocca vivendo il primo. Non ha ancora un posto nel mondo.",
+      "location": "Da decidere",
+      "position": null,
+      "date": "Data da scrivere",
+      "media": [],
+      "cameraPreset": "ricordo-fontana",
+      "animation": ["Interact", "Happy"],
+      "unlocked": false,
+      "nextMemory": null
+    }
+  ]
+}

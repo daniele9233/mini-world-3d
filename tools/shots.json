@@ -1,0 +1,15 @@
+[
+  { "name": "01_spawn_golden", "time": 0, "player": [3.4, -11.5, -0.28], "wait": 2 },
+  { "name": "02_walk_a", "player": [3.4, -11.5, -0.28], "js": "__olw.hold('w')", "wait": 1.3 },
+  { "name": "03_walk_b", "wait": 0.27 },
+  { "name": "04_run", "js": "__olw.hold('shift')", "wait": 1.3 },
+  { "name": "05_jump", "js": "__olw.release(); __olw.press('space')", "wait": 0.32 },
+  { "name": "06_face", "player": [3.4, -11.5, 0.0], "pose": { "pos": [3.35, -9.75, 1.52], "look": [3.4, -11.5, 1.46], "fov": 28 }, "wait": 2 },
+  { "name": "07_memory_move", "query": "auto=1&hud=1&q=high", "player": [1.7, -4.5, -0.25], "js": "__olw.press('e')", "wait": 2.2 },
+  { "name": "08_memory_card", "wait": 3.5 },
+  { "name": "09_after_memory", "js": "__olw.press('e')", "wait": 3.5 },
+  { "name": "10_pause", "js": "__olw.press('esc'); setTimeout(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Impostazioni').click(), 300)", "wait": 1.5 },
+  { "name": "11_blue", "query": "auto=1&hud=0&q=high", "time": 1, "player": [3.4, -11.5, -0.28], "wait": 2.5 },
+  { "name": "12_night", "time": 2, "player": [-2.0, -6.0, 0.6], "wait": 2.5 },
+  { "name": "13_overview", "time": 0, "mode": "overview", "wait": 4 }
+]

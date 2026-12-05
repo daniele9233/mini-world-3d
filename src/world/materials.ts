@@ -1,0 +1,211 @@
+// Material factory driven by blender/materials/materials.json (same table as the Blender preview).
+import * as THREE from 'three';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import TABLE from '../../blender/materials/materials.json';
+import { FRAG_FOG, FRAG_LIGHTS_MAPS, FRAG_MAP, FRAG_NORMAL, FRAG_PARS, LEAF_DIRECT, VERT_MAIN, VERT_PARS, VERT_WIND } from '../shaders/olw';
+import { U } from './atmosphere';
+
+interface Row { fam: string; set?: string; tex?: string; uv?: number; rough?: number; metal?: number; n?: number; neutral?: number; ds?: number; trans?: number; m?: string }
+const table = TABLE as unknown as Record<string, Row>;
+
+const cache = new Map<string, THREE.Texture>();
+let loader: THREE.TextureLoader | null = null;
+export const texBase = { value: '/textures/', ext: { c: '.jpg', n: '.png', r: '.jpg' } as Record<string, string> };
+let maxAniso = 8;
+export const setAnisotropy = (n: number) => { maxAniso = n; cache.forEach(t => { t.anisotropy = n; t.needsUpdate = true; }); };
+
+let ktx2: KTX2Loader | null = null;
+/** Compressed textures (KTX2 / UASTC -> BC7 on desktop): about a quarter of the video memory of JPG/PNG. Call once with the renderer. */
+export function useKTX2(gl: THREE.WebGLRenderer, on = true) {
+  if (!on) { ktx2 = null; return; }
+  ktx2 = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl);
+}
+export const ktx2Active = () => ktx2 !== null;
+/** Loads every texture the material table can use (KTX2 only; JPG/PNG load lazily). */
+export async function preloadTextures(onProgress?: (f: number) => void) {
+  if (!ktx2) return; const names = new Set<string>(['grunge.png', 'under_c.jpg', 'under_n.png', 'brick_c.jpg', 'brick_n.png', 'soilfine_c.jpg', 'sand_c.jpg']);
+  for (const d of Object.values(table)) if (d.set) for (const k of ['c', 'n', 'r']) names.add(`${d.set}_${k}${texBase.ext[k]}`);
+  for (const d of Object.values(table)) if (d.tex) names.add(d.tex);
+  let done = 0; const all = [...names];
+  await Promise.all(all.map(async n => { const srgb = /_c\.(jpg|png)$/.test(n); try { const t = await ktx2!.loadAsync(texBase.value + n.replace(/\.(jpg|png)$/, '.ktx2')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; cache.set(n, t); } catch { /* falls back to JPG/PNG */ } onProgress?.(++done / all.length); }));
+}
+export function tex(name: string, srgb = false, manager?: THREE.LoadingManager): THREE.Texture {
+  let t = cache.get(name); if (t) return t;
+  if (ktx2) console.warn('olw: texture not preloaded', name);
+  loader ??= new THREE.TextureLoader(manager);
+  t = loader.load(texBase.value + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; cache.set(name, t); return t;
+}
+const setOf = (s: string) => ({ c: tex(s + '_c' + texBase.ext.c, true), n: tex(s + '_n' + texBase.ext.n), r: tex(s + '_r' + texBase.ext.r) });
+
+export interface MatOpts { instanced?: boolean; baked?: boolean }
+
+const FRAG_WINDOW = /* glsl */ `
+  { vec2 p = vUvM; float fold = sin(p.x*46. + sin(p.y*2.3 + p.x*9.)*1.3)*.5 + .5; float side = smoothstep(.13, .30, abs(p.x) + .045*sin(p.y*1.9 + vWP.x)); float val = smoothstep(.0, .35, p.y);
+    vec3 dark = mix(vec3(.020,.019,.021), vec3(.060,.045,.034), smoothstep(1.6, .1, p.y)); vec3 cloth = vec3(.52,.48,.41)*(.45 + .55*fold)*(.7 + .3*val); diffuseColor.rgb = mix(dark, cloth*.62, side*.8);
+    float g = .55 + .45*smoothstep(.0, 1.5, p.y); vec3 warm = mix(vec3(1.,.58,.24)*1.25*g, vec3(1.,.70,.40)*(.55 + .45*fold)*.95, side*.85); totalEmissiveRadiance += warm*vTint.a*uWindows*.85; olwRough = .06; olwMetal = 0.; }
+`;
+
+const FRAG_GROUND = /* glsl */ `
+  { vec3 nW = normalize((vec4(normalize(vNormal), 0.)*viewMatrix).xyz); vec3 up = normalize(vWP); vec3 w = pow(abs(nW), vec3(4.)); w /= w.x + w.y + w.z; float h = length(vWP) - 90.;
+    #define TRI(t, k) (texture2D(t, vWP.yz*k)*w.x + texture2D(t, vWP.xz*k)*w.y + texture2D(t, vWP.xy*k)*w.z)
+    vec4 g = TRI(tG, .031); vec3 mc = TRI(tC, .30).rgb, sc = TRI(tS, .26).rgb, nc = TRI(tSa, .22).rgb; float slope = 1. - clamp(dot(nW, up), 0., 1.);
+    float bare = smoothstep(.55, .85, vTint.a*.75 + (g.b - .5)*.7 + slope*2.2); float sand = smoothstep(-.35, -.8, h + (g.b - .5)*.6);
+    float ml = dot(mc, vec3(.3,.59,.11)); vec3 col = mix(mc*vTint.rgb*1.55, vTint.rgb*ml*2.6, .55)*mix(vec3(1.), vec3(1.12, 1.04, .78), smoothstep(.45, .75, g.r*.6 + g.b*.5)); col = mix(col, sc*vec3(1.05, .98, .9), bare); col = mix(col, nc*vec3(1.08, 1.02, .94), sand); col *= .88 + .24*g.b;
+    diffuseColor.rgb = col; olwRough = mix(.95, .85, sand); olwAO = 1.; }
+`;
+
+const FRAG_WATER = /* glsl */ `
+  { float dpt = vTint.a; vec3 deep = vec3(.010, .045, .085), shal = vec3(.06, .26, .26); diffuseColor.rgb = mix(shal, deep, smoothstep(.0, .55, dpt)); olwRough = .045; olwMetal = 0.;
+    float foam = (1. - smoothstep(.0, .045, dpt))*(.55 + .45*sin(uTime*1.3 + length(vWP)*.0 + dot(vWP, vec3(.7, .3, .5))*2.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .86, .82), clamp(foam, 0., 1.)*.85); }
+`;
+const FRAG_WATER_N = /* glsl */ `
+  { vec3 p = vWP*.6; float t = uTime; vec2 d1 = vec2(cos(p.x*1.3 + t*1.1 + p.z*.4), cos(p.z*1.1 - t*.9 + p.y*.3)); vec2 d2 = vec2(cos(p.y*3.1 - t*1.7 + p.x*.8), cos(p.x*2.7 + t*1.5 - p.z*.6)); vec2 d3 = vec2(cos(p.z*6.1 + t*2.3), cos(p.y*5.3 - t*2.1));
+    float fadeW = clamp(1. - length(vWP - cameraPosition)/140., .08, 1.); vec2 sl = (d1*.045 + d2*.03 + d3*.016)*fadeW; vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec3 tt = normalize(q0 - normal*dot(q0, normal)), bb = cross(normal, tt); normal = normalize(normal + tt*sl.x + bb*sl.y); }
+`;
+
+// sunlit Canarian beach sand: dry rippled golden sand with subtle quartz glints -> glossy wet swash sand at the waterline (vTint.a = wetness)
+const FRAG_BEACHSAND = /* glsl */ `
+  { vec2 m = vUvM*uUv;
+    #ifdef OLW_FLIPV
+      m.y = -m.y;
+    #endif
+    vec3 tc = texture2D(tC, m).rgb; vec3 tc2 = texture2D(tC, m*.23 + vec2(.37, .61)).rgb;
+    vec4 r = texture2D(tR, m); olwN = texture2D(tN, m).xyz*2.-1.;
+    float wet = clamp(vTint.a, 0., 1.);
+    olwN.xy *= uNK * mix(1.0, 0.30, wet);
+    vec3 sand = vTint.rgb * mix(tc, tc2, .32) * 2.0;
+    sand *= mix(vec3(1.0), vec3(.58, .52, .43), wet);
+    // subtle sun sparkle on dry quartz grains
+    vec2 cell = floor(vUvM * 48.); float sp = step(.965, olwHash(cell));
+    vec3 Vw = normalize(cameraPosition - vWP); float gl = sp * (1. - wet) * pow(max(dot(normalize(Vw + uSunDir), normalize(vWP)), 0.), 24.);
+    sand += uSunC * gl * .045;
+    diffuseColor.rgb = sand;
+    olwRough = mix(clamp(r.g * uRoughK, .66, .98), .13, wet * wet);
+    olwAO = mix(r.r, 1.0, wet * .55); olwMetal = 0.; }
+`;
+
+// cream-white Corralejo dune sand: wind-oriented ripples (multi-scale, zero repetition), discrete sunlit quartz glints, glossy wet swash at shore (vTint.a = wetness)
+const FRAG_DUNESAND = /* glsl */ `
+  { vec2 m = vUvM*uUv;
+    #ifdef OLW_FLIPV
+      m.y = -m.y;
+    #endif
+    vec3 tc = texture2D(tC, m).rgb; vec3 tc2 = texture2D(tC, m*.19 + vec2(.41, .29)).rgb;
+    vec4 r = texture2D(tR, m); vec3 n1 = texture2D(tN, m).xyz*2.-1.; vec3 n2 = texture2D(tN, m*.27 + vec2(.17, .53)).xyz*2.-1.;
+    float wet = clamp(vTint.a, 0., 1.);
+    olwN = normalize(vec3((n1.xy*.78 + n2.xy*.32) * uNK * mix(1.0, 0.28, wet), 1.0));
+    vec3 sand = vTint.rgb * mix(tc, tc2, .36) * 2.0;
+    sand *= mix(vec3(1.0), vec3(.56, .51, .42), wet);
+    // crisp subtle quartz grain glints in sunlit dry dune crests
+    vec2 cell = floor(vUvM * 56.); float sp = step(.968, olwHash(cell));
+    vec3 Vw = normalize(cameraPosition - vWP); float gl = sp * (1. - wet) * pow(max(dot(normalize(Vw + uSunDir), normalize(vWP)), 0.), 28.);
+    sand += uSunC * gl * .055;
+    diffuseColor.rgb = sand;
+    olwRough = mix(clamp(r.g * uRoughK, .68, .98), .14, wet * wet);
+    olwAO = mix(r.r, 1.0, wet * .55); olwMetal = 0.; }
+`;
+
+// shallow clear sea (Corralejo): transparent feathered waterline, turquoise Beer-Lambert absorption over sand & algae, caustics, shore foam, fades smoothly into sea.glb
+const FRAG_SHALLOW = /* glsl */ `
+  { float dpt = vTint.a; float edge = clamp(vTint.r, 0., 1.);
+    vec3 up = normalize(vWP); vec3 ax = normalize(cross(up, vec3(0.,0.,1.))); vec3 ay = cross(up, ax); vec2 p = vec2(dot(vWP, ax), dot(vWP, ay));
+    float t = uTime;
+    float g1 = texture2D(tG, p*.083).b, g2 = texture2D(tG, p*.21 + .31).g, g3 = texture2D(tG, p*.047 + .7).r;
+    float algae = smoothstep(.50, .64, g1*.72 + g3*.48 - dpt*.08) * smoothstep(.025, .12, dpt);
+    vec3 sand = vec3(.74, .59, .37)*(.88 + .24*g2); vec3 bed = mix(sand, vec3(.058, .068, .034), algae*.86);
+    float c = sin(p.x*3.4 + t*1.15 + sin(p.y*2.5 - t*.72)) + sin(p.y*3.9 - t*.95 + sin(p.x*2.1 + t*.55));
+    float caus = pow(clamp(c*.25 + .5, 0., 1.), 5.0) * (1. - smoothstep(.04, .60, dpt)) * smoothstep(.008, .055, dpt);
+    bed *= 1. + caus*1.95;
+    vec3 ab = exp(-dpt*vec3(5.0, 1.32, 1.12)*2.05); vec3 scat = vec3(.026, .225, .245)*(1. - exp(-dpt*4.8));
+    vec3 col = bed*ab*.95 + scat; col = mix(col, vec3(.012, .052, .095), smoothstep(.48, .90, dpt));
+    // crisp lacy animated swash foam ribbon at the shoreline
+    float sw = .008*sin(t*1.1 + p.x*.65 + g2*3.0);
+    float fBand = (1. - smoothstep(.0, .056, max(dpt + sw, 0.))) * smoothstep(.0, .008, dpt + sw + .005);
+    float lace = smoothstep(.22, .68, g2*.65 + .35*sin(p.x*4.5 - t*.9 + g1*5.0)*.5 + .5);
+    float foam = clamp(fBand * (.52 + .65*lace), 0., 1.);
+    col = mix(col, vec3(.93, .94, .91), foam*.92);
+    float waterA = smoothstep(.002, .054, dpt + sw) * (.82 + .18*smoothstep(.06, .35, dpt));
+    diffuseColor.rgb = col;
+    diffuseColor.a = clamp(max(waterA, foam*.90) * edge, 0., 1.);
+    olwRough = mix(.038, .68, foam); olwMetal = 0.; }
+`;
+const FRAG_SHALLOW_N = /* glsl */ `
+  { vec3 p = vWP*1.45; float t = uTime;
+    vec2 d1 = vec2(cos(p.x*1.6 + t*1.25 + p.z*.6), cos(p.z*1.4 - t*1.05 + p.y*.4));
+    vec2 d2 = vec2(cos(p.y*3.4 - t*1.9 + p.x*1.1), cos(p.x*3.1 + t*1.65 - p.z*.8));
+    vec2 d3 = vec2(cos(p.z*7.2 + t*2.5), cos(p.y*6.4 - t*2.2));
+    float fadeW = clamp(1. - length(vWP - cameraPosition)/90., .10, 1.) * smoothstep(.005, .06, vTint.a);
+    vec2 sl = (d1*.032 + d2*.022 + d3*.012)*fadeW;
+    vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec3 tt = normalize(q0 - normal*dot(q0, normal)), bb = cross(normal, tt);
+    normal = normalize(normal + tt*sl.x + bb*sl.y); }
+`;
+// shop signs: the atlas painted in tools (blender/scripts/olw/signs.py), uv = atlas coordinates
+const FRAG_SIGN = /* glsl */ `
+  { vec2 m = vUvM;
+    #ifdef OLW_FLIPV
+      m.y = 1. - m.y;
+    #endif
+    vec4 s = texture2D(tSign, m); diffuseColor.rgb = s.rgb*vTint.rgb; olwRough = roughness; olwMetal = 0.; }
+`;
+
+const FRAG_POOL = /* glsl */ `
+  { diffuseColor.rgb = vec3(.010, .024, .021); olwRough = .025; olwMetal = 0.; }
+`;
+// fountain water: dark clear water, reflections of the warm facades below the horizon line and of the sky above, sun glints
+const POOL_OUT = /* glsl */ `
+  { vec3 Vv = normalize(vViewPosition); float NoV = clamp(dot(normal, Vv), 0., 1.); float Fr = .02 + .98*pow(1. - NoV, 5.);
+    vec3 Rw = normalize((vec4(reflect(-Vv, normal), 0.)*viewMatrix).xyz); vec3 up = normalize(vWP); float e = dot(Rw, up);
+    vec3 irr = olwIrr();
+    #ifdef USE_ENVMAP
+      vec3 refl = getIBLRadiance(Vv, normal, .015);
+    #else
+      vec3 facade = vec3(.72, .47, .33)*(irr*.30 + uSunC*.05); vec3 refl = mix(facade, mix(uHorizon, uZenith, smoothstep(.25, .85, e)), smoothstep(.16, .34, e));
+    #endif
+    vec3 body = vec3(.020, .034, .028)*irr*.55; float glint = pow(max(dot(Rw, uSunDir), 0.), 900.)*6.;
+    gl_FragColor = vec4(body + refl*Fr*1.15 + uSunC*glint, clamp(.82 + Fr*.4, 0., 1.)); }
+`;
+const FRAG_POOL_N = /* glsl */ `
+  { vec3 p = vWP; float t = uTime; float r = length(p.xz - vec2(0., 0.)); vec2 sl = vec2(0.);
+    for (int i = 0; i < 4; i++) { vec2 dir = normalize(vec2(sin(float(i)*2.1 + .3), cos(float(i)*1.7 + .9))); float ph = dot(p.xz, dir)*(7. + float(i)*3.1) - t*(2.2 + float(i)*.7); sl += dir*cos(ph)*.018; }
+    vec3 q0 = dFdx(-vViewPosition); vec3 tt = normalize(q0 - normal*dot(q0, normal)), bb = cross(normal, tt); normal = normalize(normal + tt*sl.x + bb*sl.y); }
+`;
+
+export function makeMaterial(key: string, o: MatOpts = {}): THREE.Material {
+  const d = table[key] ?? { fam: 'flat', rough: 0.8 };
+  const fam = d.fam, hasTex = !!d.set && ['std', 'plaster', 'leaf', 'ground', 'beachsand', 'dunesand'].includes(fam);
+  const m = new THREE.MeshStandardMaterial({ roughness: d.rough ?? 0.7, metalness: d.metal ?? 0, side: d.ds || (o.instanced && key === 'ROOF') ? THREE.DoubleSide : THREE.FrontSide, envMapIntensity: 1 });
+  m.name = key;
+  const defines: Record<string, string> = {}; const uni: Record<string, THREE.IUniform> = {};
+  if (ktx2 && cache.size) defines.OLW_FLIPV = '';
+  if (o.baked) defines.OLW_BAKED = ''; if (o.instanced) defines.OLW_INST = '';
+  if (hasTex) { const s = setOf(d.set!); if (fam !== 'ground') defines.OLW_TEX = ''; else defines.OLW_GROUNDTEX = ''; Object.assign(uni, { tC: { value: s.c }, tN: { value: s.n }, tR: { value: s.r }, uUv: { value: d.uv ?? 1 }, uNK: { value: d.n ?? 1 }, uNeutral: { value: d.neutral ?? 0 }, uRoughK: { value: d.rough ?? 1 }, uMetalK: { value: d.metal ?? 0 } }); }
+  if (fam === 'plaster') { defines.OLW_PLASTER = ''; Object.assign(uni, { tG: { value: tex('grunge.png') }, tUC: { value: tex('under_c.jpg', true) }, tUN: { value: tex('under_n.png') }, tBC: { value: tex('brick_c.jpg', true) }, tBN: { value: tex('brick_n.png') } }); }
+  else if (hasTex && fam === 'std') { defines.OLW_GRUNGE = ''; uni.tG = { value: tex('grunge.png') }; }
+  if (fam === 'leaf') { defines.OLW_LEAF = ''; defines.OLW_WIND = ''; uni.uTrans = { value: d.trans ?? 0.4 }; }
+  if (fam === 'ground') { Object.assign(uni, { tG: { value: tex('grunge.png') }, tS: { value: tex('soilfine_c.jpg', true) }, tSa: { value: tex('sand_c.jpg', true) } }); }
+  if (fam === 'shallow') { defines.OLW_SHALLOW = ''; uni.tG = { value: tex('grunge.png') }; m.transparent = true; m.depthWrite = false; }
+  if (fam === 'sign') { defines.OLW_SIGN = ''; uni.tSign = { value: tex(d.tex ?? 'signs_c.png', true) }; }
+  const glass = fam === 'glass';
+  if (fam === 'pool') { m.transparent = true; m.depthWrite = false; }
+  if (glass) { m.transparent = true; m.opacity = 0.03; m.premultipliedAlpha = true; m.depthWrite = false; m.side = THREE.DoubleSide; }
+  m.defines = { ...(m.defines ?? {}), ...defines };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, uni);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_MAIN).replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_WIND);
+    if (!s.vertexShader.includes('attribute vec2 uv;')) s.vertexShader = s.vertexShader.replace('attribute vec4 _tint;', 'attribute vec4 _tint;');
+    let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS);
+    let map = fam === 'window' ? FRAG_WINDOW : fam === 'ground' ? FRAG_GROUND : fam === 'beachsand' ? FRAG_BEACHSAND : fam === 'dunesand' ? FRAG_DUNESAND : fam === 'water' ? FRAG_WATER : fam === 'shallow' ? FRAG_SHALLOW : fam === 'sign' ? FRAG_SIGN : fam === 'pool' ? FRAG_POOL : FRAG_MAP;
+    if (fam === 'lamp') map = 'diffuseColor.rgb = vTint.rgb*.25; totalEmissiveRadiance += vTint.rgb*vTint.a*uGlow*2.2; olwRough = .4;';
+    f = f.replace('#include <map_fragment>', map).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = olwRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = olwMetal;').replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <lights_fragment_maps>', FRAG_LIGHTS_MAPS).replace('#include <fog_fragment>', FRAG_FOG);
+    if (fam === 'ground') f = f.replace('#include <normal_fragment_maps>', '');
+    if (fam === 'water') f = f.replace(FRAG_NORMAL, FRAG_WATER_N);
+    if (fam === 'shallow') f = f.replace(FRAG_NORMAL, FRAG_SHALLOW_N);
+    if (fam === 'pool') f = f.replace(FRAG_NORMAL, FRAG_POOL_N).replace('#include <opaque_fragment>', POOL_OUT);
+    if (fam === 'leaf') f = f.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LEAF_DIRECT);
+    if (glass) f = f.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.rgb = totalSpecular*.55 + totalDiffuse*opacity; gl_FragColor.a = clamp(opacity + dot(totalSpecular, vec3(.3,.5,.2))*.3, 0., 1.);');
+    s.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => `olw-${fam}-${Object.keys(defines).sort().join()}`;
+  return m;
+}
+export const familyOf = (key: string) => table[key]?.fam ?? 'flat';

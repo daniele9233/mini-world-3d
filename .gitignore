@@ -1,0 +1,36 @@
+# Dependencies & build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local caches, logs & OS files
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+
+# Test & local verification outputs
+test-results/
+playwright-report/
+screenshots/
+renders/
+reports/feedback_pins.json
+reports/feedback_shots/
+
+# Heavy regenerable Blender caches, local snapshots & >100MB .blend files
+blender/scenes/cache/
+blender/scenes/versions/
+blender/scenes/*.blend
+blender/characters/_test.glb
+*.blend1
+blender/**/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Non-publishable third-party reference clones, personal assets & raw texture sources
+references/
+tools/blender-skills/
+assets/personal/
+assets/references/
+assets/textures/
