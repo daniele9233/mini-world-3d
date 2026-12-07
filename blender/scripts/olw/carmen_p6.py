@@ -1,0 +1,768 @@
+# -*- coding: utf-8 -*-
+"""Portion P6 of Corralejo (docs/PROMPT_CORRALEJO.md): Av. Ntra. Sra. del Carmen, Roundabout, Piazza ALE-HOP / Sabina & Paseo Sur.
+Piazza-grade detail modeled directly from references 01, 02 and Daniele's Street View refs:
+- Roundabout at (-6.0, 7.5) with dark volcanic asphalt carriageway, white zebra crosswalk & yield markings, raised pink-curb
+  central island with agave/succulents & blue roundabout sign, seamlessly joining P2 FV-104 (south) and Paseo Sur (east).
+- West side of Av. del Carmen (x = -22.2..-13.0): 3-story white/caramel corner building, 3-story EDELWEISS & Canarian
+  green-balcony commercial blocks meeting P4 Fogalera at y=38.4, lined with 4 clipped round-canopy Ficus street trees.
+- East side of Av. del Carmen (x = 1.8..16.4): sleek modern white-parapet & charcoal-fascia shopping arcade (Sabina BEAUTY &
+  FASHION, ALE-HOP) with recessed glowing displays, plus Canarian house fronting Paseo Sur & backing P4/P5.
+- Signature street furniture: yellow/white directional signpost (policia/centro/puerto/LA OLIVA), tubular bike rack with 3 bikes,
+  5 black pedestrian bollards (paletti neri), iconic laminated-wood solar ring sculpture (scultura ad anello, ref. 02),
+  and 7 silver-grey arched street lamps (lampioni grigi ad arco doppio).
+Authored flat in Corralejo's local frame (planet_layout.CORR), bent onto the planet by build_corralejo.py."""
+import math
+import numpy as np
+from .core import *
+from . import town as TN, arch as A, ground as GR, planet as PL, planet_layout as L, props_canarie as PC, plants_canarie as PLC, signs
+from .props_util import light, rng_, smooth, rbox, mulc, bar, rod, revolve, age
+from .lungomare import (
+    h_analytic, keep_faces, tris_of, col_mesh, col_box, add_plant, put_prop, GERA_COLS,
+)
+
+
+def _bevel_tiles(x0, x1, y0, y1, sx, sy, rng, pal, z_fn, mat='SLABS', keep_fn=None,
+                 mortar_hex='#6e6660', border_fn=None, border_pal=None, stagger=0.5, joint=0.0085):
+    """Piazza-grade vectorized 3D beveled running-bond stone/terracotta tile paving with recessed mortar bed."""
+    g = Geo()
+    # Recessed mortar bedding sheet strictly underneath the beveled tile joints (z - 0.015 -> zero poke-through!)
+    nx_m = max(4, int(round((x1 - x0) / 1.1)))
+    ny_m = max(4, int(round((y1 - y0) / 1.1)))
+    Xm, Ym = np.meshgrid(np.linspace(x0, x1, nx_m), np.linspace(y0, y1, ny_m), indexing='ij')
+    Zm = z_fn(Xm, Ym) - .015
+    Pm = np.stack([Xm, Ym, Zm], -1)
+    mg = grid(Pm, 'STONEFINE', hexc(mortar_hex, .30), Pm[..., :2].reshape(-1, 2)).facing(np.array([0, 0, 1.0]))
+    if keep_fn is not None:
+        xc_m = .5 * (Xm[:-1, :-1] + Xm[1:, 1:]); yc_m = .5 * (Ym[:-1, :-1] + Ym[1:, 1:])
+        keep_faces(mg, keep_fn(xc_m, yc_m))
+    g.merge(mg)
+
+    ny = max(1, int(round((y1 - y0) / sy))); dy = (y1 - y0) / ny
+    rects = []
+    for j in range(ny):
+        ya, yb = y0 + j * dy, y0 + (j + 1) * dy
+        off = (sx * stagger) if (j % 2) else 0.0
+        xs = [x0]; x = x0 + (sx - off if off else sx)
+        while x < x1 - .12: xs.append(x); x += sx
+        xs.append(x1)
+        for xa, xb in zip(xs[:-1], xs[1:]):
+            if xb - xa <= .06: continue
+            cx_, cy_ = (xa + xb) * .5, (ya + yb) * .5
+            if keep_fn is not None and not keep_fn(cx_, cy_): continue
+            rects.append((xa, xb, ya, yb))
+    if not rects:
+        return g
+    R = np.array(rects, float); n = len(R); h = .038; bev = .008
+    cx = (R[:, 0] + R[:, 1]) * .5; cy = (R[:, 2] + R[:, 3]) * .5
+    hx = np.maximum((R[:, 1] - R[:, 0]) * .5 - joint * .5, .015)
+    hy = np.maximum((R[:, 3] - R[:, 2]) * .5 - joint * .5, .015)
+    zc = z_fn(cx, cy) + .0025 * fbm(np.c_[cx * .28, cy * .28, np.zeros(n)], 3, 61) + rng.normal(0, .0012, n)
+    # Local slope along X for sloped streets (like downhill beach street!)
+    sx_sl = (z_fn(cx + .25, cy) - z_fn(cx - .25, cy)) / .50
+    sy_sl = (z_fn(cx, cy + .25) - z_fn(cx, cy - .25)) / .50
+    gx = sx_sl + rng.normal(0, .0015, n); gy = sy_sl + rng.normal(0, .0015, n)
+    b = np.minimum(bev, np.minimum(hx, hy) * .35)
+    c4 = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], float)
+    def ring(rx, ry, dz):
+        px = cx[:, None] + c4[None, :, 0] * rx[:, None]
+        py = cy[:, None] + c4[None, :, 1] * ry[:, None]
+        pz = zc[:, None] + dz + (px - cx[:, None]) * gx[:, None] + (py - cy[:, None]) * gy[:, None]
+        return np.stack([px, py, pz], -1)
+    V = np.concatenate([ring(hx, hy, -h), ring(hx, hy, -bev * .85), ring(hx - b, hy - b, 0.0)], 1)
+    i = np.arange(4); k = (i + 1) % 4
+    F_one = np.concatenate([np.stack([i, k, 4 + k, 4 + i], 1), np.stack([4 + i, 4 + k, 8 + k, 8 + i], 1), np.array([[8, 9, 10, 11]])])
+    FF = (F_one[None] + (np.arange(n) * 12)[:, None, None]).reshape(-1, 4)
+    p1 = np.array(pal)[:, :3]; col_ = p1[rng.integers(len(p1), size=n)]
+    if border_fn is not None and border_pal is not None:
+        p2 = np.array(border_pal)[:, :3]; cb = p2[rng.integers(len(p2), size=n)]
+        col_ = np.where(border_fn(cx, cy)[:, None], cb, col_)
+    pat = fbm(np.c_[cx * .24, cy * .24, np.full(n, 4.1)], 3, 65)
+    col_ = col_ * (1 + rng.normal(0, .045, (n, 1)) + .07 * pat[:, None]) * (1 + rng.normal(0, .008, (n, 3)))
+    t = np.empty((n, 12, 4)); t[..., :3] = np.clip(col_, .04, 1)[:, None]; t[..., 3] = .17
+    t[:, :4, :3] *= .58; t[:, 4:8, :3] *= .84; t[:, :4, 3] = .62; t[:, 4:8, 3] = .32
+    uo = rng.uniform(0, 6, (n, 1, 2)); uv_v = V[..., :2] + uo
+    g.add(V.reshape(-1, 3), FF, mat, t.reshape(-1, 4), uv_v.reshape(-1, 2)[FF])
+    return g
+
+def _pink_grid(x0, x1, y0, y1, step=.55, z=0.0, mask_fn=None, rng=None):
+    """Av. del Carmen dusty-rose/terracotta tiled pedestrian sidewalk grid (mattonelle rosate, refs 01 & 02)."""
+    xs = np.arange(x0, x1 + 1e-4, step); ys = np.arange(y0, y1 + 1e-4, step)
+    X, Y = np.meshgrid(xs, ys, indexing='ij')
+    P = np.stack([X, Y, np.full_like(X, z)], -1)
+    q = P.reshape(-1, 3)
+    # subtle per-tile warm dusty-rose/terracotta tonal variation + mortar micro-variation
+    n1 = fbm(np.c_[q[:, :2] * .38, np.full(len(q), 3.1)], 3, 61)
+    n2 = fbm(np.c_[q[:, :2] * 1.65, np.full(len(q), 7.2)], 2, 62)
+    tx = np.floor(q[:, 0] / .55).astype(int); ty = np.floor(q[:, 1] / .55).astype(int)
+    chk = ((tx * 31 + ty * 17) % 5) * .014 - .028
+    base = np.array(hexc('#c79b8b')[:3])[None]
+    c = base * (.95 + .055 * n1 + .025 * n2 + chk)[:, None]
+    tn = np.c_[np.clip(c, 0, 1), np.full(len(q), .20)].reshape(X.shape + (4,))
+    g = grid(P, 'STONE', tn, P[..., :2].reshape(-1, 2)).facing(np.array([0, 0, 1.0]))
+    if mask_fn is not None:
+        xc = .5 * (X[:-1, :-1] + X[1:, 1:]); yc = .5 * (Y[:-1, :-1] + Y[1:, 1:])
+        keep_faces(g, mask_fn(xc, yc))
+    return g
+
+def _asphalt_strip(x0, x1, y0, y1, step=.60, z=.016, mask_fn=None):
+    """Dark weathered Canarian asphalt carriageway sheet."""
+    xs = np.arange(x0, x1 + 1e-4, step); ys = np.arange(y0, y1 + 1e-4, step)
+    X, Y = np.meshgrid(xs, ys, indexing='ij')
+    P = np.stack([X, Y, np.full_like(X, z)], -1)
+    q = P.reshape(-1, 3)
+    n1 = fbm(np.c_[q[:, :2] * .42, np.full(len(q), 4.4)], 3, 63)
+    c = np.array(hexc('#3d3f44')[:3])[None] * (.92 + .10 * n1)[:, None]
+    tn = np.c_[np.clip(c, 0, 1), np.full(len(q), .22)].reshape(X.shape + (4,))
+    g = grid(P, 'ASPHALT', tn, P[..., :2].reshape(-1, 2)).facing(np.array([0, 0, 1.0]))
+    if mask_fn is not None:
+        xc = .5 * (X[:-1, :-1] + X[1:, 1:]); yc = .5 * (Y[:-1, :-1] + Y[1:, 1:])
+        keep_faces(g, mask_fn(xc, yc))
+    return g
+
+def _sign_panel_xy(rect, cx, cy, z0, z1, w, face='-x'):
+    """Crisp single-sided SIGN rectangle placed flush on a shopfront fascia facing -X, +X, -Y, or +Y."""
+    g = Geo(); u0, v0, u1, v1 = rect; hw = w * .5
+    if face == '-x':
+        V = [[cx, cy + hw, z0], [cx, cy - hw, z0], [cx, cy - hw, z1], [cx, cy + hw, z1]]
+    elif face == '+x':
+        V = [[cx, cy - hw, z0], [cx, cy + hw, z0], [cx, cy + hw, z1], [cx, cy - hw, z1]]
+    elif face == '-y':
+        V = [[cx - hw, cy, z0], [cx + hw, cy, z0], [cx + hw, cy, z1], [cx - hw, cy, z1]]
+    else:
+        V = [[cx + hw, cy, z0], [cx - hw, cy, z0], [cx - hw, cy, z1], [cx + hw, cy, z1]]
+    UV = np.array([[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]])
+    g.add(V, [[0, 1, 2, 3]], 'SIGN', (1, 1, 1, 0), UV)
+    return g
+
+def _alehop_cow():
+    """Iconic Corralejo ALE-HOP life-size black-and-white spotted Holstein cow statue standing outside the corner shop (Photo 4!)."""
+    g = Geo()
+    w_c = hexc('#f4f2ec', .06); b_c = hexc('#1e2024', .16); p_c = hexc('#d8a09c', .14); h_c = hexc('#d6c6a4', .16)
+    # Torso barrel + chest + hindquarters
+    g.merge(rbox(1.18, .54, .56, .16, 'WHITEWASH', w_c, (0.0, 0.0, .92), sub=(4, 3, 3)))
+    g.merge(rbox(.46, .52, .52, .14, 'WHITEWASH', w_c, (.42, 0.0, .94)))
+    # Crisp black Holstein cow spots hugging both flanks & back
+    for sx, sy, sz, lx, ly, lz in (
+        (-.18,  .25,  .96, .42, .08, .32),
+        ( .22,  .25,  .88, .32, .08, .28),
+        (-.36, -.25,  .90, .38, .08, .30),
+        ( .14, -.25,  .98, .36, .08, .26),
+        ( .02,  .00, 1.18, .46, .34, .08),
+    ):
+        g.merge(rbox(lx, ly, lz, .035, 'PAINTMETAL', b_c, (sx, sy, sz)))
+    # 4 legs + dark hooves
+    for lx in (-.42, .40):
+        for ly in (-.17, .17):
+            g.merge(rbox(.11, .11, .68, .028, 'WHITEWASH', w_c, (lx, ly, .36)))
+            g.merge(rbox(.12, .12, .10, .020, 'PAINTMETAL', b_c, (lx, ly, .05)))
+    # Neck + cute cow head + pink muzzle + ears + small cream horns + dark eyes + brown leather collar & brass cowbell (strada.mp4 f_010!)
+    g.merge(rbox(.32, .32, .34, .08, 'WHITEWASH', w_c, (.58, 0.0, 1.12)))
+    g.merge(rbox(.08, .36, .38, .02, 'WOOD', hexc('#8e5226', .24), (.54, 0.0, 1.06)))
+    g.merge(rbox(.09, .09, .14, .02, 'BRASS', hexc('#b89444', .20), (.60, 0.0, .86)))
+    g.merge(rbox(.36, .30, .30, .08, 'WHITEWASH', w_c, (.78, 0.0, 1.24)))
+    g.merge(rbox(.18, .26, .18, .05, 'WHITEWASH', p_c, (.94, 0.0, 1.16)))
+    for sy in (-.18, .18):
+        g.merge(rbox(.08, .16, .07, .02, 'PAINTMETAL', b_c, (.74, sy * 1.15, 1.32)))
+        g.merge(rbox(.05, .05, .14, .015, 'STONE', h_c, (.74, sy * .65, 1.42)))
+        g.merge(rbox(.04, .04, .04, .01, 'PAINTMETAL', b_c, (.86, sy * .72, 1.28)))
+    # Tail + dark tuft
+    g.merge(rod(np.array([[-.58, 0.0, 1.05], [-.66, 0.0, .62]]), .022, 'WHITEWASH', w_c, 8, caps=True))
+    g.merge(rbox(.07, .07, .14, .025, 'PAINTMETAL', b_c, (-.66, 0.0, .54)))
+    return g
+
+def _shop_window(g, sk, x_face, y0, y1, z0, z1, face='-x', depth=2.15, bg_col='#f0dec2', shelves=False, rng=None):
+    """Recessed brightly-lit modern glass shopfront along X=x_face (facing -X or +X) with slim dark mullions
+    and clean interior product display (no real human photos!)."""
+    sgn = -1.0 if face == '-x' else 1.0
+    ym = (y0 + y1) * .5; w = y1 - y0; h = z1 - z0; zm = (z0 + z1) * .5
+    x_in = x_face - sgn * depth
+    # warm backlit interior retail box (back wall + ceiling + floor + 2 side walls)
+    ic = hexc(bg_col, .06)
+    g.merge(rbox(.08, w, h, .005, 'WHITEWASH', ic, (x_in, ym, zm)))
+    g.merge(rbox(depth, w, .08, .005, 'WHITEWASH', mulc(ic, .94), (x_face - sgn * depth * .5, ym, z1 - .04)))
+    g.merge(rbox(depth, w, .08, .005, 'STONE', hexc('#d6d0c4', .16), (x_face - sgn * depth * .5, ym, z0 + .04)))
+    for sy in (y0 + .04, y1 - .04):
+        g.merge(rbox(depth, .08, h, .005, 'WHITEWASH', mulc(ic, .92), (x_face - sgn * depth * .5, sy, zm)))
+    # interior display shelves (sneakers / folded boutique items / geometric surf art)
+    if shelves:
+        sh_x = x_in + sgn * .28
+        for sz in np.linspace(z0 + .45, z1 - .42, 4):
+            g.merge(rbox(.32, w - .26, .035, .004, 'WOOD', hexc('#ece8df', .12), (sh_x, ym, sz)))
+            # small colorful shoe/box silhouettes neatly arranged along each shelf
+            n_it = max(3, int((w - .45) / .42))
+            for k, sy_ in enumerate(np.linspace(y0 + .34, y1 - .34, n_it)):
+                scol = ('#f0ece4', '#2c3038', '#d6483e', '#2a64b8', '#e6b84c', '#429068')[(k + int(sz * 10)) % 6]
+                g.merge(rbox(.22, .12, .11, .008, 'FABRIC', hexc(scol, .16), (sh_x + sgn * .02, sy_, sz + .072)))
+    else:
+        # lively colorful ALE-HOP boutique shelving, beachwear display plinths & geometric art panels (zero photos!)
+        sh_x = x_in + sgn * .32
+        for sz in (z0 + .68, z0 + 1.38, z0 + 2.02):
+            g.merge(rbox(.36, w - .34, .04, .004, 'WOOD', hexc('#f2ece0', .12), (sh_x, ym, sz)))
+            for k, sy_ in enumerate(np.linspace(y0 + .46, y1 - .46, max(4, int(w / .72)))):
+                bc = ('#f0c044', '#2c6ec4', '#e66448', '#44a07c', '#f2e8d4')[(k + int(sz * 4)) % 5]
+                g.merge(rbox(.24, .26, .26, .012, 'FABRIC', hexc(bc, .14), (sh_x + sgn * .02, sy_, sz + .15)))
+        for k, sy_ in enumerate(np.linspace(y0 + 1.15, y1 - 1.15, max(2, int(w / 2.2)))):
+            g.merge(rbox(.48, .58, .72, .010, 'WHITEWASH', hexc('#f5f1e8', .05), (x_face - sgn * .78, sy_, z0 + .38)))
+            ac = ('#f2c448', '#2a74c8', '#e66242')[k % 3]
+            g.merge(rbox(.28, .32, .38, .012, 'FABRIC', hexc(ac, .14), (x_face - sgn * .78, sy_, z0 + .93)))
+    # slim dark-anodized aluminum perimeter frame & vertical mullions + transparent GLASS pane
+    fc = hexc('#222428', .18)
+    g.merge(rbox(.08, w + .04, .065, .006, 'PAINTMETAL', fc, (x_face, ym, z0 + .03)))
+    g.merge(rbox(.08, w + .04, .065, .006, 'PAINTMETAL', fc, (x_face, ym, z1 - .03)))
+    n_bays = max(2, int(round(w / 1.65)))
+    for sy_ in np.linspace(y0, y1, n_bays + 1):
+        g.merge(rbox(.08, .055, h, .006, 'PAINTMETAL', fc, (x_face, sy_, zm)))
+    g.merge(rbox(.022, w - .08, h - .10, .002, 'GLASS', hexc('#d8e6f0', .07), (x_face - sgn * .02, ym, zm)))
+    # warm recessed retail ceiling light illuminating the display & spilling onto the pink sidewalk at blue hour!
+    sk.lights.append(light((x_face - sgn * (depth * .45), ym, z1 - .22), 75.0, (1.0, .88, .68), .26))
+
+def build(hfn=None, seed=66):
+    """Returns the Sink for P6 (Av. Ntra. Sra. del Carmen + Roundabout + Clock Tower + Paseo Sur) in local Corralejo coords."""
+    from . import props as PR, plants as P
+    rng = rng_(seed); sk = TN.Sink(); g = sk.g; sk.spots = {}
+    rects = signs.rects()
+    CX, CY = L.C_ROUNDABOUT[0]                       # (-6.0, 7.5)
+    R_OUT, R_IN = 6.35, 2.65
+
+    # ------------------------------------------------ 1. 3D BEVELED PINK SIDEWALKS, ROUNDABOUT ASPHALT, BEVELED PEDESTRIAN AVENUE & PASEO SUR
+    ROSE_PAL = [hexc(c) for c in ('#cba090', '#c29686', '#d2a999', '#ba8d7e', '#c69b8b', '#cea494')]
+    GREY_PAL = [hexc(c) for c in ('#b0b4b8', '#a4a9ae', '#babec2', '#9ca1a6', '#b5b9bc')]
+
+    # 1a. Real 3D beveled dusty-rose/terracotta tiled pedestrian sidewalks across Av. del Carmen & Roundabout!
+    def keep_pink(xc, yc):
+        in_p4_west = (xc < -9.55) & (yc > 38.30)
+        in_p5 = ((xc > 1.80) & (yc > 28.60)) | ((xc > -2.60) & (yc > 32.18) & (yc < 40.42))
+        in_beach_street = (xc >= 1.80) & (yc >= 21.30) & (yc <= 28.65)
+        in_p4_east = (xc >= 23.75) & ((yc < 21.30) | (yc > 28.65))
+        in_ped_ave = (xc >= -9.25) & (xc <= -2.75) & (yc >= 13.85)
+        in_rb_road = ((xc - CX) ** 2 + (yc - CY) ** 2 <= (R_OUT - .20) ** 2) | ((xc >= CX) & (yc >= 5.15) & (yc <= 9.85)) | ((xc >= -9.30) & (xc <= -2.70) & (yc <= CY))
+        south_ok = np.where(xc <= 1.05, yc >= 1.55, yc >= 4.25)
+        return south_ok & (~in_p4_west) & (~in_p5) & (~in_beach_street) & (~in_p4_east) & (~in_ped_ave) & (~in_rb_road) & (yc <= 47.05)
+
+    g.merge(_bevel_tiles(-22.8, 23.85, 1.55, 47.05, sx=.66, sy=.48, rng=rng, pal=ROSE_PAL,
+                         z_fn=lambda x, y: np.zeros_like(x, float), mat='SLABS', keep_fn=keep_pink, mortar_hex='#72635c'))
+    # solid mortar/curb skirt under the outer edges (leaving the FV-104 road mouth clean & uninterrupted!)
+    g.merge(box(13.4, .45, .36, 'STONE', hexc('#8a7e76', .28), 0.0), T(-16.1, 1.58, -.18))
+    g.merge(box(3.8, .45, .36, 'STONE', hexc('#8a7e76', .28), 0.0), T(-.8, 1.58, -.18))
+    g.merge(box(23.0, .45, .36, 'STONE', hexc('#8a7e76', .28), 0.0), T(12.3, 4.26, -.18))
+
+    # 1b. Dark volcanic asphalt carriageway: smooth circular Roundabout + Paseo Sur + seamless FV-104 ramp
+    # (Car road ends right at the 7 black bollards at y = 13.85 — entire Piazza ALE-HOP & beach street are 100% pedestrian! Photos 2-5)
+    def in_road(xc, yc):
+        return (xc >= CX) & (xc <= 23.85) & (yc >= 5.10) & (yc <= 9.90)
+
+    g.merge(_asphalt_strip(-9.5, 23.85, 5.0, 10.2, step=.48, z=.018, mask_fn=in_road))
+    # Smooth 48-segment radially-subdivided circular roundabout asphalt annulus (ZERO stair-step & ZERO spherical chord sag!)
+    rb_ring = lathe([(r_, .018) for r_ in np.linspace(R_IN - .12, R_OUT, 10)], 'ASPHALT', hexc('#3d3f44', .22), n=48).facing(np.array([0, 0, 1.0]))
+    g.merge(rb_ring, T(CX, CY, 0.0))
+    # Dedicated exact-width rectangular south approach joining P2 FV-104 (x = -9.38..-2.62, y = 1.40..7.50)
+    # Ramps gently from z = 0.095 at y = 1.4..2.0 down to z = 0.018 at y = 5.0..7.5 (strictly above planet.glb = 0.05!)
+    def _ramp_z(y_val):
+        t = smooth(2.0, 5.0, y_val)
+        return .095 * (1.0 - t) + .018 * t
+    asph_s = _asphalt_strip(-9.38, -2.62, 1.40, CY, step=.42, z=.018)
+    asph_s = asph_s.map(lambda V: np.c_[V[:, :2], _ramp_z(V[:, 1])])
+    g.merge(asph_s)
+    col_mesh(sk, 'col_stone_p6_ramp_sud', asph_s)
+
+    # 1c. Piazza-grade 3D BEVELED running-bond light-granite pedestrian avenue (y = 13.85 .. 47.05) matching Av. Maritima!
+    g.merge(_bevel_tiles(-9.28, -2.72, 13.85, 47.05, sx=.72, sy=.48, rng=rng, pal=GREY_PAL,
+                         z_fn=lambda x, y: np.full_like(x, .016, float), mat='SLABS', mortar_hex='#5c6066'))
+
+    # Crisp pale granite kerb edging separating carriageway from pink sidewalks (refs 01 & 02!)
+    kerb_c = hexc('#cbc2ba', .18)
+    for kx in (-9.42, -2.58):
+        ys_k = np.linspace(1.55, 4.40, 10)
+        g.merge(PC.rail_bar(np.c_[np.full(len(ys_k), kx), ys_k, _ramp_z(ys_k) + .015], .16, .065, 'STONE', kerb_c))
+    for kx, ky0, ky1 in ((-9.32, 13.85, 46.8), (-2.68, 13.85, 32.2), (-2.68, 40.3, 46.8)):
+        g.merge(rbox(.16, ky1 - ky0, .042, .008, 'STONE', kerb_c, (kx, (ky0 + ky1) * .5, .018), sub=(1, max(2, int((ky1 - ky0) / 2.2)), 1)))
+    for kx0, kx1, ky in ((.4, 23.8, 5.06), (.4, 23.8, 9.94)):
+        g.merge(rbox(kx1 - kx0, .16, .052, .010, 'STONE', kerb_c, ((kx0 + kx1) * .5, ky, .022), sub=(10, 1, 1)))
+    # low whitewashed coastal retaining wall along south edge of Paseo Sur facing P2 dunes (y = 4.30, x = 1.0..23.8)
+    g.merge(rbox(22.8, .28, .58, .014, 'WHITEWASH', hexc('#f2efe8', .04), (12.4, 4.32, .24), sub=(12, 1, 1)))
+    g.merge(rbox(22.9, .34, .07, .010, 'STONE', hexc('#d8d2c8', .14), (12.4, 4.32, .56), sub=(12, 1, 1)))
+    col_box(sk, 'hull_stone_p6_muretto_sur', (12.4, 4.32, .30), (22.9, .36, .66))
+
+    # 1d. Painted road markings at Roundabout & Bollards (white roundabout ring, zebra crosswalk, pedestrian triangles — Photos 1-5!)
+    pm_c = hexc('#eceae2', .20)
+    # Crisp white painted circle hugging the central roundabout island (Photos 1, 2, 5!)
+    rb_wh = lathe([(R_IN + .28, .023), (R_IN + .44, .023)], 'STONE', pm_c, n=48).facing(np.array([0, 0, 1.0]))
+    g.merge(rb_wh, T(CX, CY, 0.0))
+    # Zebra crosswalk across south entry from FV-104 (y = 2.6..3.9, hugging the gentle ramp slope!)
+    for sx in np.linspace(-8.7, -3.3, 9):
+        zy0, zy1 = float(_ramp_z(2.55)), float(_ramp_z(3.85))
+        g.merge(PC.rail_bar(np.array([[sx, 2.55, zy0 + .006], [sx, 3.85, zy1 + .006]]), .38, .009, 'STONE', pm_c))
+    # Stop bar & lane divider entering roundabout
+    g.merge(rbox(2.8, .16, .008, .002, 'STONE', pm_c, (-4.4, 4.30, float(_ramp_z(4.30)) + .006)))
+    g.merge(PC.rail_bar(np.array([[-6.0, 2.20, float(_ramp_z(2.20)) + .006], [-6.0, 4.20, float(_ramp_z(4.20)) + .006]]), .14, .008, 'STONE', pm_c))
+    # Dashed white centerline along Paseo Sur
+    for dx_ in (2.4, 5.4, 8.4, 11.4, 14.4, 17.4, 20.4):
+        g.merge(rbox(1.45, .12, .008, .002, 'STONE', pm_c, (dx_, 7.50, .021)))
+    # Dashed white threshold & geometric pedestrian triangle markings behind the 7 bollards (Photos 2, 3, 4!)
+    for sx in np.linspace(-8.7, -3.3, 6):
+        g.merge(rbox(.56, .16, .008, .002, 'STONE', pm_c, (sx, 13.45, .023)))
+    g.merge(rbox(6.5, .14, .008, .002, 'STONE', pm_c, (-6.0, 13.86, .022)))
+    g.merge(PC.rail_bar(np.array([[-8.8, 14.15, .022], [-6.2, 16.90, .022], [-3.2, 14.15, .022]]), .14, .008, 'STONE', pm_c))
+
+    # 1e. Central Roundabout Island: Piazza-grade radial 3D beveled rosy-stone paving rings + volcanic gravel center with Canarian agaves & blue 3-arrow roundabout sign!
+    isl_curb = lathe([(R_IN, 0.0), (R_IN, .15), (R_IN - .04, .18), (R_IN - .26, .18), (R_IN - .26, .14)], 'STONE', hexc('#cfa394', .20), n=36)
+    g.merge(isl_curb, T(CX, CY, 0.0))
+    isl_bed = lathe([(r_, .148) for r_ in np.linspace(.02, R_IN - .22, 6)], 'STONEFINE', hexc('#685c54', .30), n=36).facing(np.array([0, 0, 1.0]))
+    g.merge(isl_bed, T(CX, CY, 0.0))
+    # Concentric 3D beveled rosy-stone paving rings around a central volcanic gravel succulent bed!
+    Q_rb = GR.ring_cells((CX, CY), 1.08, R_IN - .24, rng, course=.32, lmin=.28, lmax=.46)
+    g.merge(GR.stones(Q_rb, rng, ROSE_PAL, mat='SLABS', joint=.008, h=.026, dome=.004, round_=.08, tilt=.003, var=.06,
+                      zfn=lambda P: np.zeros(len(P)), dirt=.24, z=.172))
+    g.merge(lathe([(1.06, .16), (1.06, .22), (.94, .22), (.94, .18)], 'STONE', hexc('#d6cec2', .18), n=28), T(CX, CY, 0.0))
+    g.merge(lathe([(.02, .20), (.94, .18)], 'LAVA', hexc('#3c3632', .30), n=24).facing(np.array([0, 0, 1.0])), T(CX, CY, 0.0))
+    add_plant(sk, P.agave_or_aloe(seed=601, kind='agave', r=.52), T(CX, CY, .19))
+    for k_ag, (ax_, ay_, rk_) in enumerate(((-.48, .36, .24), (.50, .32, .20), (-.36, -.44, .18))):
+        add_plant(sk, P.agave_or_aloe(seed=602 + k_ag, kind='aloe', r=rk_), T(CX + ax_, CY + ay_, .19) @ Rz(float(rng.uniform(0, TAU))))
+        g.merge(PC.rock_lo(605 + k_ag, .14, .48, sub=1), T(CX - ax_ * .7, CY - ay_ * .7, .17) @ Rz(float(rng.uniform(0, TAU))))
+    # Iconic blue circular roundabout sign with 3 crisp white directional curved arrows!
+    sx_rb, sy_rb = CX + .35, CY - 1.55
+    g.merge(rod(np.array([[sx_rb, sy_rb, .15], [sx_rb, sy_rb, 1.62]]), .026, 'PAINTMETAL', PC.STEEL, 10, caps=True))
+    g.merge(revolve([(.001, -.02), (.29, -.02), (.29, .02), (.001, .02)], 'PAINTMETAL', PC.BLUE, 24), T(sx_rb, sy_rb, 1.50) @ Rx(math.pi / 2))
+    # 3 curved white counterclockwise roundabout arrows on both sign faces
+    for sgn_f in (-1, 1):
+        yf_s = sy_rb + sgn_f * .024
+        for ka in range(3):
+            a0 = ka * TAU / 3 + .18; a1 = a0 + 1.38
+            th_a = np.linspace(a0, a1, 9)
+            ap = np.c_[sx_rb + np.cos(th_a) * .165, np.full(len(th_a), yf_s), 1.50 + np.sin(th_a) * .165]
+            g.merge(rod(ap, .018, 'WHITEWASH', hexc('#f6f5f0', .04), 6))
+            # Arrowhead tip pointing CCW (local transform -> razor sharp!)
+            tx_a, tz_a = sx_rb + math.cos(a1) * .165, 1.50 + math.sin(a1) * .165
+            g.merge(rbox(.052, .014, .052, .004, 'WHITEWASH', hexc('#f6f5f0', .04), (0, 0, 0)),
+                    T(tx_a, yf_s, tz_a) @ Ry(-(a1 + .45)))
+    # Low roundabout island collider (keeps Gioia smoothly stepping/walking around it)
+    col_box(sk, 'hull_stone_p6_aiuola_rotonda', (CX, CY, .18), (R_IN * 1.75, R_IN * 1.75, .38))
+
+    # Walkable flat colliders across Av. del Carmen & Paseo Sur (leaving downhill beach street x > 1.8, y = 21.3..28.7 for its own sloped collider!)
+    col_box(sk, 'col_stone_p6_carmen_main', (-10.3, 24.0, -.12), (24.6, 46.2, .24))
+    col_box(sk, 'col_stone_p6_paseo_sur', (12.0, 7.5, -.12), (24.0, 6.6, .24))
+
+    # ------------------------------------------------ 2. OPEN SW ROUNDABOUT PALM CORNER (Clock Tower & Pizzeria removed per Daniele)
+    dk_ch = hexc('#2a2c30', .20)
+    add_plant(sk, PLC.canarian_palm(seed=610, h=6.6, lean=.08, crown_scale=1.00), T(-14.3, 9.2, .01))
+    col_box(sk, 'hull_wood_p6_palm_clock', (-14.3, 9.2, 2.0), (.64, .64, 4.0))
+
+    # ------------------------------------------------ 4. WEST SIDE OF AV. DEL CARMEN (3 Canarian Commercial Buildings, refs 01 & 02 left!)
+    WH = hexc('#f5f3ed', .02); roof_flat = dict(type='flat', parapet=.58, t=.25, coping=hexc('#ece9e1', .12))
+
+    # 4a. Building W1: Crisp White & Caramel-Ochre 3-Story Corner Building (x = -21.6..-13.0, y = 10.8..17.4, H = 9.45 m, ref. 01!)
+    Hw1 = 9.45
+    st_w1 = dict(wallmat='WHITEWASH', plaster=WH, plaster2=None, h2=0, damage=.04, band=hexc('#c48042', .12),
+                 trim=hexc('#ece8de', .04), frame=hexc('#463426', .18), door=hexc('#463426', .18),
+                 shutter=hexc('#543824', .22), sur='plaster', sh='open', plinth=0, strings=(), bands=(3.28, 6.38), string_sides=(0, 1, 2, 3))
+    fac_w1 = {
+        0: [
+            dict(t='shop', x=3.3, w=4.6, h=2.66, bays=3, doorbay=1, room='cafe', name='carmen_w1', trim=hexc('#e6dfd2', .12)),
+            dict(t='win', x=1.55, w=1.22, h=1.42, z=4.38, sw=.14, lit=.55, box=True),
+            dict(t='win', x=4.95, w=1.22, h=1.42, z=4.38, sw=.14, lit=.72, box=True),
+            dict(t='win', x=1.55, w=1.22, h=1.42, z=7.42, sw=.14, lit=.42, box=True),
+            dict(t='win', x=4.95, w=1.22, h=1.42, z=7.42, sw=.14, lit=.60, box=True),
+        ],
+        1: [dict(t='win', x=2.4, w=1.10, h=1.28, z=4.38, sw=.14, lit=.35), dict(t='win', x=5.8, w=1.10, h=1.28, z=7.42, sw=.14, lit=.40)],
+        2: [dict(t='win', x=2.0, w=1.06, h=1.24, z=4.38, sw=.14, lit=.28), dict(t='win', x=4.6, w=1.06, h=1.24, z=7.42, sw=.14, lit=.32)],
+        3: [dict(t='win', x=2.6, w=1.10, h=1.28, z=4.38, sw=.14, lit=.45), dict(t='win', x=5.8, w=1.10, h=1.28, z=7.42, sw=.14, lit=.30)],
+    }
+    fr_w1 = TN.building(sk, 'hull_stone_p6_w1_angolo', [(-13.0, 10.8), (-13.0, 17.4), (-21.6, 17.4), (-21.6, 10.8)], Hw1, st_w1, fac_w1, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=61, wob=.012)
+    Mw1 = fr_w1[0][0]
+    # Warm caramel-ochre ground-floor frieze band & cream boutique awning + curved terracotta top eave accents (ref. 01!)
+    g.merge(rbox(.14, 6.72, .56, .012, 'WHITEWASH', hexc('#c47d3e', .14), (-12.96, 14.1, 3.04)))
+    g.merge(PR.awning(width=4.95, depth=1.35, stripes=('#f4eedc', '#d4b88c'), drop=.22, seed=61, frame='#3a3028', box='#f2eee6'), Mw1 @ T(3.3, 0, 2.86))
+    # Projecting upper balconies with slim dark iron railings + terracotta corner eave caps
+    for zb in (3.42, 6.50):
+        g.merge(rbox(.72, 2.60, .12, .012, 'WHITEWASH', WH, (-12.66, 12.4, zb)))
+        g.merge(PC.pipe_rail(np.array([[-12.95, 11.15, zb + .06], [-12.34, 11.15, zb + .06], [-12.34, 13.65, zb + .06], [-12.95, 13.65, zb + .06]]), rng, h=.88, every=1.15, tint=hexc('#2e3034', .20)))
+    g.merge(rbox(.96, 2.90, .18, .014, 'ROOF', hexc('#bc5e3b', .22), (-12.62, 12.4, Hw1 + .05)))
+    sk.lights.append(light((-12.2, 14.1, 2.35), 42.0, (1.0, .78, .48), .20))
+
+    # 4b. Building W2: Warm Cream-Sandstone 3-Story Commercial Block — EDELWEISS (x = -22.2..-13.0, y = 17.6..27.4, strada.mp4 f_004, f_007!)
+    Hw2 = 9.45
+    st_w2 = dict(wallmat='WHITEWASH', plaster=hexc('#ece4d4', .03), plaster2=None, h2=0, damage=.0, band=hexc('#46423e', .18),
+                 trim=hexc('#e2d9c8', .06), frame=hexc('#323438', .18), door=hexc('#323438', .18),
+                 sur='plaster', sh=None, plinth=0, strings=(), bands=(3.55, 6.52), string_sides=(0, 1, 2, 3))
+    fac_w2 = {
+        0: [
+            dict(t='shop', x=4.9, w=6.4, h=2.66, bays=3, doorbay=1, room='cafe', name='carmen_w2', trim=hexc('#2a2c30', .18)),
+            dict(t='win', x=2.4, w=1.55, h=1.52, z=4.72, sw=.12, lit=.48),
+            dict(t='win', x=6.8, w=1.55, h=1.52, z=4.72, sw=.12, lit=.65),
+            dict(t='win', x=2.4, w=1.55, h=1.48, z=7.62, sw=.12, lit=.35),
+            dict(t='win', x=6.8, w=1.55, h=1.48, z=7.62, sw=.12, lit=.55),
+        ],
+        1: [dict(t='win', x=3.2, w=1.10, h=1.24, z=4.72, sw=.14, lit=.35)],
+        2: [dict(t='win', x=2.8, w=1.10, h=1.24, z=4.72, sw=.14, lit=.28), dict(t='win', x=6.6, w=1.10, h=1.24, z=7.62, sw=.14, lit=.32)],
+        3: [dict(t='win', x=3.2, w=1.10, h=1.24, z=4.72, sw=.14, lit=.35)],
+    }
+    TN.building(sk, 'hull_stone_p6_w2_edelweiss', [(-13.0, 17.6), (-13.0, 27.4), (-22.2, 27.4), (-22.2, 17.6)], Hw2, st_w2, fac_w2, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=62, wob=.010)
+    g.merge(rbox(.22, 9.84, .82, .010, 'PAINTMETAL', dk_ch, (-12.92, 22.5, 3.16)))
+    g.merge(_sign_panel_xy(rects['carmen_edelweiss'], -12.80, 22.5, 2.80, 3.52, 4.40, face='+x'))
+    sk.lights.append(light((-12.1, 22.5, 2.38), 48.0, (1.0, .80, .50), .22))
+    for ti, ty_ in enumerate((20.4, 24.4)):
+        tm = T(-11.85, ty_, .003)
+        g.merge(PR.cafe_table_round(650 + ti, r=.36, top='marble'), tm)
+        g.merge(PR.wine_glass(.32), tm @ T(-.08, .06, .742))
+        for sy_, ang_ in ((-.56, 0.0), (.56, math.pi)):
+            g.merge(PR.bistro_chair(655 + ti * 2 + int(sy_ > 0)), T(-11.85, ty_ + sy_, .003) @ Rz(ang_))
+
+    # 4c. Building W3: Crisp White 3-Story Canarian Green-Balcony Block (x = -22.2..-13.0, y = 27.6..38.35, strada.mp4 f_007, f_008!)
+    Hw3 = 9.10; grn_r = hexc('#2a7a42', .12)
+    st_w3 = dict(wallmat='WHITEWASH', plaster=WH, plaster2=None, h2=0, damage=.04, band=PC.BLUE,
+                 trim=hexc('#eceae2', .04), frame=PC.BLUE_D, door=PC.BLUE_D, shutter=PC.BLUE,
+                 sur='plaster', sh='open', plinth=0, strings=(), bands=(3.34, 6.26), string_sides=(0, 1, 2, 3))
+    fac_w3 = {
+        0: [
+            dict(t='shop', x=5.35, w=6.2, h=2.66, bays=3, doorbay=1, room='cafe', name='carmen_w3', trim=hexc('#ece9e2', .12)),
+            dict(t='win', x=2.6, w=1.16, h=1.42, z=4.38, sw=.14, lit=.60, box=True),
+            dict(t='win', x=7.6, w=1.16, h=1.42, z=4.38, sw=.14, lit=.42, box=True),
+            dict(t='win', x=2.6, w=1.16, h=1.38, z=7.26, sw=.14, lit=.45, box=True),
+            dict(t='win', x=7.6, w=1.16, h=1.38, z=7.26, sw=.14, lit=.52, box=True),
+        ],
+        1: [dict(t='win', x=4.4, w=1.06, h=1.24, z=7.26, sw=.14, lit=.32)],
+        2: [dict(t='win', x=3.2, w=1.06, h=1.24, z=4.38, sw=.14, lit=.30), dict(t='win', x=7.4, w=1.06, h=1.24, z=7.26, sw=.14, lit=.36)],
+        3: [],
+    }
+    fr_w3 = TN.building(sk, 'hull_stone_p6_w3_balconi', [(-13.0, 27.6), (-13.0, 38.35), (-22.2, 38.35), (-22.2, 27.6)], Hw3, st_w3, fac_w3, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=63, wob=.012)
+    Mw3 = fr_w3[0][0]
+    g.merge(PR.awning(width=6.40, depth=1.32, stripes=('#f6f4ee', '#2a6cb8'), drop=.22, seed=63, frame='#242830', box='#f2f0ea'), Mw3 @ T(5.35, 0, 2.98))
+    # Signature emerald-green horizontal balcony railings along the 2nd & 3rd floors (strada.mp4 f_007, f_008!)
+    for zb in (3.42, 6.32):
+        g.merge(rbox(.70, 9.60, .11, .010, 'WHITEWASH', WH, (-12.66, 32.98, zb)))
+        g.merge(PC.pipe_rail(np.array([[-12.95, 28.20, zb + .06], [-12.34, 28.20, zb + .06], [-12.34, 37.76, zb + .06], [-12.95, 37.76, zb + .06]]), rng, h=.88, every=1.35, tint=grn_r))
+    sk.lights.append(light((-12.0, 33.0, 2.35), 42.0, (1.0, .78, .48), .20))
+
+    # 4d. Four Iconic Clipped Round-Canopy Ficus Trees lining West Av. del Carmen Sidewalk (strada.mp4 f_004, f_007, f_008!)
+    for ti, ty_ in enumerate((18.8, 24.0, 29.2, 34.4)):
+        tx_ = -10.35
+        g.merge(rbox(1.12, 1.12, .07, .012, 'STONE', kerb_c, (tx_, ty_, .028)))
+        g.merge(rbox(.88, .88, .05, .006, 'SOIL', hexc('#46382b', .42), (tx_, ty_, .042)))
+        add_plant(sk, PLC.ficus_tree(seed=660 + ti, h=3.95 + (ti % 2) * .20, r=1.38), T(tx_, ty_, .04))
+        col_box(sk, f'hull_wood_p6_ficus_{ti}', (tx_, ty_, 1.25), (.44, .44, 2.5))
+
+    # ------------------------------------------------ 5. EAST SIDE OF AV. DEL CARMEN: SABINA -> ALE-HOP -> COW -> BEACH STREET -> SUPERMARKET!
+    # 5a. Sleek White-Parapet & Charcoal-Black Shopping Arcade: Sabina (y = 10.5..16.0) + ALE-HOP (y = 16.0..21.35) (strada.mp4 f_004..f_014!)
+    XA = 1.85; HA = 4.55; Y_A0, Y_A1 = 10.50, 21.35; L_A = Y_A1 - Y_A0; YM_A = (Y_A0 + Y_A1) * .5
+    # main arcade shell behind the glass shopfronts (x = 3.95..10.60, y = 10.50..19.40 so north y = 19.4..21.35 holds real glass side wall!)
+    g.merge(rbox(6.65, L_A - 1.90, HA, .016, 'WHITEWASH', WH, (7.28, Y_A0 + (L_A - 1.90) * .5, HA * .5), sub=(5, 7, 4)))
+    g.merge(rbox(6.65, 1.95, 1.85, .014, 'WHITEWASH', WH, (7.28, 20.38, 3.62), sub=(4, 2, 1)))
+    # cantilevered crisp white parapet crown (z = 3.72..4.55) + charcoal-black continuous fascia band (z = 2.64..3.72) wrapping west & north corners!
+    g.merge(rbox(8.80, L_A + .04, .86, .014, 'WHITEWASH', WH, (6.20, YM_A, 4.14), sub=(5, 8, 1)))
+    g.merge(rbox(8.86, L_A + .08, .10, .010, 'STONE', hexc('#e6e3dc', .12), (6.20, YM_A, 4.58)))
+    g.merge(rbox(8.78, L_A + .04, 1.08, .010, 'PAINTMETAL', dk_ch, (6.19, YM_A, 3.18), sub=(5, 8, 1)))
+    # Crisp charcoal dividing piers framing Sabina & ALE-HOP on west face + north beach-street corner
+    for py_ in (10.58, 15.95, 21.26):
+        g.merge(rbox(2.22, .30, 2.66, .010, 'PAINTMETAL', dk_ch, (2.94, py_, 1.33)))
+    # South Shop Bay (y = 10.75..15.75): Sabina BEAUTY & FASHION!
+    g.merge(_sign_panel_xy(rects['carmen_sabina'], XA - .045, 13.25, 2.74, 3.58, 4.70, face='-x'))
+    _shop_window(g, sk, XA, 10.75, 15.75, .06, 2.66, face='-x', depth=2.05, bg_col='#f2eee6', shelves=True, rng=rng)
+    # North Shop Bay (y = 16.15..21.10): ALE-HOP (west face on Av. del Carmen)!
+    g.merge(_sign_panel_xy(rects['carmen_alehop'], XA - .045, 18.62, 2.74, 3.58, 4.60, face='-x'))
+    _shop_window(g, sk, XA, 16.15, 21.10, .06, 2.66, face='-x', depth=2.05, bg_col='#f4e8d2', shelves=False, rng=rng)
+    # ALE-HOP North Glass Side Wall along the beach street entrance (x = 3.95..10.55, y = 21.35, strada.mp4 f_012, f_013, f_014!)
+    g.merge(rbox(6.60, .08, .065, .006, 'PAINTMETAL', dk_ch, (7.25, 21.32, .06)))
+    g.merge(rbox(6.60, .08, .065, .006, 'PAINTMETAL', dk_ch, (7.25, 21.32, 2.64)))
+    for mx_ in np.linspace(3.95, 10.55, 5):
+        g.merge(rbox(.06, .08, 2.64, .006, 'PAINTMETAL', dk_ch, (mx_, 21.32, 1.35)))
+    g.merge(rbox(6.50, .024, 2.54, .002, 'GLASS', hexc('#d8e6f0', .07), (7.25, 21.30, 1.35)))
+    g.merge(_sign_panel_xy(rects['carmen_alehop'], 7.25, 21.38, 1.55, 2.15, 1.85, face='+y'))
+    sk.lights.append(light((7.25, 20.4, 2.35), 48.0, (1.0, .88, .68), .22))
+    # Round white circular olive-tree planter bench in Piazza ALE-HOP (strada.mp4 f_007!)
+    g.merge(lathe([(1.15, 0.0), (1.15, .44), (.92, .46), (.92, .38)], 'WHITEWASH', WH, n=28), T(-.35, 18.8, .002))
+    g.merge(lathe([(.92, .36), (.02, .38)], 'SOIL', hexc('#48382c', .42), n=18), T(-.35, 18.8, .002))
+    add_plant(sk, PLC.ficus_tree(seed=675, h=3.25, r=1.05), T(-.35, 18.8, .36))
+    col_box(sk, 'hull_stone_p6_vaso_ulivo', (-.35, 18.8, .30), (2.20, 2.20, .62))
+    # Iconic organically sculpted SDF Holstein ALE-HOP cow statue right at the NW corner of ALE-HOP! (Piazza implicit() craft!)
+    g.merge(PC.alehop_cow(seed=66), T(1.18, 21.55, .004) @ Rz(math.radians(-135.0)))
+    col_box(sk, 'hull_stone_p6_mucca_alehop', (1.18, 21.55, .70), (1.15, .65, 1.40))
+    col_box(sk, 'hull_stone_p6_galleria_est', (6.22, YM_A, HA * .5), (8.85, L_A + .10, HA + .3))
+
+    # 5b. East Infill Canarian 2-Story House fronting Paseo Sur cleanly behind ALE-HOP/beach shops (x = 10.6..16.3, y = 10.5..21.35, H = 7.15 m)
+    He_in = 7.15
+    st_ein = dict(wallmat='WHITEWASH', plaster=WH, plaster2=None, h2=0, damage=.04, band=PC.BLUE,
+                  trim=hexc('#ece9e2', .04), frame=PC.BLUE_D, door=PC.BLUE_D, shutter=PC.BLUE,
+                  sur='plaster', sh='open', plinth=0, strings=(), bands=(3.34,), string_sides=(0, 1, 2, 3))
+    fac_ein = {
+        0: [
+            dict(t='door', x=1.5, w=1.02, h=2.24, sur='plaster', trim=PC.BLUE),
+            dict(t='win', x=3.8, w=1.02, h=1.22, z=1.52, sw=.14, lit=.42),
+            dict(t='win', x=1.5, w=1.02, h=1.22, z=4.34, sw=.14, lit=.55, box=True),
+            dict(t='win', x=3.8, w=1.02, h=1.22, z=4.34, sw=.14, lit=.38, box=True),
+        ],
+        1: [dict(t='win', x=3.6, w=1.00, h=1.20, z=4.34, sw=.14, lit=.30)],
+        2: [],
+        3: [],
+    }
+    TN.building(sk, 'hull_stone_p6_casa_paseo_sur', [(10.6, 10.5), (16.3, 10.5), (16.3, 20.80), (10.6, 20.80)], He_in, st_ein, fac_ein, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=64, wob=.012)
+    put_prop(sk, PC.coastal_sconce(64, power=.75), T(13.8, 10.46, 2.38), 'facade')
+
+    # ------------------------------------------------ 5c. SUPERMARKET (SAME SIDE OF AV. DEL CARMEN, RIGHT PAST THE COW!) + DOWNHILL BEACH STREET (strada.mp4 f_012..f_025!)
+    # Helper: strictly ABOVE planet.glb (-0.05 m for x <= 29) all the way to the wide beach stairs landing at x = 29.75!
+    def _beach_z(xv):
+        return .025 - .035 * smooth(2.0, 29.8, xv)
+
+    # Helper: crisp recessed backlit retail shopfront along Y = y_face (facing +Y or -Y) so windows look real & dimensional (never flat grey!)
+    def _shop_bay_y(x0, x1, y_face, z0, z1, face='+y', depth=.52, bg='#f0e6d4', accent_cols=('#e66448', '#2c6ec4', '#f0c044')):
+        sgn = 1.0 if face == '+y' else -1.0
+        xm = (x0 + x1) * .5; w_ = x1 - x0; h_ = z1 - z0; zm = (z0 + z1) * .5
+        y_in = y_face - sgn * depth
+        g.merge(rbox(w_, .06, h_, .005, 'WHITEWASH', hexc(bg, .06), (xm, y_in, zm)))
+        g.merge(rbox(w_, depth, .06, .005, 'WHITEWASH', hexc(bg, .08), (xm, y_face - sgn * depth * .5, z1 - .03)))
+        g.merge(rbox(w_, depth, .06, .005, 'STONE', hexc('#d2ccc0', .16), (xm, y_face - sgn * depth * .5, z0 + .03)))
+        # colorful boutique display shelves inside (auto-sized to depth so zero glass poke-through!)
+        sh_d = min(.24, depth * .62); sh_off = min(.16, depth * .45); it_d = min(.18, depth * .48)
+        for sz in (z0 + .68, z0 + 1.38):
+            g.merge(rbox(w_ - .26, sh_d, .035, .004, 'WOOD', hexc('#ebe6dc', .12), (xm, y_in + sgn * sh_off, sz)))
+            for k, ix_ in enumerate(np.linspace(x0 + .35, x1 - .35, max(3, int(w_ / .75)))):
+                g.merge(rbox(.28, it_d, .26, .012, 'FABRIC', hexc(accent_cols[(k + int(sz * 3)) % len(accent_cols)], .14), (ix_, y_in + sgn * sh_off, sz + .15)))
+        # slim dark aluminum frame + mullions + clear glass pane
+        g.merge(rbox(w_ + .04, .07, .065, .006, 'PAINTMETAL', dk_ch, (xm, y_face, z0 + .03)))
+        g.merge(rbox(w_ + .04, .07, .065, .006, 'PAINTMETAL', dk_ch, (xm, y_face, z1 - .03)))
+        for mx_ in np.linspace(x0, x1, max(3, int(round(w_ / 1.5)) + 1)):
+            g.merge(rbox(.055, .07, h_, .006, 'PAINTMETAL', dk_ch, (mx_, y_face, zm)))
+        g.merge(rbox(w_ - .08, .022, h_ - .08, .002, 'GLASS', hexc('#d8e6f0', .07), (xm, y_face - sgn * .015, zm)))
+
+    # 5c-1. Piazza-grade 3D BEVELED sloped dusty-rose pink-tiled pedestrian promenade (x = 1.80..29.75, y = 21.35..28.65!)
+    PALE_PAL = [hexc(c) for c in ('#c4c1ba', '#bcb9b2', '#ccc9c2', '#b4b1aa')]
+    g.merge(_bevel_tiles(1.80, 29.75, 21.35, 28.65, sx=.66, sy=.46, rng=rng, pal=ROSE_PAL,
+                         z_fn=lambda x, y: _beach_z(x), mat='SLABS', mortar_hex='#72635c',
+                         border_fn=lambda cx_, cy_: np.abs(cy_ - 25.0) > 2.82, border_pal=PALE_PAL))
+    # Smooth sloped walkable collider for the downhill beach street
+    xs_b = np.linspace(1.80, 29.75, 24); ys_b = np.linspace(21.35, 28.65, 8)
+    Xb, Yb = np.meshgrid(xs_b, ys_b, indexing='ij')
+    col_mesh(sk, 'col_stone_p6_via_mare', grid(np.stack([Xb, Yb, _beach_z(Xb)], -1), 'STONE', WHITE).facing(np.array([0, 0, 1.0])))
+    # Clean flush side edge kerbs where beach street meets east granite promenade (x = 23.8..29.6)
+    for ky_ in (21.35, 28.65):
+        xk_ = np.linspace(23.7, 29.6, 12)
+        g.merge(PC.rail_bar(np.c_[xk_, np.full(len(xk_), ky_), _beach_z(xk_) + .02], .18, .12, 'STONE', hexc('#d8d3ca', .16)))
+
+    # 5c-2. SUPERMARKET Crisp White Corner Cladding with TRUE OPEN RECESSED SHOPFRONTS (ZERO solid white blank windows!!)
+    yel_f = hexc('#efc418', .14); clean_w = hexc('#f7f6f2', .02)
+    # Upper-story white cladding strictly ABOVE the shopfront bays (z = 2.66..6.55) + corner & edge piers!
+    g.merge(rbox(.16, 3.80, 3.89, .012, 'WHITEWASH', clean_w, (1.76, 30.44, 4.605), sub=(1, 3, 3)))
+    g.merge(rbox(8.14, .18, 3.89, .012, 'WHITEWASH', clean_w, (5.82, 28.56, 4.605), sub=(6, 1, 3)))
+    # Lower framing piers & south stall-riser strictly AROUND the recessed windows (never blocking glass!)
+    g.merge(rbox(.18, .38, 2.68, .010, 'WHITEWASH', clean_w, (1.76, 28.72, 1.34)))
+    g.merge(rbox(.18, .38, 2.68, .010, 'WHITEWASH', clean_w, (1.76, 32.14, 1.34)))
+    g.merge(rbox(.72, .20, 2.68, .010, 'WHITEWASH', clean_w, (2.06, 28.56, 1.34)))
+    g.merge(rbox(1.06, .20, 2.68, .010, 'WHITEWASH', clean_w, (9.35, 28.56, 1.34)))
+    g.merge(rbox(6.46, .20, .76, .010, 'WHITEWASH', clean_w, (5.60, 28.56, .38)))
+    # Continuous bright sunshine-yellow SUPERMARKET fascia wrapping BOTH West (-X Av. del Carmen) & South (-Y beach street)!
+    g.merge(rbox(.22, 3.84, .72, .010, 'PAINTMETAL', yel_f, (1.68, 30.44, 3.12)))
+    g.merge(rbox(8.18, .22, .72, .010, 'PAINTMETAL', yel_f, (5.82, 28.48, 3.12)))
+    g.merge(_sign_panel_xy(rects['carmen_supermarket'], 1.55, 30.44, 2.79, 3.45, 3.45, face='-x'))
+    g.merge(_sign_panel_xy(rects['carmen_supermarket'], 5.80, 28.35, 2.79, 3.45, 4.60, face='-y'))
+    # TRUE OPEN recessed glazed Supermarket grocery displays (west & south — depth=0.19 strictly in front of p5_sud1 at y=28.65!) + produce crates!
+    _shop_window(g, sk, 1.66, 28.90, 31.95, .06, 2.66, face='-x', depth=.55, bg_col='#f5f0e2', shelves=True, rng=rng)
+    _shop_bay_y(2.40, 8.80, 28.42, .76, 2.66, face='-y', depth=.19, bg='#f4ebd6', accent_cols=('#f0c438', '#48a058', '#e65840', '#2a72c2'))
+    sk.lights.append(light((5.60, 28.10, 2.25), 55.0, (1.0, .90, .72), .22))
+    g.merge(PR.chalkboard(seed=612), T(3.40, 27.55, float(_beach_z(3.40)) + .004) @ Rz(math.radians(15)))
+    g.merge(PR.fruit_crate('oranges', seed=613), T(4.55, 28.05, float(_beach_z(4.55)) + .004) @ Rz(math.radians(6)))
+    g.merge(PR.fruit_crate('lemons',  seed=614), T(5.15, 28.05, float(_beach_z(5.15)) + .004) @ Rz(math.radians(-8)))
+
+    # 5c-3. RIGHT SIDE OF DOWNHILL BEACH STREET (y = 21.35, x = 10.6..28.4, facing +Y): MAKHOUL SWIMWEAR -> Blue Bar -> GORILLA TATTOO -> BOSSA BEACH (strada.mp4 f_015..f_020!)
+    # (a) MAKHOUL SWIMWEAR (x = 10.6..15.2, crisp modern white single-story bay, f_015!)
+    z_m = float(_beach_z(12.9))
+    g.merge(rbox(4.60, .62, 4.45, .012, 'WHITEWASH', clean_w, (12.90, 21.02, z_m + 2.22)))
+    _shop_bay_y(11.15, 14.65, 21.34, z_m + .06, z_m + 2.62, face='+y', depth=.48, bg='#f6f3ee', accent_cols=('#2874c4', '#e86852', '#f0c848'))
+    g.merge(_sign_panel_xy(rects['carmen_makhoul'], 12.90, 21.36, z_m + 2.95, z_m + 3.95, 3.60, face='+y'))
+    sk.lights.append(light((12.90, 21.95, z_m + 2.35), 40.0, (1.0, .88, .68), .18))
+
+    # (b) Deep-Blue Coastal Sports/Beach Bar with warm wooden terrace deck & outdoor tables (x = 15.2..20.0, strada.mp4 f_016!)
+    z_b = float(_beach_z(17.6))
+    g.merge(rbox(4.80, .62, 4.35, .012, 'WHITEWASH', clean_w, (17.60, 21.02, z_b + 2.18)))
+    g.merge(rbox(4.76, .24, 1.05, .010, 'PAINTMETAL', hexc('#1e3d72', .18), (17.60, 21.28, z_b + 3.42)))
+    _shop_bay_y(15.65, 19.55, 21.34, z_b + .06, z_b + 2.62, face='+y', depth=.48, bg='#e6dcc8', accent_cols=('#204078', '#c88c48', '#f2e4c4'))
+    g.merge(rbox(4.75, 1.35, .05, .008, 'WOOD', hexc('#b0865c', .26), (17.60, 22.02, z_b + .025)))
+    for ti, tx_ in enumerate((16.4, 18.8)):
+        zt_ = float(_beach_z(tx_)) + .048
+        tm = T(tx_, 22.15, zt_)
+        g.merge(PR.cafe_table_square(720 + ti, .72, .72, cloth=False), tm)
+        for sx_, ang_ in ((-.54, math.pi / 2), (.54, -math.pi / 2)):
+            g.merge(PR.bistro_chair(724 + ti * 2 + int(sx_ > 0)), T(tx_ + sx_, 22.15, zt_) @ Rz(ang_))
+    sk.lights.append(light((17.60, 22.15, z_b + 2.30), 46.0, (1.0, .82, .56), .20))
+
+    # (c) GORILLA TATTOO Studio (x = 20.0..24.2, crisp white with bold dark badge sign & recessed studio windows, strada.mp4 f_019, f_020!)
+    z_g = float(_beach_z(22.1))
+    g.merge(rbox(4.20, .62, 4.45, .012, 'WHITEWASH', clean_w, (22.10, 21.02, z_g + 2.22)))
+    _shop_bay_y(20.45, 23.75, 21.34, z_g + .06, z_g + 2.58, face='+y', depth=.48, bg='#dfe2e6', accent_cols=('#282c32', '#5c6670', '#c8b498'))
+    g.merge(_sign_panel_xy(rects['carmen_gorilla'], 22.10, 21.36, z_g + 2.85, z_g + 3.95, 3.10, face='+y'))
+    sk.lights.append(light((22.10, 21.95, z_g + 2.30), 38.0, (1.0, .86, .66), .18))
+
+    # (d) BOSSA BEACH Piazza-grade sculpted cedar-timber & glass beachfront pergola restaurant (x = 24.2..28.2!)
+    z_bo = float(_beach_z(26.2))
+    g.merge(rbox(4.00, .54, 4.15, .012, 'WHITEWASH', hexc('#dfd0b8', .08), (26.20, 21.06, z_bo + 2.08)))
+    _shop_bay_y(24.55, 27.85, 21.34, z_bo + .06, z_bo + 2.58, face='+y', depth=.42, bg='#f0e4cc', accent_cols=('#c88446', '#2a68a8', '#e8c46a'))
+    g.merge(_sign_panel_xy(rects['carmen_bossa'], 26.20, 21.36, z_bo + 2.95, z_bo + 3.85, 3.25, face='+y'))
+    # Sculpted cedar-timber pergola with iron base shoes, 45-deg diagonal knee braces, overhanging shade rafters, festoon lights & dining tables!
+    tw_b = hexc('#b47842', .22)
+    g.merge(rbox(3.96, .14, .18, .010, 'WOOD', tw_b, (26.20, 23.38, z_bo + 2.66)))
+    for rx_bo in np.linspace(24.30, 28.10, 11):
+        g.merge(rbox(.075, 2.38, .12, .008, 'WOOD', jitter(rng, tw_b, .05), (rx_bo, 22.36, z_bo + 2.74)))
+    for px_ in (24.32, 26.20, 28.08):
+        g.merge(rbox(.16, .16, .10, .008, 'IRON', dk_ch, (px_, 23.38, z_bo + .05)))
+        g.merge(rbox(.125, .125, 2.58, .010, 'WOOD', tw_b, (px_, 23.38, z_bo + 1.38)))
+        g.merge(bar([[px_, 23.38, z_bo + 2.15], [px_, 22.88, z_bo + 2.65]], .075, .075, 'WOOD', tw_b, .006))
+    g.merge(rbox(3.75, .04, 1.05, .004, 'GLASS', hexc('#d8e6f0', .10), (26.20, 23.38, z_bo + 1.25)))
+    g.merge(rbox(3.78, .06, .06, .006, 'WOOD', tw_b, (26.20, 23.38, z_bo + 1.78)))
+    put_prop(sk, PR.string_lights(np.array([24.40, 23.22, z_bo + 2.56]), np.array([28.00, 23.22, z_bo + 2.56]), sag=.09, n=8, seed=760, power=.70), np.eye(4), 'string')
+    for ti_b, tx_b in enumerate((25.25, 27.15)):
+        g.merge(PR.cafe_table_square(762 + ti_b, .72, .72, cloth=True, color='#f2eadc'), T(tx_b, 22.35, z_bo + .004))
+        for dx_b, ang_b in ((-.54, math.pi / 2), (.54, -math.pi / 2)):
+            g.merge(PR.wicker_chair(seed=765 + ti_b * 2 + int(dx_b > 0)), T(tx_b + dx_b, 22.35, z_bo + .004) @ Rz(ang_b))
+    sk.lights.append(light((26.20, 22.40, z_bo + 2.35), 58.0, (1.0, .84, .60), .24))
+    col_box(sk, 'hull_stone_p6_bossa_beach', (26.20, 22.35, z_bo + 1.4), (4.0, 2.25, 2.8))
+
+    # 5c-4. LEFT SIDE OF DOWNHILL BEACH STREET (y = 28.65, x = 9.8..28.6, facing -Y): Hoplaco + Blue Café + anno 11 beach Pergola + White Umbrellas + Red Loungers!
+    # (a) Crisp White 2-story Hoplaco Resort Balconies with emerald-green railings & REAL scalloped sky-blue striped awning (PR.awning!)
+    z_h = float(_beach_z(14.7))
+    g.merge(rbox(9.84, .26, 6.20, .014, 'WHITEWASH', clean_w, (14.72, 28.56, z_h + 3.10), sub=(6, 1, 4)))
+    g.merge(rbox(9.86, .55, .14, .010, 'WHITEWASH', clean_w, (14.72, 28.32, z_h + 3.20)))
+    g.merge(PC.pipe_rail(np.array([[9.90, 28.10, z_h + 3.26], [19.50, 28.10, z_h + 3.26]]), rng, h=.86, every=1.45, tint=grn_r))
+    # Real sloped scalloped sky-blue & white striped coastal café awning!
+    g.merge(PR.awning(width=5.45, depth=1.95, stripes=('#1d8cd4', '#f4f2ec'), drop=.24, seed=728, slope=14.0, frame='#eceae2', box='#f4f2ec'),
+            T(16.40, 28.48, z_h + 2.95))
+    for tx_ in (14.6, 16.6, 18.4):
+        zt_ = float(_beach_z(tx_))
+        g.merge(PR.cafe_table_square(730 + int(tx_), .72, .72, cloth=True, color='#f4f2ec'), T(tx_, 27.35, zt_ + .004))
+        for dx_, ang_ in ((-.52, math.pi / 2), (.52, -math.pi / 2)):
+            g.merge(PR.bistro_chair(735 + int(tx_) * 2 + int(dx_ > 0)), T(tx_ + dx_, 27.35, zt_ + .004) @ Rz(ang_))
+    sk.lights.append(light((16.40, 27.50, z_h + 2.30), 48.0, (1.0, .86, .64), .22))
+
+    # (b) anno 11 beach Slatted Cedar Bar + Sculpted Timber Pergola + 12-Rib Umbrellas + Piazza Slatted Red Loungers!
+    z_a11 = 0.02
+    bar_w = hexc('#543824', .22); bar_slat = hexc('#785234', .22)
+    g.merge(rbox(3.96, 3.16, 3.45, .014, 'WOOD', bar_w, (21.60, 30.25, z_a11 + 1.72)))
+    for kz_a in np.linspace(.22, 3.30, 14):
+        g.merge(rbox(4.02, .05, .14, .006, 'WOOD', jitter(rng, bar_slat, .06), (21.60, 28.66, z_a11 + kz_a)))
+    g.merge(rbox(3.10, .06, 2.05, .005, 'WINDOW', hexc('#ffe0a2', .75), (21.60, 28.62, z_a11 + 1.48)))
+    g.merge(rbox(3.30, .42, .06, .010, 'WOOD', hexc('#a67848', .22), (21.60, 28.48, z_a11 + 1.06)))
+    # Warm open cedar-timber pergola with knee braces & festoon lights extending east toward the sea!
+    tw_p = hexc('#bc8650', .22)
+    for px_ in (23.6, 25.6, 27.4):
+        for py_ in (27.4, 29.8):
+            g.merge(rbox(.15, .15, .09, .008, 'IRON', dk_ch, (px_, py_, z_a11 + .045)))
+            g.merge(rbox(.125, .125, 2.78, .010, 'WOOD', tw_p, (px_, py_, z_a11 + 1.45)))
+            g.merge(bar([[px_, py_, z_a11 + 2.28], [px_, py_ + (0.45 if py_ < 28.5 else -0.45), z_a11 + 2.74]], .075, .075, 'WOOD', tw_p, .006))
+    for rx_ in np.linspace(23.5, 27.5, 10):
+        g.merge(rbox(.08, 2.75, .12, .008, 'WOOD', jitter(rng, tw_p, .05), (rx_, 28.6, z_a11 + 2.82)))
+    put_prop(sk, PR.string_lights(np.array([23.65, 27.48, z_a11 + 2.66]), np.array([27.35, 27.48, z_a11 + 2.66]), sag=.09, n=8, seed=770, power=.70), np.eye(4), 'string')
+    # Piazza-grade 12-rib white café umbrellas over beach terrace tables!
+    for ui, (ux_, uy_) in enumerate(((24.8, 27.4), (27.2, 27.4))):
+        zu_ = float(_beach_z(ux_))
+        g.merge(rbox(.40, .40, .06, .010, 'STONE', hexc('#706c66', .24), (ux_, uy_, zu_ + .03)))
+        g.merge(PC.beach_umbrella(seed=750 + ui, r=1.32, h=2.26, ribs=8, col_hex='#f8f6f0'), T(ux_, uy_, zu_ + .05))
+        g.merge(PR.cafe_table_round(750 + ui, r=.36, top='marble'), T(ux_, uy_, zu_ + .004))
+    # Green coastal terrace turf with 3 Piazza-grade slatted beach loungers & coral-red cushions behind wooden posts & rope!
+    g.merge(rbox(3.40, 2.15, .06, .010, 'FABRIC', hexc('#68844c', .34), (27.4, 30.2, z_a11 + .03)))
+    for li, lx_ in enumerate((26.2, 27.4, 28.6)):
+        g.merge(PC.sun_lounger(seed=772 + li, frame_hex='#f5f3ed', cushion_hex='#d83b32', towel_hex='#f4efe6' if li == 1 else None),
+                T(lx_, 30.2, z_a11 + .05) @ Rz(-math.pi / 2))
+    # Wooden rope posts & black nautical rope edging the beach steps arrival (f_025!)
+    r_posts = [(25.6, 28.95), (27.4, 28.95), (29.1, 28.95)]
+    rp_top = []
+    for rpx, rpy in r_posts:
+        g.merge(rbox(.09, .09, .78, .012, 'WOOD', hexc('#8e6e4a', .30), (rpx, rpy, z_a11 + .39)))
+        rp_top.append(np.array([rpx, rpy, z_a11 + .64]))
+    for a_, b_ in zip(rp_top[:-1], rp_top[1:]):
+        ts_ = np.linspace(0, 1, 9); rr_ = (1 - ts_)[:, None] * a_ + ts_[:, None] * b_; rr_[:, 2] -= .12 * np.sin(ts_ * math.pi)
+        g.merge(PC.rail_bar(rr_, .024, .024, 'FABRIC', hexc('#222428', .32)))
+    sk.lights.append(light((25.2, 28.2, z_a11 + 2.35), 54.0, (1.0, .84, .58), .22))
+    col_box(sk, 'hull_stone_p6_anno11_bar', (21.60, 30.25, z_a11 + 1.7), (4.10, 3.30, 3.5))
+
+    # 5c-5. Piazza-grade slatted teak-and-iron coastal benches & tall silver-grey single-arc street lamps!
+    for bi, (bx_, by_) in enumerate(((8.0, 22.9), (20.8, 22.9))):
+        zb_ = float(_beach_z(bx_))
+        g.merge(PC.seafront_bench(seed=735 + bi, w=1.80), T(bx_, by_, zb_ + .004))
+        col_box(sk, f'hull_stone_p6_panca_mare_{bi}', (bx_, by_, zb_ + .45), (1.85, .68, .90))
+    for li, lx_ in enumerate((9.2, 16.8, 24.0)):
+        zl_ = float(_beach_z(lx_))
+        put_prop(sk, PC.double_arc_lamp(seed=740 + li, h=5.85, twin=False, power=.95), T(lx_, 26.85, zl_ + .004) @ Rz(math.radians(-90)), 'lamp')
+        col_box(sk, f'hull_metal_p6_lamp_mare_nocam_{li}', (lx_, 26.85, zl_ + 2.4), (.32, .32, 4.8))
+
+    # ------------------------------------------------ 6. SIGNATURE AV. DEL CARMEN STREET FURNITURE & DOUBLE-ARC LAMPS (refs 01 & 02!)
+    # 6a. Yellow & white directional street signpost (policia / centro / puerto / LA OLIVA, ref. 01 right!)
+    g.merge(PC.dir_signpost(rects['carmen_dir'], seed=680, h=3.25), T(-.65, 11.45, .004) @ Rz(math.radians(-18)))
+    col_box(sk, 'hull_metal_p6_cartelli_nocam', (-.65, 11.45, 1.4), (.36, .36, 2.8))
+
+    # 6b. Galvanized tubular bike rack with 3 parked bicycles beside the roundabout sidewalk (ref. 01 foreground right!)
+    g.merge(PC.bike_rack(seed=681, hoops=4), T(.05, 9.55, .004) @ Rz(math.radians(16)))
+    for bi, (bx, by, bang, bcol) in enumerate((
+        (-.55, 9.40, 1.38, '#2a5a9e'),
+        (.05,  9.55, 1.56, '#c84238'),
+        (.65,  9.72, 1.72, '#3c6e4e'),
+    )):
+        g.merge(PR.bicycle(seed=682 + bi, lean=.10, color=bcol, basket=(bi == 0)), T(bx, by, .004) @ Rz(bang))
+    col_box(sk, 'hull_metal_p6_bici_nocam', (.05, 9.55, .55), (1.95, 1.05, 1.1))
+
+    # 6c. Row of 7 slim matte-black pedestrian bollards right at the north rim of the roundabout (y = 13.85, Photos 2, 3, 4, 5!)
+    for ki, bx_ in enumerate(np.linspace(-9.10, -2.90, 7)):
+        g.merge(PC.bollard_black(seed=685 + ki, h=.82), T(bx_, 13.85, .016))
+        col_box(sk, f'hull_metal_p6_paletto_nocam_{ki}', (bx_, 13.85, .42), (.18, .18, .86))
+
+    # 6d. HERO ICONIC WOODEN SOLAR RING SCULPTURE on 3 white plinth blocks outside Sabina (strada.mp4 f_004!)
+    rx_s, ry_s = -.85, 14.55
+    put_prop(sk, PC.ring_sculpture(seed=690), T(rx_s, ry_s, .004) @ Rz(math.radians(-16)), 'street')
+    for sx in (-1.00, 1.00):
+        px_ = rx_s + sx * math.cos(math.radians(-16)); py_ = ry_s + sx * math.sin(math.radians(-16))
+        add_plant(sk, P.geranium(seed=691 + int(sx > 0), color='#d84852', cascade=True, r=.18), T(px_, py_, .34))
+    col_box(sk, 'hull_wood_p6_scultura_anello', (rx_s, ry_s, 1.05), (1.75, .82, 2.15), math.radians(-16))
+
+    # 6e. 7 Tall Silver-Grey Double-Arc / Single-Arc Street Lamps along Av. del Carmen & Paseo Sur
+    lamp_specs = [
+        # (x, y, yaw_deg, twin, power)
+        (-11.4,  3.8,   18.0, True,  1.00),     # SW roundabout corner
+        ( -1.0, 12.6,  168.0, True,  1.00),     # SE roundabout / Sabina entry
+        (-10.1, 16.2,    0.0, False, .95),      # West plaza
+        ( -1.8, 28.4,  180.0, False, 1.00),     # Supermarket corner on Av. del Carmen
+        (-10.1, 33.2,    0.0, False, .95),      # West pedestrian mid-avenue
+        ( -2.2, 41.2,  180.0, False, .95),      # North pedestrian junction approaching Av. Maritima & Tapas Oscar
+        ( 10.5, 10.3,  -90.0, False, .92),      # Paseo Sur connector heading east
+    ]
+    for li, (lx, ly, lang, twin, pw) in enumerate(lamp_specs):
+        put_prop(sk, PC.double_arc_lamp(seed=700 + li, h=5.95, twin=twin, power=pw), T(lx, ly, .004) @ Rz(math.radians(lang)), 'lamp')
+        col_box(sk, f'hull_metal_p6_lampione_nocam_{li}', (lx, ly, 2.4), (.32, .32, 4.8))
+
+    # Coastal trash bins & subtle street signs (yield triangle at roundabout entry, ref. 01!)
+    for bi, (bx, by) in enumerate(((-10.2, 11.4), (-2.1, 25.4), (-10.2, 37.8))):
+        g.merge(PC.trash_bin(seed=710 + bi), T(bx, by, .004))
+    # Authentic inverted-triangle Yield sign neatly beside SW FV-104 approach (never blocking plaza view!)
+    g.merge(rod(np.array([[-10.1, 2.8, 0.0], [-10.1, 2.8, 2.32]]), .024, 'PAINTMETAL', PC.STEEL, 10, caps=True))
+    tri_out = [(-.34, .28), (.34, .28), (0.0, -.30)]
+    tri_in  = [(-.23, .22), (.23, .22), (0.0, -.18)]
+    g.merge(extrude(tri_out, .036, 'PAINTMETAL', hexc('#cc322c', .14), .004), T(-10.1, 2.8, 2.15))
+    g.merge(extrude(tri_in, .042, 'WHITEWASH', hexc('#f6f4ee', .04), .003), T(-10.1, 2.8, 2.15))
+
+    # ------------------------------------------------ 7. PIAZZA-GRADE MICRO-LIFE: BOUGAINVILLEA, PLANTERS, CURB WEEDS, CAT & PIGEONS
+    from . import props_animals as PAN
+    # Lush terracotta flower pots & coastal agaves along Av. del Carmen & Downhill Beach Street
+    for pi_c, (px_c, py_c, kd_c, sz_c) in enumerate((
+        (-12.45, 17.8, 'orcio', .46), (-12.45, 27.6, 'classic', .44),
+        (10.8, 21.85, 'orcio', .44), (19.9, 21.85, 'classic', .42), (10.3, 28.05, 'orcio', .44),
+    )):
+        zp_c = float(_beach_z(px_c)) if (px_c > 1.8 and 21.3 <= py_c <= 28.65) else .004
+        g.merge(PR.terracotta_pot(kd_c, size=sz_c, seed=780 + pi_c), T(px_c, py_c, zp_c))
+        sh_c = PR.pot_info(kd_c, sz_c)['soil_z'] + zp_c
+        pl_c = P.agave_or_aloe(seed=785 + pi_c, kind='agave', r=.30) if pi_c % 2 == 0 else P.geranium(seed=785 + pi_c, color='#d63654', cascade=True, r=.18)
+        add_plant(sk, pl_c, T(px_c, py_c, sh_c) @ Rz(float(rng.uniform(0, TAU))))
+    # Climbing pink bougainvillea framing W1 corner & Hoplaco upper facade!
+    add_plant(sk, P.climber(2.4, 5.8, seed=791, kind='bougainvillea', start_points=[.4], coverage=.32, density=.75),
+              T(-12.96, 14.8, .01) @ Rz(math.pi / 2))
+    add_plant(sk, P.climber(2.2, 5.4, seed=792, kind='bougainvillea', start_points=[.4], coverage=.30, density=.75),
+              T(11.6, 28.42, float(_beach_z(11.6))))
+    # Flower buckets outside Sabina/ALE-HOP + sleeping ginger cat + 4 coastal pigeons along Av. del Carmen!
+    g.merge(PR.flower_bucket(seed=793, kind='mixed'), T(1.32, 15.85, .004))
+    g.merge(PAN.cat_sleeping(seed=794, coat='ginger', size=1.0), T(-12.15, 19.65, .004) @ Rz(math.radians(-62)))
+    g.merge(PAN.pigeon(pose='stand', seed=795), T(-4.4, 17.4, .020) @ Rz(math.radians(38)))
+    g.merge(PAN.pigeon(pose='peck',  seed=796), T(-3.9, 17.8, .020) @ Rz(math.radians(-110)))
+    g.merge(PAN.pigeon(pose='peck',  seed=797), T(-7.8, 27.6, .020) @ Rz(math.radians(75)))
+    g.merge(PAN.pigeon(pose='stand', seed=798), T(12.2, 24.4, float(_beach_z(12.2)) + .004) @ Rz(math.radians(-20)))
+    # Subtle spontaneous coastal grass tufts tucked along Paseo Sur retaining wall & Ficus tree wells
+    weed_p6 = [[wx_, 4.52 + float(rng.uniform(-.04, .06)), .004] for wx_ in np.linspace(1.6, 23.0, 16)]
+    add_plant(sk, P.ground_scatter(np.array(weed_p6), seed=799, mix='joints', scale=.78), np.eye(4))
+
+    sk.spots['rotonda'] = np.array([-5.8, 3.4, .02])
+    sk.spots['negozi'] = np.array([-6.0, 21.2, .02])
+    sk.spots['anello'] = np.array([-3.6, 22.8, .02])
+    return sk

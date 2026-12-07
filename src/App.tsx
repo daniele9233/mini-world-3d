@@ -6,6 +6,9 @@ import { CameraRig } from './camera/CameraRig';
 import { Gioia } from './characters/Gioia';
 import { useAdaptiveDpr } from './components/AdaptiveDpr';
 import { DevHooks } from './components/DevHooks';
+import { FlightPlane } from './components/FlightPlane';
+import { RomaEntranceDoor } from './components/RomaEntranceDoor';
+import { RomaTraffic } from './components/RomaTraffic';
 import { setDone } from './components/loading';
 import { WorldBridge } from './components/WorldBridge';
 import { WorldInspector3D } from './components/WorldInspector3D';
@@ -14,7 +17,7 @@ import { PhysicsWorld } from './physics/PhysicsWorld';
 import { installSoftShadows } from './shaders/olw';
 import { Director } from './story/DirectorSystem';
 import { useGame } from './store/game';
-import { Hints, Prompt, AreaName, MuteMark, ViewBar } from './ui/Hud';
+import { Hints, Prompt, AreaName, MuteMark, ViewBar, FlightOverlay } from './ui/Hud';
 import { InspectorPanel } from './ui/InspectorPanel';
 import { MemoryCard } from './ui/MemoryCard';
 import { Pause } from './ui/Pause';
@@ -41,6 +44,9 @@ export function App() {
           </PhysicsWorld>
         </Suspense>
         <WorldBridge />
+        <FlightPlane />
+        <RomaTraffic />
+        <RomaEntranceDoor />
         <CameraRig />
         <Director />
         <AudioSystem />
@@ -53,6 +59,7 @@ export function App() {
         <FlyInHint />
         <Hints />
         <ViewBar />
+        <FlightOverlay />
         <Prompt />
         <AreaName />
         <MuteMark />

@@ -5,6 +5,8 @@
 import { Vector3 } from 'three';
 import { fetchJson } from '../components/assets';
 import { projectOnTangent, upAt } from '../physics/planet';
+import { buildCorralejoSeats } from './corralejo';
+import { buildRomaSeats } from './roma';
 
 export interface Seat {
   index: number;
@@ -42,7 +44,12 @@ const _u = new Vector3();
 export const seats = {
   list: [] as Seat[],
   async load(): Promise<void> {
-    this.list = parseSeats(await fetchJson('/world/piazza.json'));
+    const piazzaSeats = parseSeats(await fetchJson('/world/piazza.json'));
+    const extra = [...buildCorralejoSeats(), ...buildRomaSeats()];
+    extra.forEach((s, i) => {
+      s.index = piazzaSeats.length + i;
+    });
+    this.list = [...piazzaSeats, ...extra];
   },
   /** Nearest seat within `reach` metres (along the ground) of a point, and its distance. */
   nearest(p: Vector3, reach: number): { seat: Seat; dist: number } | null {

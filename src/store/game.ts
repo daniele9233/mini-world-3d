@@ -36,6 +36,8 @@ export interface GameState {
   cameraView: CameraView;
   /** Dev-only object selection / feedback pin mode. */
   pickMode: boolean;
+  /** Compact floating airplane travel menu open/closed. */
+  flightMenuOpen: boolean;
   /** Target time of day: 0 golden, 1 blue, 2 night. The continuous value is `runtime.timeOfDay`. */
   timeOfDay: number;
   quality: QualityName;
@@ -67,6 +69,8 @@ export interface GameState {
   setCameraView(v: CameraView): void;
   cycleCameraView(): void;
   setPickMode(v: boolean): void;
+  setFlightMenuOpen(v: boolean): void;
+  toggleFlightMenu(): void;
   setTimeOfDay(v: number): void;
   setQuality(q: QualityName): void;
   setDpr(v: number): void;
@@ -88,6 +92,7 @@ export const useGame = create<GameState>()(
     cameraMode: 'overview',
     cameraView: settings.cameraView,
     pickMode: false,
+    flightMenuOpen: false,
     timeOfDay: url.time ?? settings.timeOfDay,
     quality: url.quality ?? settings.quality,
     dpr: 1,
@@ -125,6 +130,8 @@ export const useGame = create<GameState>()(
       set({ cameraView: next });
     },
     setPickMode: (pickMode) => set({ pickMode }),
+    setFlightMenuOpen: (flightMenuOpen) => set({ flightMenuOpen }),
+    toggleFlightMenu: () => set((s) => ({ flightMenuOpen: !s.flightMenuOpen })),
     setTimeOfDay: (v) => set({ timeOfDay: Math.min(2, Math.max(0, Number.isFinite(v) ? v : 0)) }),
     setQuality: (quality) => set({ quality }),
     setDpr: (dpr) => {

@@ -1,7 +1,11 @@
 /** Pause menu and settings. */
 import { useEffect, useRef, useState } from 'react';
 import { CAMERA_VIEWS } from '../camera/thirdPerson';
+import { rig } from '../camera/rig';
+import { player } from '../physics/player';
+import { WORLD_PLACES, regionAt, type PlaceTarget } from '../story/corralejo';
 import { director } from '../story/director';
+import { runtime } from '../store/runtime';
 import { game, useGame, type CameraView } from '../store/game';
 import { QUALITY, type QualityName } from '../store/quality';
 
@@ -16,7 +20,7 @@ const MOMENTS: [number, string][] = [
 export function Pause() {
   const phase = useGame((s) => s.phase);
   const on = phase === 'pause';
-  const [view, setView] = useState<'menu' | 'settings' | 'controls'>('menu');
+  const [view, setView] = useState<'menu' | 'places' | 'settings' | 'controls'>('menu');
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (on) {
@@ -34,6 +38,9 @@ export function Pause() {
               <button ref={first} className="btn btn--quiet" type="button" onClick={() => director.resume()}>
                 Riprendi
               </button>
+              <button className="btn btn--quiet" type="button" onClick={() => setView('places')}>
+                Luoghi
+              </button>
               <button className="btn btn--quiet" type="button" onClick={() => setView('settings')}>
                 Impostazioni
               </button>
@@ -43,10 +50,43 @@ export function Pause() {
             </div>
           </>
         )}
+        {view === 'places' && <Places back={() => setView('menu')} />}
         {view === 'settings' && <Settings back={() => setView('menu')} />}
         {view === 'controls' && <Controls back={() => setView('menu')} />}
       </div>
     </div>
+  );
+}
+
+function Places({ back }: { back: () => void }) {
+  const go = (p: PlaceTarget) => {
+    const cur = regionAt(runtime.player.pos);
+    if (cur !== p.region) {
+      director.flyTo(p);
+      return;
+    }
+    director.cancelSeat();
+    director.backToThird();
+    player.teleport(p.pole[0], p.pole[1], p.heading, p.z);
+    rig.third.reset();
+    rig.third.alignBehind();
+    rig.cut();
+    director.resume();
+  };
+  return (
+    <>
+      <h2>Luoghi</h2>
+      <div className="menu">
+        {WORLD_PLACES.map((p) => (
+          <button key={p.id} className="btn btn--quiet" type="button" onClick={() => go(p)}>
+            {p.label} · {p.subtitle}
+          </button>
+        ))}
+        <button className="btn btn--quiet" type="button" onClick={back}>
+          Indietro
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -156,6 +196,7 @@ function Controls({ back }: { back: () => void }) {
     ['Shift', 'corri'],
     ['Spazio', 'salta'],
     ['V', 'cambia distanza (Standard / Lontana / Ampia)'],
+    ['F', 'prendi l’aereo per un altro luogo'],
     ['Trascina / rotella', 'guarda intorno / zoom'],
     ['E', 'rivivi un ricordo'],
     ['C', 'cambia inquadratura'],

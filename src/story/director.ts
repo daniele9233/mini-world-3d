@@ -14,6 +14,8 @@ import { game, useGame } from '../store/game';
 import { runtime } from '../store/runtime';
 import { urlParams } from '../store/url';
 import { loadMemories, story, type Memory } from './memories';
+import { WORLD_PLACES, zoneNameAt, type PlaceTarget } from './corralejo';
+import { globeFlight } from './globeFlight';
 import { Mote } from './mote';
 import { seats, type Seat } from './seats';
 
@@ -41,6 +43,7 @@ class Director {
   living: Living | null = null;
   private letterboxTarget = 0;
   private areaTimer = 0;
+  private lastZone: string | null = 'La piazza';
   private worldReady = false;
   private started = false;
   private readonly auto = urlParams().auto;
@@ -123,7 +126,15 @@ class Director {
     const lb = runtime.letterbox;
     runtime.letterbox = lb + (this.letterboxTarget * LETTERBOX - lb) * (1 - Math.exp(-3.2 * Math.max(dt, real * (g.phase === 'pause' ? 0 : 1))));
 
-    // ---- area name
+    // ---- area name (soft arrival toast when entering a new part of the world)
+    if (g.phase === 'play' && !this.living) {
+      const z = zoneNameAt(runtime.player.pos);
+      if (z && z !== this.lastZone) {
+        this.lastZone = z;
+        this.areaTimer = 3.8;
+        useGame.setState({ areaName: z });
+      }
+    }
     if (this.areaTimer > 0) {
       this.areaTimer -= dt;
       if (this.areaTimer <= 0) useGame.setState({ areaName: null });
@@ -175,7 +186,11 @@ class Director {
     const g = game();
     switch (a) {
       case 'pause':
-        if (g.pickMode) {
+        if (globeFlight.active) {
+          globeFlight.skip();
+        } else if (g.flightMenuOpen) {
+          g.setFlightMenuOpen(false);
+        } else if (g.pickMode) {
           g.setPickMode(false);
         } else if (g.phase === 'memory' && this.living) {
           if (this.living.step === 'card') this.closeCard();
@@ -186,8 +201,15 @@ class Director {
           g.pause();
         }
         break;
+      case 'flightMenu':
+        if (g.phase === 'play' && !globeFlight.active) {
+          if (!g.flightMenuOpen) input.exitLock();
+          g.toggleFlightMenu();
+        }
+        break;
       case 'camera':
-        if (g.phase === 'play') this.cycleCamera();
+        if (globeFlight.active) globeFlight.toggleCamMode();
+        else if (g.phase === 'play') this.cycleCamera();
         break;
       case 'view':
         if (g.phase === 'play') {
@@ -211,7 +233,8 @@ class Director {
         useGame.setState({ perf: !g.perf });
         break;
       case 'interact':
-        if (g.phase === 'title') this.start();
+        if (globeFlight.active) globeFlight.skip();
+        else if (g.phase === 'title') this.start();
         else if (g.phase === 'play' && gioia.rig?.animator.sitting === 'yes') this.standUp();
         else if (g.phase === 'play' && g.prompt?.id.startsWith('seat:')) {
           const seat = seats.list[Number(g.prompt.id.slice(5))];
@@ -224,7 +247,8 @@ class Director {
         break;
       case 'jump':
       case 'skip':
-        if (g.phase === 'flyin') rig.skipFlight();
+        if (globeFlight.active) globeFlight.skip();
+        else if (g.phase === 'flyin') rig.skipFlight();
         else if (g.phase === 'memory' && this.living && this.living.step !== 'card') this.skip();
         break;
       case 'emote1':
@@ -244,6 +268,38 @@ class Director {
     rig.flyIn(() => {
       if (game().phase === 'flyin') useGame.setState({ phase: 'play' });
       this.arrive();
+    });
+  }
+
+  /** Launch the scenic orbital globe airplane flight to another place on the miniature planet. */
+  flyTo(target: PlaceTarget | string): void {
+    const dest = typeof target === 'string' ? WORLD_PLACES.find((p) => p.id === target) : target;
+    if (!dest) return;
+    const g = game();
+    g.setFlightMenuOpen(false);
+    g.setPickMode(false);
+    this.cancelSeat();
+    this.backToThird();
+    if (g.phase === 'pause') this.resume();
+    input.exitLock();
+    player.locked = true;
+    emit('chime', { kind: 'select' });
+    globeFlight.start(rig.current, runtime.player.pos, dest, {
+      onMidpoint: (d) => {
+        player.teleport(d.pole[0], d.pole[1], d.heading, d.z);
+        rig.third.reset();
+        rig.third.alignBehind();
+      },
+      onArrive: (d) => {
+        rig.third.reset();
+        rig.third.alignBehind();
+        rig.cut();
+        player.locked = false;
+        const zName = zoneNameAt(runtime.player.pos) ?? d.label;
+        this.lastZone = zName;
+        this.areaTimer = 4.5;
+        useGame.setState({ areaName: zName });
+      },
     });
   }
 

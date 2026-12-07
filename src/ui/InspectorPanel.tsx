@@ -5,6 +5,7 @@
 import { rig } from '../camera/rig';
 import { player } from '../physics/player';
 import { director } from '../story/director';
+import { WORLD_PLACES } from '../story/corralejo';
 import { useGame } from '../store/game';
 import { useFeedback, type PinAction } from '../components/feedbackStore';
 
@@ -60,10 +61,33 @@ export function InspectorPanel() {
           → Piazza
         </button>
         <button type="button" onClick={(e) => { e.currentTarget.blur(); jumpTo(11.12, -118.4, -1.88, 2.4); }}>
-          → Dune (P1)
+          → Dune (P2)
         </button>
         <button type="button" onClick={(e) => { e.currentTarget.blur(); jumpTo(83.08, -170.48, -2.09); }}>
-          → Lungomare (P4)
+          → Mare (P4)
+        </button>
+        <button type="button" onClick={(e) => { e.currentTarget.blur(); jumpTo(38.29, -171.37, -2.91); }}>
+          → Tapas (P5)
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            const carmen = WORLD_PLACES.find((p) => p.id === 'carmen');
+            if (carmen) jumpTo(carmen.pole[0], carmen.pole[1], carmen.heading, carmen.z);
+          }}
+        >
+          → ALE-HOP
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            const roma = WORLD_PLACES.find((p) => p.id === 'roma');
+            if (roma) jumpTo(roma.pole[0], roma.pole[1], roma.heading, roma.z);
+          }}
+        >
+          → La Mangiatoia
         </button>
       </div>
 

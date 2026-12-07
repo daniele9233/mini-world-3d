@@ -31,6 +31,8 @@ export class Ambience {
   private crickets: GainNode | null = null;
   private fountain: GainNode | null = null;
   private cafe: GainNode | null = null;
+  private waves: GainNode | null = null;
+  private wavesFilter: BiquadFilterNode | null = null;
   private nextSwift = 2;
   private nextSong = 4;
   private nextClink = 2;
@@ -115,10 +117,29 @@ export class Ambience {
       g.connect(lp2).connect(this.cafe);
       this.voices.push({ f1, f2, g });
     }
+
+    // Atlantic surf & gentle Corralejo shoreline lapping (silent in the Piazza, fades in on Corralejo).
+    this.wavesFilter = ctx.createBiquadFilter();
+    this.wavesFilter.type = 'lowpass';
+    this.wavesFilter.frequency.value = 360;
+    this.wavesFilter.Q.value = 0.5;
+    const surf = noiseLoop(audio.brown!, this.wavesFilter);
+    const foamLp = ctx.createBiquadFilter();
+    foamLp.type = 'bandpass';
+    foamLp.frequency.value = 1150;
+    foamLp.Q.value = 0.7;
+    const foam = noiseLoop(audio.pink!, foamLp);
+    this.waves = ctx.createGain();
+    this.waves.gain.value = 0;
+    surf.out.gain.value = 0.48;
+    foam.out.gain.value = 0.09;
+    surf.out.connect(this.waves);
+    foam.out.connect(this.waves);
+    this.waves.connect(audio.ambience!);
   }
 
-  /** day = 1 at golden hour, night = 1 at night; altitude in metres of the ears. */
-  update(paused: boolean, timeOfDay: number, altitude: number): void {
+  /** day = 1 at golden hour, night = 1 at night; altitude in metres of the ears; optional Corralejo weights. */
+  update(paused: boolean, timeOfDay: number, altitude: number, corr?: { corralejo: number; dunes: number; coast: number }): void {
     const ctx = audio.ctx;
     if (!ctx || !this.wind) return;
     const now = ctx.currentTime;
@@ -129,15 +150,25 @@ export class Ambience {
     this.dayK = Math.max(0, 1 - timeOfDay * 1.25);
     this.nightK = Math.min(1, Math.max(0, (timeOfDay - 1.1) / 0.8));
     const high = Math.min(1, Math.max(0, (altitude - 8) / 120));
-    // Wind breathes; louder and brighter high above.
+    const cK = corr?.corralejo ?? 0;
+    const dK = corr?.dunes ?? 0;
+    const sK = corr?.coast ?? 0;
+    const piazzaK = 1 - cK;
+    // Wind breathes; louder and brighter high above or across the Corralejo dunes (trade winds / alisei).
     const gust = 0.5 + 0.5 * Math.sin(this.t * 0.13) * Math.sin(this.t * 0.071 + 1);
-    this.wind.gain.setTargetAtTime(0.05 + 0.05 * gust + 0.2 * high, now, 0.5);
-    this.windFilter!.frequency.setTargetAtTime(300 + 380 * gust + 900 * high, now, 0.6);
+    this.wind.gain.setTargetAtTime(0.05 + 0.05 * gust + 0.2 * high + 0.14 * dK * (0.6 + 0.4 * gust), now, 0.5);
+    this.windFilter!.frequency.setTargetAtTime(300 + 380 * gust + 900 * high + 320 * dK, now, 0.6);
     const ground = 1 - high;
-    this.birds!.gain.setTargetAtTime(0.85 * this.dayK * ground, now, 1);
-    this.crickets!.gain.setTargetAtTime(0.5 * this.nightK * ground, now, 1);
-    this.fountain!.gain.setTargetAtTime(0.55 * ground, now, 0.5);
-    this.cafe!.gain.setTargetAtTime(0.5 * ground * (1 - 0.6 * this.nightK), now, 1);
+    // Slow breathing Atlantic wave swells along Corralejo dunes & Av. Maritima seafront.
+    if (this.waves && this.wavesFilter) {
+      const swell = 0.5 + 0.5 * Math.sin(this.t * 0.72 + Math.sin(this.t * 0.21) * 0.8);
+      this.waves.gain.setTargetAtTime(sK * ground * (0.14 + 0.20 * swell), now, 0.45);
+      this.wavesFilter.frequency.setTargetAtTime(220 + 440 * swell, now, 0.45);
+    }
+    this.birds!.gain.setTargetAtTime(0.85 * this.dayK * ground * (0.35 + 0.65 * piazzaK), now, 1);
+    this.crickets!.gain.setTargetAtTime(0.5 * this.nightK * ground * (0.4 + 0.6 * piazzaK), now, 1);
+    this.fountain!.gain.setTargetAtTime(0.55 * ground * piazzaK, now, 0.5);
+    this.cafe!.gain.setTargetAtTime(0.5 * ground * (1 - 0.6 * this.nightK) * (0.35 + 0.65 * piazzaK), now, 1);
 
     if (ground > 0.05) {
       this.nextSwift -= dt;

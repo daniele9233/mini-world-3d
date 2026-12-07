@@ -1,15 +1,18 @@
 # -*- coding: utf-8 -*-
 """Builds, bakes and exports the real built portions of Corralejo:
-  - P1: Corralejo Dunes sample & FV-104 road (olw/dune_p1.py) — baked with 'corralejo_dune' sun
-  - P4: Full Av. Maritima seafront including approved P3 Fogalera (olw/lungomare_p4.py) — baked with 'corralejo_paese' sun
+  - P2: Full Corralejo Dunes + complete FV-104 road + all 4 stone rings + west hills (olw/dune_p2.py) — 'corralejo_dune' sun
+  - P4: Full Av. Maritima seafront including approved P3 Fogalera (olw/lungomare_p4.py) — 'corralejo_paese' sun
+  - P5: Tapas Oscar (Calle Iglesia 17) & Calle Iglesia alley (olw/tapas_p5.py) — 'corralejo_paese' sun
+  - P6: Av. Ntra. Sra. del Carmen + Piazza ALE-HOP & Sabina + Roundabout + Paseo Sur (olw/carmen_p6.py) — 'corralejo_paese' sun
 Usage:
-  blender -b --factory-startup --python-exit-code 1 -P build_corralejo.py -- [draft|full] [nobake] [p1] [p4]
+  blender -b --factory-startup --python-exit-code 1 -P build_corralejo.py -- [draft|full] [nobake] [p2] [p4] [p5] [p6]
 Run after build_planet.py, which rewrites planet.json and colliders.glb. Writes to public/world:
-  corralejo_p1.glb, corralejo_p1_trans.glb, corralejo_p1_inst.glb/.bin/.json
+  corralejo_p2.glb, corralejo_p2_trans.glb, corralejo_p2_inst.glb/.bin/.json
   corralejo_p4.glb, corralejo_p4_trans.glb, corralejo_p4_inst.glb/.bin/.json
+  corralejo_p5.glb, corralejo_p5_trans.glb, corralejo_p5_inst.glb/.bin/.json
   planet.json             files.areas += built portions (replaces old corralejo_p* entries cleanly)
-  colliders.glb           + colliders of built portions (replaces old _p1_ / _p3_ / _p4_ colliders cleanly)
-and tools/shots_p1.json (3 atmospheres) + tools/shots_p4.json (2 atmospheres).
+  colliders.glb           + colliders of built portions (replaces old _p1_ / _p2_ / _p3_ / _p4_ / _p5_ colliders cleanly)
+and tools/shots_p2.json (3 atmospheres) + tools/shots_p5.json (2 atmospheres).
 The approved Piazza is NEVER touched: no file of it is read or written."""
 import sys, os, time, json, struct, math, hashlib
 sys.path.insert(0, r'D:\3dGioia\storyboard\our-little-world\blender\scripts')
@@ -17,15 +20,14 @@ import numpy as np, bpy
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 from mathutils import Vector
-from olw import view, bake as BK, export as EX, planet as PL, planet_layout as L, blockout_p0 as BO, dune_p1 as D1, lungomare_p4 as LP4
+from olw import view, bake as BK, export as EX, planet as PL, planet_layout as L, blockout_p0 as BO, dune_p2 as D2, lungomare_p4 as LP4, tapas_p5 as TP5, carmen_p6 as CP6
 from olw.core import *
 
 ROOT = r'D:\3dGioia\storyboard\our-little-world'; OUT = os.path.join(ROOT, 'public', 'world'); CACHE = os.path.join(ROOT, 'blender', 'scenes', 'cache')
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 DRAFT = 'draft' in args; NOBAKE = 'nobake' in args; R = L.R
-ONLY_P1 = ('p1' in args) and ('p4' not in args)
-ONLY_P4 = ('p4' in args) and ('p1' not in args)
-PORTIONS = ['p1'] if ONLY_P1 else (['p4'] if ONLY_P4 else ['p1', 'p4'])
+WANT = [p for p in ('p2', 'p4', 'p5', 'p6') if p in args]
+PORTIONS = WANT if WANT else ['p2', 'p4', 'p5', 'p6']
 SPP = (48, 32, 64, 96) if DRAFT else (256, 160, 384, 512)
 SUN_DUNE = next(a for a in L.ANCHORS if a['name'] == 'corralejo_dune')['sun']
 SUN_TOWN = next(a for a in L.ANCHORS if a['name'] == 'corralejo_paese')['sun']
@@ -43,7 +45,7 @@ def hfn(xy):
     xy = np.atleast_2d(np.asarray(xy, float)); P = L.CORR.to_planet(np.c_[xy, np.full(len(xy), 12.0)]); out = np.empty(len(xy))
     for i, p in enumerate(P):
         hit = bvh_t.ray_cast(Vector(p), Vector(-unit(p)), 44.0)
-        out[i] = np.linalg.norm(np.array(hit[0])) - R if hit[0] is not None else D1.h_analytic(xy[i:i + 1])[0]
+        out[i] = np.linalg.norm(np.array(hit[0])) - R if hit[0] is not None else D2.h_analytic(xy[i:i + 1])[0]
     return out
 
 o_p0 = BO.build(); bV, bF, bUV, bM, bT = o_p0.g.arrays(); bob = BK.make_mesh('blocks', bV, bF, s2l(bT[:, :3]))
@@ -119,15 +121,20 @@ def bake_and_export(tag, sk, sun_vec):
             acc = np.stack([np.bincount(gid, val[:, i] * has, len(rep)) for i in range(a.shape[1])], 1); n_ = np.bincount(gid, has, len(rep))
             new = (~ok) & (n_ > 0); g_[new] = acc[new] / n_[new][:, None]; ok |= new
         return g_[gid].astype(np.float32)
-    WALL = np.isin(M[op].astype(str), ['PLASTER', 'WHITEWASH', 'BLOCKS', 'BRICK', 'RUBBLE', 'DRYSTONE', 'STONE', 'DUNESAND', 'ASPHALT'])
+    WALL = np.isin(M[op].astype(str), ['PLASTER', 'WHITEWASH', 'BLOCKS', 'BRICK', 'RUBBLE', 'DRYSTONE', 'STONE', 'DUNESAND', 'ASPHALT', 'LAVA'])
     gw = np.zeros(len(rep), bool); gw[gid[WALL[fi_]]] = True; cov &= gw
     for k in bs: bs[k] = smooth_b(fill(bs[k]), 1)
     log(tag, 'covered corners filled', int(cov.sum()), 'of', len(rep), {k: (round(float(v.mean()), 3), round(float(np.percentile(v, 99)), 3)) for k, v in bs.items()})
 
-    # split large static meshes cleanly into 4 quadrants for frustum culling (keeps draw calls low & GPU culling sharp)
+    # split large static meshes cleanly into 2 halves for p6 (keeps draw calls low!) or 4 quadrants for wide p2/p4/p5
     def quad_sec(c):
-        loc = L.CORR.local_of(unit(c)); return (loc[:, 0] > (15.0 if tag == 'p1' else 0.0)).astype(int) + 2 * (loc[:, 1] > (-22.0 if tag == 'p1' else 36.0)).astype(int)
-    one = (lambda c: np.zeros(len(c), int)) if len(Fo) < 100000 else quad_sec
+        loc = L.CORR.local_of(unit(c))
+        if tag in ('p6', 'p7'):
+            return (loc[:, 1] > 20.0).astype(int)
+        cx_ = 0.0 if tag == 'p2' else (5.0 if tag == 'p5' else 0.0)
+        cy_ = -28.0 if tag == 'p2' else 36.0
+        return (loc[:, 0] > cx_).astype(int) + 2 * (loc[:, 1] > cy_).astype(int)
+    one = (lambda c: np.zeros(len(c), int)) if len(Fo) < 90000 else quad_sec
     name_static = f'corralejo_{tag}.glb'
     size, stats = EX.write_static(os.path.join(OUT, name_static), V[u], Fo, UV[op], M[op], Tn[u], N, bs, one)
     log(name_static, round(size / 1e6, 2), 'MB', stats)
@@ -162,7 +169,7 @@ def bake_and_export(tag, sk, sun_vec):
     if tr.any():
         u2, Ft = sub(tr); n2 = face_normals(V[u2], Ft); vt, _, _, _ = EX.corners(Ft); fid = np.repeat(np.arange(len(Ft)), np.where(Ft[:, 3] < 0, 3, 4)); Nt = EX.corner_normals_np(V[u2], Ft, n2, vt, fid)
         mt = M[tr][fid].astype(str); water = (mt == 'SHALLOW')[:, None]; nct = len(vt)
-        bt = dict(sky=np.where(water, .7, .6) * np.ones((nct, 3)), lobe=np.where(water, .4, .3) * np.ones((nct, 1)), bounce=np.where(water, .1, .15) * np.ones((nct, 3)), lamps=np.where(water, 0., .2) * np.ones((nct, 3)))
+        bt = dict(sky=np.where(water, .7, .6) * np.ones((nct, 3)), lobe=np.where(water, .4, .3) * np.ones((nct, 1)), bounce=np.where(water, .1, .15) * np.ones((nct, 3)), lamps=np.where(water, 0., .32) * np.ones((nct, 3)))
         name_tr = f'corralejo_{tag}_trans.glb'
         s2, st2 = EX.write_static(os.path.join(OUT, name_tr), V[u2], Ft, UV[tr], M[tr], Tn[u2], Nt, bt, lambda c: np.zeros(len(c), int))
         log(name_tr, round(s2 / 1e6, 2), 'MB', st2)
@@ -178,11 +185,11 @@ built_entries = []
 built_cols = []
 spots_all = {}
 
-if 'p1' in PORTIONS:
-    sk1 = D1.build(hfn)
-    built_entries += bake_and_export('p1', sk1, SUN_DUNE)
-    built_cols += sk1.col
-    spots_all['p1'] = sk1.spots
+if 'p2' in PORTIONS:
+    sk2 = D2.build(hfn)
+    built_entries += bake_and_export('p2', sk2, SUN_DUNE)
+    built_cols += sk2.col
+    spots_all['p2'] = sk2.spots
 
 if 'p4' in PORTIONS:
     sk4 = LP4.build(hfn)
@@ -190,9 +197,21 @@ if 'p4' in PORTIONS:
     built_cols += sk4.col
     spots_all['p4'] = sk4.spots
 
+if 'p5' in PORTIONS:
+    sk5 = TP5.build(hfn)
+    built_entries += bake_and_export('p5', sk5, SUN_TOWN)
+    built_cols += sk5.col
+    spots_all['p5'] = sk5.spots
+
+if 'p6' in PORTIONS:
+    sk6 = CP6.build(hfn)
+    built_entries += bake_and_export('p6', sk6, SUN_TOWN)
+    built_cols += sk6.col
+    spots_all['p6'] = sk6.spots
+
 # ---------------------------------------------------------------- update planet.json and colliders.glb
 pj_path = os.path.join(OUT, 'planet.json'); pj = json.load(open(pj_path))
-drop_prefixes = tuple(f'corralejo_{p}' for p in PORTIONS) + (('corralejo_p3',) if 'p4' in PORTIONS else ())
+drop_prefixes = tuple(f'corralejo_{p}' for p in PORTIONS) + (('corralejo_p1',) if 'p2' in PORTIONS else ()) + (('corralejo_p3',) if 'p4' in PORTIONS else ()) + ('corralejo_p7',)
 ar = [a for a in pj.get('files', {}).get('areas', []) if not a['name'].startswith(drop_prefixes)]
 ar += built_entries
 pj.setdefault('files', {})['areas'] = ar
@@ -207,7 +226,7 @@ def read_glb(path):
     return [(m['name'], acc_(m['primitives'][0]['attributes']['POSITION']).astype(np.float64), acc_(m['primitives'][0]['attributes']['NORMAL'])[:, :3] / 127.0, acc_(m['primitives'][0]['indices']).reshape(-1, 3), J['materials'][m['primitives'][0]['material']]['name']) for m in J['meshes']]
 
 cp = os.path.join(OUT, 'colliders.glb'); g_col = EX.Glb(); kept = 0
-drop_col_tags = tuple(f'_{p}_' for p in PORTIONS) + (('_p3_',) if 'p4' in PORTIONS else ())
+drop_col_tags = tuple(f'_{p}_' for p in PORTIONS) + (('_p1_',) if 'p2' in PORTIONS else ()) + (('_p3_',) if 'p4' in PORTIONS else ()) + ('_p7_',)
 for name, pos, nrm, idx, mat in read_glb(cp):
     if any(t in name for t in drop_col_tags): continue
     g_col.mesh(name, pos, nrm, None, idx, mat); kept += 1
@@ -216,7 +235,7 @@ for c in built_cols:
     g_col.mesh(c['name'], EX.yup(p), EX.yup(unit(p)), None, np.array([[0, 1, 2], [1, 2, 3]]) if c['kind'] == 'hull' else np.asarray(c['idx']), 'col')
 log('colliders.glb', g_col.save(cp) // 1024, 'KB: kept', kept, '+', len(built_cols), 'of', PORTIONS)
 
-# ---------------------------------------------------------------- fixed cameras for P1 (3 atmospheres) & P4 (2 atmospheres)
+# ---------------------------------------------------------------- fixed cameras for P2 (3 atmospheres) & P5 (2 atmospheres)
 def ch(x, y): return [round(float(v), 3) for v in L.CORR.chart([(x, y)])[0]]
 def heading(a, b):
     p, q = L.CORR.chart([a, b]); d = q - p; return round(math.atan2(d[0], d[1]), 4)
@@ -225,43 +244,57 @@ def shot(name, time_, player, face, pos, look, fov, pz=None):
     return dict(name=name, time=time_, player=pl, pose=dict(pos=ch(*pos[:2]) + [pos[2]], look=ch(*look[:2]) + [look[2]], fov=fov), wait=3)
 H = lambda x, y: float(hfn(np.array([[x, y]]))[0])
 
-if 'p1' in PORTIONS:
-    rz = spots_all['p1']['ring'][2]
-    cams_p1 = [
-        # 1. Close-up of their 5 m volcanic stone ring with Gioia standing cleanly inside on unbroken cream-white sand!
-        ('p1_anello',   (14.8, -21.2), (24.0, -18.0), (11.2, -26.8, rz + 1.85), (17.2, -19.2, rz + .55), 54, rz + .15),
-        # 2. Iconic FV-104 black dune road looking north with seamless painted FV-104 letters, wooden posts, balancon & trail sign (ref. 05!)
-        ('p1_strada',   (2.6, -24.0),  (1.0, -34.0),  (1.6, -34.5, H(1.6, -34.5) + 1.75), (1.0, -14.0, H(1.0, -14.0) + .55), 54, H(2.6, -24.0) + .18),
-        # 3. Elevated sweep across the sculpted cream-white dunes, lush balancon mounds, stone ring & turquoise Atlantic shore + Isla de Lobos (ref. 07!)
-        ('p1_dune_riva', (22.0, -21.5), (36.0, -20.0), (16.0, -30.5, rz + 5.8), (42.0, -14.0, -1.0), 60, H(22.0, -21.5) + .80),
-        # 4. High aerial view of FV-104 slicing through the cream-white dunes toward their stone ring & coast (ref. 06!)
-        ('p1_aerea',    (14.8, -21.2), (14.8, -26.0), (0.5, -40.5, H(0.5, -40.5) + 12.0), (16.5, -16.0, -0.2), 60, rz + .15),
+if 'p2' in PORTIONS:
+    rz = spots_all['p2']['ring'][2]
+    rz_w = spots_all['p2']['ring_w'][2]
+    cams_p2 = [
+        # 1. Full FV-104 road arriving from the south isthmus looking north through the white dunes & west volcanic hills (ref. 05)
+        ('p2_strada',    (2.6, -24.0),  (1.0, -34.0),   (1.5, -35.5, H(1.5, -35.5) + 1.80),  (0.5, -12.0, H(0.5, -12.0) + .60), 54, H(2.6, -24.0) + .22),
+        # 2. High sweeping aerial over full FV-104, all 4 stone rings, full white dune field, west volcanic hills & open ocean (NO Lobos/Lanzarote!, ref. 06)
+        ('p2_aerea',     (14.8, -21.2), (14.8, -26.0),  (-4.0, -56.0, H(-4.0, -56.0) + 18.5), (14.0, -16.0, -0.5), 62, rz + .15),
+        # 3. East dunes & open turquoise coastline looking east/north-east (confirming open Atlantic with NO Lobos/Lanzarote!, ref. 07)
+        ('p2_dune_riva', (22.0, -21.5), (36.0, -20.0),  (16.0, -34.0, rz + 7.2),              (42.0, -12.0, -1.0), 60, H(22.0, -21.5) + .85),
+        # 4. West dunes & volcanic hills + western stone ring (-15, -39)
+        ('p2_colline',   (-15.0, -39.2), (-36.0, -25.0), (-6.0, -48.5, rz_w + 5.2),           (-35.0, -26.0, 2.2), 58, rz_w + .15),
     ]
-    shots_p1 = []
-    for n, pl, face, pos, look, fov, pz in cams_p1:
+    shots_p2 = []
+    for n, pl, face, pos, look, fov, pz in cams_p2:
         for t, tag_t in ((0, 'giorno'), (1, 'blu'), (2, 'notte')):
-            shots_p1.append(shot(f'{n}_{tag_t}', t, pl, face, pos, look, fov, pz))
-    json.dump(shots_p1, open(os.path.join(ROOT, 'tools', 'shots_p1.json'), 'w'), indent=1); log('tools/shots_p1.json', len(shots_p1), 'shots')
+            shots_p2.append(shot(f'{n}_{tag_t}', t, pl, face, pos, look, fov, pz))
+    json.dump(shots_p2, open(os.path.join(ROOT, 'tools', 'shots_p2.json'), 'w'), indent=1); log('tools/shots_p2.json', len(shots_p2), 'shots')
 
-if 'p4' in PORTIONS:
-    cams_p4 = [
-        # 1. Classic Av. Maritima promenade looking west past Fogalera & El Pescador (ref. 04)
-        ('p4_lungomare', (-15.6, 49.9), (-11.0, 50.8), (-11.4, 50.8, 1.72), (-23.5, 49.6, 1.15), 55),
-        # 2. Dal paseo looking west down to spiaggetta, blue ramp, boat, sculpted gull & REAL harbour cranes! (ref. 10)
-        ('p4_dal_paseo', (-17.6, 55.0), (-10.0, 51.2), (-9.6, 51.5, 2.25), (-22.0, 56.5, .4), 58),
-        # 3. From the spiaggetta shore looking back at Fogalera, CORRALEJO letters, palm & El Pescador! (ref. 03)
-        ('p4_spiaggia',  (-15.9, 55.2), (-16.0, 60.0), (-15.5, 59.4, 1.75 + H(-15.5, 59.4)), (-13.5, 47.8, 2.1), 58),
-        # 4. Iconic 3D white CORRALEJO letters 100% unobstructed (Gioia standing right of 'O') + seagull on 'A' + palm & pergola (ref. 03!)
-        ('p4_corralejo', (-2.1, 50.1),  (-6.5, 50.8),  (-9.9, 48.6, 1.56), (-4.7, 52.2, .88), 54),
-        # 5. NE Cove Bend: La Lonja cobalt dining pergola, palms, cove stairs & catamaran cleanly framed! (ref. 04!)
-        ('p4_baia_est',  (15.2, 45.4),  (22.0, 46.0),  (12.2, 47.8, 1.95), (19.6, 44.5, 1.20), 56),
-        # 6. East Promenade facing Isla de Lobos: Mirador Lobos 3-story house, palms, benches & turquoise ocean!
-        ('p4_lobos',     (26.6, 27.5),  (29.8, 26.0),  (26.8, 37.8, 1.85), (26.2, 18.0, 1.65), 56),
+if 'p5' in PORTIONS:
+    cams_p5 = [
+        # 1. Hero 3/4 street view of Tapas Oscar, 13 Bistrot, barrels, yellow tablecloths & Canarian balcony house (exact ref. 08 angle!)
+        ('p5_tapas_sera',   (3.6, 35.6),  (4.6, 40.3),  (-2.6, 34.4, 1.72), (7.6, 40.6, 2.35), 54),
+        # 2. Front architectural closeup of Tapas Oscar: 3D TAPAS/OSCAR letters, 2 wagon wheels, X-railings, COCINA|TAPAS|OSCAR awnings & stone wall (ref. 09!)
+        ('p5_tapas_fronte', (6.4, 35.4),  (4.5, 40.3),  (4.5, 33.4, 1.85),  (4.5, 40.4, 2.55), 56),
+        # 3. Looking west down Calle Iglesia from the Av. Maritima corner: festoon lights, Canarian balcony, ochre TAPAS OSCAR sign & street life!
+        ('p5_vicolo_est',   (14.6, 35.6), (8.0, 36.5),  (21.6, 35.4, 1.95), (6.5, 39.2, 2.45), 55),
+        # 4. Close terrace detail: oak wine barrels, yellow tablecloths, pink flower boxes, glowing interior arch & Edison lights!
+        ('p5_terrazza',     (4.3, 35.6),  (5.5, 40.3),  (8.4, 34.8, 1.68),  (3.8, 40.2, 2.05), 54),
     ]
-    shots_p4 = []
-    for n, pl, face, pos, look, fov in cams_p4:
+    shots_p5 = []
+    for n, pl, face, pos, look, fov in cams_p5:
         for t, tag_t in ((0, 'giorno'), (1, 'blu')):
-            shots_p4.append(shot(f'{n}_{tag_t}', t, pl, face, pos, look, fov))
-    json.dump(shots_p4, open(os.path.join(ROOT, 'tools', 'shots_p4.json'), 'w'), indent=1); log('tools/shots_p4.json', len(shots_p4), 'shots')
+            shots_p5.append(shot(f'{n}_{tag_t}', t, pl, face, pos, look, fov))
+    json.dump(shots_p5, open(os.path.join(ROOT, 'tools', 'shots_p5.json'), 'w'), indent=1); log('tools/shots_p5.json', len(shots_p5), 'shots')
+
+if 'p6' in PORTIONS:
+    cams_p6 = [
+        # 1. Iconic roundabout entry looking north up Av. del Carmen: Clock Tower left, orange Pizzeria, palm, yellow signpost, bike rack & shoes arcade right (exact ref. 01 angle!)
+        ('p6_rotonda',     (-4.2, 2.2),  (-6.0, 12.0), (-4.8, -3.2, 2.15),  (-8.4, 14.0, 4.25), 65),
+        # 2. Pedestrian Av. del Carmen shopping street looking north: 5 black bollards, wooden solar ring sculpture, ALE-HOP right, EDELWEISS & clipped Ficus trees left (exact ref. 02 angle!)
+        ('p6_negozi',      (-7.2, 22.8), (-6.0, 34.0), (-5.6, 17.6, 1.88),  (-4.5, 30.0, 2.45), 60),
+        # 3. Looking south-west from Av. del Carmen pedestrian zone toward Clock Tower, clipped Ficus trees, EDELWEISS & wooden ring sculpture
+        ('p6_viale_sud',   (-6.2, 33.4), (-6.0, 20.0), (-5.8, 39.2, 2.05),  (-8.5, 18.0, 3.10), 58),
+        # 4. Junction where Av. del Carmen opens onto Av. Maritima (CORRALEJO letters) & Calle Iglesia (Tapas Oscar right, Fogalera left)
+        ('p6_sbocco_mare', (-6.0, 41.2), (-5.8, 52.0), (-6.2, 34.0, 2.05),  (-4.2, 50.5, 1.85), 58),
+    ]
+    shots_p6 = []
+    for n, pl, face, pos, look, fov in cams_p6:
+        for t, tag_t in ((0, 'giorno'), (1, 'blu'), (2, 'notte')):
+            shots_p6.append(shot(f'{n}_{tag_t}', t, pl, face, pos, look, fov))
+    json.dump(shots_p6, open(os.path.join(ROOT, 'tools', 'shots_p6.json'), 'w'), indent=1); log('tools/shots_p6.json', len(shots_p6), 'shots')
 
 log('done')

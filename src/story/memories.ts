@@ -2,6 +2,8 @@
 import { Vector3 } from 'three';
 import { fetchJson } from '../components/assets';
 import { localToWorld } from '../physics/planet';
+import { corrToWorld } from './corralejo';
+import { romaToWorld } from './roma';
 import type { ClipName } from '../characters/clips';
 import { canonicalName } from '../characters/clips';
 
@@ -33,8 +35,8 @@ export interface Memory {
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v.trim() : d);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Areas of the planet: rotation of the chart. Only the piazza (north pole) exists today. */
-const AREAS = new Set(['piazza']);
+/** Areas of the planet: north pole Piazza, Corralejo island, and Roma (La Mangiatoia). */
+const AREAS = new Set(['piazza', 'corralejo', 'roma']);
 
 export function parseMemories(raw: unknown): Memory[] {
   const list = (raw as { memories?: unknown })?.memories;
@@ -81,7 +83,13 @@ export function parseMemories(raw: unknown): Memory[] {
       animation: animation.length ? animation : ['Interact', 'Happy'],
       unlocked: o.unlocked === true,
       nextMemory: str(o.nextMemory) || null,
-      world: position ? localToWorld(position.x, position.y, position.z) : null,
+      world: position
+        ? position.area === 'corralejo'
+          ? corrToWorld(position.x, position.y, position.z)
+          : position.area === 'roma'
+            ? romaToWorld(position.x, position.y, position.z)
+            : localToWorld(position.x, position.y, position.z)
+        : null,
     });
   }
   return out;

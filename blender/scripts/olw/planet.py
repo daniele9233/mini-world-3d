@@ -83,11 +83,16 @@ def _islet(P, c, r, H):
     o = SEA - .3 - 8.0 * (1 - np.exp(-np.maximum(d - r, 0) / 6)); return np.where(d < r, i, o)      # shelf down to below the open sea bed (-7.5)
 
 def islets(P):
-    (lc, lr, lh) = L.LOBOS; (zc, (ax, ay), rot, zh) = L.LANZAROTE
-    h1 = _islet(P, lc, lr, lh)
-    a = math.radians(rot); q = P - np.array(zc); q = np.c_[q[:, 0] * math.cos(a) + q[:, 1] * math.sin(a), -q[:, 0] * math.sin(a) + q[:, 1] * math.cos(a)]
-    e = np.hypot(q[:, 0] / ax, q[:, 1] / ay) * ay; h2 = _islet(np.c_[e, np.zeros(len(e))], (0, 0), ay, zh)
-    return np.maximum(h1, h2)
+    out = np.full(len(P), SEA - 8.3)
+    if L.LOBOS is not None:
+        (lc, lr, lh) = L.LOBOS
+        out = np.maximum(out, _islet(P, lc, lr, lh))
+    if L.LANZAROTE is not None:
+        (zc, (ax, ay), rot, zh) = L.LANZAROTE
+        a = math.radians(rot); q = P - np.array(zc); q = np.c_[q[:, 0] * math.cos(a) + q[:, 1] * math.sin(a), -q[:, 0] * math.sin(a) + q[:, 1] * math.cos(a)]
+        e = np.hypot(q[:, 0] / ax, q[:, 1] / ay) * ay
+        out = np.maximum(out, _islet(np.c_[e, np.zeros(len(e))], (0, 0), ay, zh))
+    return out
 
 # ------------------------------------------------------------------ everything together
 def _sarc(D, R): return np.arccos(np.clip(D[:, 2], -1, 1)) * R

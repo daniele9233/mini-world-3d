@@ -3,7 +3,7 @@
 to Paseo Sur), preserving the approved P3 Fogalera hero sample (x = -26.5..-9.6) in full and extending it seamlessly:
 - West North Front: El Pescador 2-story restaurant, cobalt waterfront dining pergola with glass balustrade, granite slabs.
 - Old Port Breakwater (C_HARBOUR): stone/concrete quay pier, basalt armor boulders, mooring bollards & hawsers,
-  2 detailed steel lattice harbour cranes (replacing grey P0 crane blocks!), 2 moored fishing boats.
+  and 2 moored fishing boats.
 - Approved P3 Hero Section: Fogalera, warm stone apron, dressed terrace, bullnose stairs, blue ramp, boat, bikes, gulls.
 - East North Front: iconic 3D white CORRALEJO letters on the seawall (ref. 03), Av. del Carmen junction plaza with
   Canarian Date Palm, courtyard pergola terrace fronting the P5 Tapas Oscar block cleanly.
@@ -204,11 +204,12 @@ def build(hfn=None, seed=7):
     # flush stone apron strips along both diagonal seawall borders so zero jagged slab edge is ever exposed
     g.merge(PC.rail_bar(np.array([[11.35, 51.80, -.010], [15.35, 46.25, -.010]]), .62, .024, 'STONE', hexc('#8e8b85', .22)))
     g.merge(PC.rail_bar(np.array([[26.65, 46.25, -.010], [29.15, 41.95, -.010]]), .62, .024, 'STONE', hexc('#8e8b85', .22)))
-    # C. East Promenade facing Isla de Lobos (x = 23.8 .. 29.25, y = 5.8 .. 42.0) + Calle Iglesia & Paseo Sur tie-ins
-    for r in ((XE_HOUSE, 29.25, YE0, 42.0), (19.2, XE_HOUSE, 39.2, 42.0), (22.5, XE_HOUSE, 32.5, 39.2)):
+    # C. East Promenade (split cleanly around the downhill beach street arrival y = 21.2..28.6 from ALE-HOP!)
+    for r in ((XE_HOUSE, 29.25, YE0, 21.2), (XE_HOUSE, 29.25, 28.6, 42.0), (19.2, XE_HOUSE, 39.2, 42.0), (22.5, XE_HOUSE, 32.5, 39.2)):
         g.merge(rect_grid(*r, -.010, 'SOIL', bed, step=1.0))
         pav_col.merge(rect_grid(*r, 0.0, 'SLABS', bed, step=1.4))
-    g.merge(_slabs_poly(XE_HOUSE, 29.25, YE0, 42.0, rng, sx=.52, sy=.76, apron_fn=lambda cx_, cy_: cx_ < XE_HOUSE + 1.65))
+    g.merge(_slabs_poly(XE_HOUSE, 29.25, YE0, 21.2, rng, sx=.52, sy=.76, apron_fn=lambda cx_, cy_: cx_ < XE_HOUSE + 1.65))
+    g.merge(_slabs_poly(XE_HOUSE, 29.25, 28.6, 42.0, rng, sx=.52, sy=.76, apron_fn=lambda cx_, cy_: cx_ < XE_HOUSE + 1.65))
     g.merge(_slabs_poly(19.2, XE_HOUSE, 39.2, 42.0, rng, sx=.68, sy=.52))
     g.merge(_slabs_poly(22.5, XE_HOUSE, 32.5, 39.2, rng, sx=.68, sy=.52))
     # side transition skirts at west & south ends where P4 meets P0
@@ -230,7 +231,13 @@ def build(hfn=None, seed=7):
     # Check left normal of (p1 - p0): for (-33.2, 52.45) -> (11.4, 52.45), d = (+1, 0), left = (0, +1) = NORTH (sea)!
     # For (29.75, 42.0) -> (29.75, 5.8), d = (0, -1), left = (+1, 0) = EAST (sea)! PERFECT!
     for i in range(len(W_PTS) - 1):
-        g.merge(_seawall_seg(W_PTS[i], W_PTS[i + 1]))
+        if i == 4:
+            # Open the east seawall cleanly across y = 22.85..26.95 for the wide downhill beach stairs from ALE-HOP!
+            g.merge(_seawall_seg(W_PTS[4], [XE_WALL, 26.95]))
+            g.merge(_seawall_seg([XE_WALL, 26.95], [XE_WALL, 22.85], z0=-1.75, z1=-.20))
+            g.merge(_seawall_seg([XE_WALL, 22.85], W_PTS[5]))
+        else:
+            g.merge(_seawall_seg(W_PTS[i], W_PTS[i + 1]))
     # coping runs along north wall (leaving clean openings for ramp & P3 stairs)
     for a, b, tg in ((XW0, RAMP_TOP - .05, 'nw'), (RAMP_LAND + .05, -16.0, 'nm'), (-13.05, XN1, 'ne')):
         _coping_run(g, sk, (a, 52.23), (b, 52.23), rng, tg)
@@ -241,9 +248,9 @@ def build(hfn=None, seed=7):
     _coping_run(g, sk, (22.3, 46.63), (26.7, 46.63), rng, 'covee')
     # NE point diagonal coping (26.7, 46.63) -> (29.52, 42.0)
     _coping_run(g, sk, (26.7, 46.63), (29.52, 42.0), rng, 'diag2')
-    # east seafront coping (y = 42.0..24.3 and 21.5..5.8, leaving opening for east Lobos stairs at y = 21.6..24.2)
-    _coping_run(g, sk, (29.52, 42.0), (29.52, 24.35), rng, 'eastn')
-    _coping_run(g, sk, (29.52, 21.45), (29.52, YE0), rng, 'easts')
+    # east seafront coping (opening wide across y = 21.3..28.5 for the downhill beach street arrival from ALE-HOP!)
+    _coping_run(g, sk, (29.52, 42.0), (29.52, 28.60), rng, 'eastn')
+    _coping_run(g, sk, (29.52, 21.25), (29.52, YE0), rng, 'easts')
 
     # ------------------------------------------------ 3. CONTINUOUS CANARIAN WHITE & COBALT RAILING + 3D CORRALEJO LETTERS
     east_p3_posts = np.zeros((0, 3)); east_lobos_posts = np.zeros((0, 3))
@@ -258,9 +265,9 @@ def build(hfn=None, seed=7):
         ([(15.55, 46.63, .072), (19.38, 46.63, .072)], 'rcovew', ''),
         ([(22.42, 46.63, .072), (26.62, 46.63, .072)], 'rcovee', ''),
         ([(26.75, 46.55, .072), (29.52, 42.05, .072)], 'rdiag2', ''),
-        # east oceanfront north & south of Lobos stairs
-        ([(29.52, 41.85, .072), (29.52, 24.48, .072)], 'reastn', 'lobos'),
-        ([(29.52, 21.32, .072), (29.52, YE0 + .22, .072)], 'reasts', ''),
+        # east oceanfront north & south of the wide beach street arrival (y = 21.3..28.5)
+        ([(29.52, 41.85, .072), (29.52, 28.72, .072)], 'reastn', 'lobos'),
+        ([(29.52, 21.12, .072), (29.52, YE0 + .22, .072)], 'reasts', ''),
     ]
     for pts_r, tag, keep_posts in rail_runs:
         arr = np.array(pts_r, float)
@@ -295,8 +302,66 @@ def build(hfn=None, seed=7):
     _open_steps(g, sk, rng, (cx_p3, YW), 0.0, STEPS[1] - STEPS[0], NST, RISE, RUN, 'gradino_p3', handrail_side=1)
     # 4b. NE Cove beach stairs (descending +Y into cove at x = 20.9)
     _open_steps(g, sk, rng, (20.9, YC_WALL), 0.0, 2.55, 5, .165, .30, 'gradino_cove', handrail_side=1)
-    # 4c. East Lobos beach stairs (descending +X = yaw -90 deg down to rocky/sandy pocket beach at y = 22.9)
-    _open_steps(g, sk, rng, (XE_WALL, 22.9), -90.0, 2.55, 5, .165, .30, 'gradino_east', handrail_side=1)
+    # 4c. Broad East Spiaggetta Beach Arrival & Wide Golden Beach (Playa de Corralejo Viejo, strada.mp4 f_025, f_028!)
+    def east_beach_z(X_, Y_):
+        """Wide golden sandy beach shelf extending ~13.5 m east from the seawall (dry sand x = 29.6..43.2 -> turquoise surf!)."""
+        X_ = np.atleast_1d(np.asarray(X_, float)); Y_ = np.atleast_1d(np.asarray(Y_, float))
+        sh = X_.shape
+        y_env = smooth(5.2, 12.5, Y_) * smooth(43.2, 35.5, Y_)
+        w_shore = 9.0 + 4.8 * y_env
+        t = np.clip((X_ - 29.65) / np.maximum(w_shore, 1.0), 0.0, 1.5)
+        z_shelf = -.92 - .68 * (t ** 1.15) - .55 * smooth(1.0, 1.45, t)
+        rip = .028 * fbm(np.c_[X_.ravel() * .25, Y_.ravel() * .18, np.full(X_.size, 6.4)], 3, 28).reshape(sh)
+        z_b = z_shelf + rip * smooth(1.2, .2, t)
+        base = hfn(np.c_[X_.ravel(), Y_.ravel()]).reshape(sh)
+        blend = y_env * smooth(49.5, 44.5, X_) * smooth(29.2, 29.8, X_)
+        return np.maximum(base + .035, base * (1.0 - blend) + z_b * blend)
+
+    # Clean warm sandy-stone arrival landing covering x = 28.6..29.85 at z = -0.02 m (ZERO dark-green sliver at top of steps!)
+    g.merge(rbox(1.30, 7.30, .16, .012, 'STONE', hexc('#d9c9b0', .20), (29.20, 25.0, -.09)))
+    col_box(sk, 'col_stone_p4_landing_east', (29.20, 25.0, -.09), (1.35, 7.35, .18))
+    # Broad 4.2 m white-cheek beach staircase descending from z = -0.02 m cleanly onto dry golden sand (z = -0.92 m!)
+    M_eb = T(XE_WALL, 24.9, -.02) @ Rz(math.radians(-90.0))
+    eg_b = Geo(); hw_b = 2.08
+    for k in range(1, 6):
+        zt = -k * .182; y0_ = (k - 1) * .36; y1_ = k * .36
+        eg_b.merge(rbox(hw_b * 2, y1_ - y0_ + .02, .19, .012, 'STONE', jitter(rng, hexc('#e6dfd2', .16), .02, .005), (0, (y0_ + y1_) * .5, zt - .095)))
+        pts_s = np.array([[a * hw_b, (y0_ if b < 0 else y1_), (zt if e > 0 else -1.5)] for a in (-1, 1) for b in (-1, 1) for e in (-1, 1)])
+        sk.col.append(dict(kind='hull', name=f'hull_stone_p4_gradino_east_{k}', pts=apply(M_eb, pts_s)))
+    # Crisp low white cheek walls framing the wide beach steps (strada.mp4 f_025!)
+    for sx_ in (-hw_b - .12, hw_b + .12):
+        eg_b.merge(rbox(.22, 1.95, 1.15, .014, 'WHITEWASH', hexc('#f4f2ec', .03), (sx_, .92, -.46)))
+    g.merge(eg_b, M_eb)
+
+    # 14 Sunlit Cream-White Beach Umbrellas + 28 Sun-Loungers + Wooden Beach Kiosk Hut on the wide golden East Beach! (strada.mp4 f_025, f_028!)
+    parasols_east = [
+        # Row 1 (upper dry beach, leaving wide sandy path straight down from stairs at y = 23.5..26.5!)
+        (33.2, 13.0), (33.2, 16.5), (33.2, 20.0), (33.2, 28.2), (33.2, 31.6), (33.2, 35.0),
+        # Row 2 (mid golden sand)
+        (36.6, 14.5), (36.6, 18.2), (36.6, 21.8), (36.6, 27.6), (36.6, 31.2), (36.6, 34.8),
+        # Row 3 (front row near turquoise surf)
+        (39.6, 19.6), (39.6, 29.8),
+    ]
+    towel_cols = ('#2a84c8', '#e65844', '#f0c444', '#3ca078', '#e888a0')
+    for pi_, (px_, py_) in enumerate(parasols_east):
+        pz_ = float(east_beach_z([px_], [py_])[0])
+        if pz_ < SEA + .10: continue
+        # Piazza-grade 12-rib scalloped coastal beach umbrella with wooden ribs, brass ferrule & natural pole
+        stripe_c = '#ebe1cb' if pi_ % 2 == 0 else '#dce6ec'
+        g.merge(PC.beach_umbrella(seed=400 + pi_, r=1.24, h=2.04, ribs=12, col_hex='#f7eedb', stripe_hex=stripe_c),
+                T(px_, py_, pz_ - .03) @ Rz(float(rng.uniform(0, TAU))))
+        # Pair of Piazza-grade slatted coastal sun-loungers with reclined backrests, bolsters & draped striped towels!
+        for li_, dy_ in enumerate((-.56, .56)):
+            lz_ = float(east_beach_z([px_ - .12], [py_ + dy_])[0])
+            lm_ = T(px_ - .12, py_ + dy_, lz_ - .015) @ Rz(float(rng.uniform(-.07, .07)))
+            tw_c = towel_cols[(pi_ + li_) % len(towel_cols)] if (pi_ + li_) % 2 == 0 else None
+            g.merge(PC.sun_lounger(seed=450 + pi_ * 3 + li_, frame_hex='#f4f1ea', cushion_hex='#eae2cf', towel_hex=tw_c), lm_)
+        col_box(sk, f'hull_wood_p4_ombr_e_nocam_{pi_}', (px_, py_, pz_ + .6), (1.75, 1.75, 1.2))
+    # Piazza-grade Canarian slatted driftwood beach chiringuito kiosk with pitched reed roof, counter, stools & surfboards!
+    kx_, ky_ = 33.4, 22.4; kz_ = float(east_beach_z([kx_], [ky_])[0])
+    put_prop(sk, PC.beach_chiringuito(seed=44), T(kx_, ky_, kz_ - .03), 'facade')
+    g.merge(PR.chalkboard(seed=440), T(kx_ - 1.25, ky_ + 1.15, float(east_beach_z([kx_ - 1.25], [ky_ + 1.15])[0]) - .01) @ Rz(math.radians(-32)))
+    col_box(sk, 'hull_wood_p4_kiosk_spiaggia', (kx_, ky_, kz_ + .85), (1.65, 2.05, 1.80))
 
     # Approved P3 blue beach ramp with smooth concrete outer curb
     prof = [(RAMP_BOT, -1.6), (RAMP_TOP, -1.6), (RAMP_TOP, 0.0), (RAMP_LAND, 0.0), (RAMP_BOT, -.95)]; ry = YW + RAMP_W / 2
@@ -331,9 +396,6 @@ def build(hfn=None, seed=7):
         if idx_b < len(hb_pts):
             bp = hb_pts[idx_b] - s_hb[idx_b] * 1.45
             g.merge(PC.harbour_bollard(seed=80 + idx_b), T(bp[0], bp[1], .92) @ Rz(float(rng.uniform(0, TAU))))
-    # 2 detailed steel lattice harbour cranes (replacing grey P0 cubes!)
-    put_prop(sk, PC.harbour_crane(seed=1, h=9.4, boom=8.2), T(-29.0, 75.5, .92) @ Rz(math.radians(-68)), 'street')
-    put_prop(sk, PC.harbour_crane(seed=2, h=8.8, boom=7.4), T(-40.2, 72.0, .92) @ Rz(math.radians(-42)), 'street')
     # 2 moored fishing boats floating gently inside the calm Old Port basin
     g.merge(PC.boat(seed=14, L=3.8, B=1.45, D=.56), T(-34.2, 67.8, WATER_Z - .14) @ Rz(math.radians(32)))
     g.merge(PC.boat(seed=15, L=3.4, B=1.32, D=.52), T(-39.5, 62.5, WATER_Z - .14) @ Rz(math.radians(82)))
@@ -362,19 +424,19 @@ def build(hfn=None, seed=7):
     keep_faces(sand_n, keep_s); g.merge(sand_n)
     sc = Geo(); P2 = P_s[::2, ::2]; sc.merge(grid(P2, 'BEACHSAND', WHITE)); col_mesh(sk, 'col_sand_p4_spiaggia_n', sc)
 
-    # 6b. East pocket beach below Lobos promenade (x = 29.6 .. 37.8, y = 5.5 .. 43.0)
-    xs_e = np.arange(29.6, 37.9, .38); ys_e = np.arange(5.5, 43.1, .38); Xe, Ye = np.meshgrid(xs_e, ys_e, indexing='ij')
-    Ze = (hfn(np.c_[Xe.ravel(), Ye.ravel()]) + .035).reshape(Xe.shape)
-    Ze = Ze + .10 * smooth(31.0, 29.75, Xe) * (1.0 - smooth(1.8, 1.2, np.abs(Ye - 22.9)))
+    # 6b. Wide Golden East Beach (Playa de Corralejo Viejo, x = 29.6 .. 48.5, y = 5.2 .. 43.2, strada.mp4 f_025, f_028!)
+    xs_e = np.arange(29.6, 48.6, .42); ys_e = np.arange(5.2, 43.3, .42); Xe, Ye = np.meshgrid(xs_e, ys_e, indexing='ij')
+    Ze = east_beach_z(Xe, Ye)
     P_se = np.stack([Xe, Ye, Ze], -1); sand_e = grid(P_se, 'BEACHSAND', sand_t(P_se.reshape(-1, 3)).reshape(P_se.shape[:2] + (4,)), P_se[..., :2].reshape(-1, 2))
-    keep_se = (Ze[:-1, :-1] > SEA - .30) | (Ze[1:, 1:] > SEA - .30)
+    keep_se = (Ze[:-1, :-1] > SEA - .45) | (Ze[1:, 1:] > SEA - .45)
     keep_faces(sand_e, keep_se); g.merge(sand_e)
     sce = Geo(); sce.merge(grid(P_se[::2, ::2], 'BEACHSAND', WHITE)); col_mesh(sk, 'col_sand_p4_spiaggia_e', sce)
 
     # 6c. Volcanic basalt lava shelves & boulders wrapping the entire Av. Maritima coast
     def shelf(c, rx, ry, ang, amp, sd, res=.26):
         us = np.arange(-1.35 * rx, 1.35 * rx + 1e-9, res); vs = np.arange(-1.35 * ry, 1.35 * ry + 1e-9, res); U, Vv = np.meshgrid(us, vs, indexing='ij'); ca, sa = math.cos(ang), math.sin(ang)
-        X_ = c[0] + U * ca - Vv * sa; Y_ = c[1] + U * sa + Vv * ca; q = np.c_[X_.ravel(), Y_.ravel(), np.full(X_.size, sd * 1.0)]; base = hfn(q[:, :2]).reshape(X_.shape)
+        X_ = c[0] + U * ca - Vv * sa; Y_ = c[1] + U * sa + Vv * ca; q = np.c_[X_.ravel(), Y_.ravel(), np.full(X_.size, sd * 1.0)]
+        base = east_beach_z(X_, Y_) if c[0] > 35.0 else hfn(q[:, :2]).reshape(X_.shape)
         n2 = fbm(q * [1.1, 1.1, 1] + 3, 3, sd + 1).reshape(X_.shape); n3 = fbm(q * [4.5, 4.5, 1], 2, sd + 2).reshape(X_.shape); n4 = fbm(q * [11.0, 11.0, 1], 2, sd + 3).reshape(X_.shape)
         r = np.hypot(U / rx, Vv / ry) * (1 + .42 * fbm(q * [.5, .5, 1], 4, sd).reshape(X_.shape)) + .10 * n3; m = smooth(1.0, .86, r)
         lv = np.clip(.5 + .7 * n2, 0, 1); lv = np.round(lv * 3) / 3 * .65 + lv * .35
@@ -392,8 +454,8 @@ def build(hfn=None, seed=7):
         ((-20.4, 60.6), 1.6, 1.2, .80, .20),
         ((6.8, 56.8),   3.2, 2.4, -.35, .26),  # cove east headland (ref 04)
         ((27.8, 49.6),  2.8, 2.5, .45, .32),   # NE point volcanic reef
-        ((33.2, 34.5),  2.4, 3.6, .15, .30),   # east Lobos shore ledges
-        ((33.4, 14.2),  2.5, 3.8, -.18, .28),
+        ((43.8, 33.0),  3.2, 4.8, .12, .42),   # East beach outer volcanic reef ledge (strada.mp4 f_025, f_028!)
+        ((44.0, 17.5),  3.0, 4.6, -.15, .40),  # East beach south volcanic reef ledge (strada.mp4 f_025!)
     )
     for i, (c, rx, ry, ang, amp) in enumerate(shelves):
         sh = shelf(c, rx, ry, ang, amp, 40 + i); g.merge(sh); col_mesh(sk, f'col_stone_p4_lava_{i}', sh)
@@ -401,25 +463,31 @@ def build(hfn=None, seed=7):
         (-26.8, 53.6, .52), (-25.9, 54.3, .36), (-22.6, 53.3, .28), (-21.0, 55.4, .28), (-20.2, 56.1, .22),
         (-19.6, 58.9, .32), (-17.5, 57.6, .18), (-14.9, 58.4, .20), (-12.5, 58.6, .24), (-11.6, 54.5, .28),
         (-10.5, 54.8, .38), (-9.8, 55.6, .30), (-30.2, 54.2, .46), (-3.5, 54.8, .34), (4.8, 54.4, .42),
-        (11.8, 53.8, .38), (24.5, 49.4, .36), (31.6, 37.0, .45), (31.4, 28.0, .38), (31.8, 17.5, .42), (31.2, 9.5, .40),
+        (11.8, 53.8, .38), (24.5, 49.4, .36), (42.0, 36.5, .48), (42.5, 29.0, .40), (42.2, 16.5, .44), (41.0, 10.5, .40),
     ]
     for i, (x, y, r) in enumerate(boulders):
-        rk = PC.rock_lo(60 + i, r, .54, sub=2); z = float(hfn(np.array([[x, y]]))[0]) - r * .18; m = T(x, y, z) @ Rz(rng.uniform(0, TAU)); g.merge(rk, m)
+        rk = PC.rock_lo(60 + i, r, .54, sub=2)
+        z = (float(east_beach_z([x], [y])[0]) if (x > 29.6 and 5.2 <= y <= 43.2) else float(hfn(np.array([[x, y]]))[0])) - r * .18
+        m = T(x, y, z) @ Rz(rng.uniform(0, TAU)); g.merge(rk, m)
         V_ = apply(m, rk.arrays()[0]); sk.col.append(dict(kind='hull', name=f'hull_stone_p4_sasso_{i}', pts=V_[::4]))
     for k in range(52):
         if k < 34:
             px_ = float(rng.uniform(-31.0, 24.0)); py_ = float(rng.uniform(53.0, 58.6))
             if abs(px_ - cx_p3) < 1.8 and py_ < yend + 1.0: continue
+            pz_ = float(hfn(np.array([[px_, py_]]))[0]) + .018
         else:
-            px_ = float(rng.uniform(30.2, 34.5)); py_ = float(rng.uniform(7.0, 41.0))
-        pz_ = float(hfn(np.array([[px_, py_]]))[0]) + .018
+            px_ = float(rng.uniform(30.4, 42.5)); py_ = float(rng.uniform(8.0, 40.0))
+            pz_ = float(east_beach_z([px_], [py_])[0]) + .018
         if pz_ < SEA + .05: continue
         g.merge(PC.rock_lo(200 + k, float(rng.uniform(.045, .105)), .48, tint=hexc('#595249', .25), sub=1), T(px_, py_, pz_) @ Rz(rng.uniform(0, TAU)))
 
-    # 6d. Seamless transparent turquoise SHALLOW water wrapping the ENTIRE north harbour/cove + east Lobos coast!
-    xs_w = np.arange(-50.0, 45.01, .85); ys_w = np.arange(3.0, 82.01, .85); Xw, Yw = np.meshgrid(xs_w, ys_w, indexing='ij')
+    # 6d. Seamless transparent turquoise SHALLOW water wrapping the ENTIRE north harbour/cove + wide East Beach!
+    xs_w = np.arange(-50.0, 56.01, .85); ys_w = np.arange(3.0, 82.01, .85); Xw, Yw = np.meshgrid(xs_w, ys_w, indexing='ij')
     Hw = hfn(np.c_[Xw.ravel(), Yw.ravel()]).reshape(Xw.shape)
-    edge = np.maximum.reduce([smooth(-43.0, -49.5, Xw), smooth(38.0, 44.5, Xw), smooth(9.0, 3.2, Yw), smooth(75.0, 81.5, Yw)])
+    in_eb = (Xw >= 29.6) & (Xw <= 49.5) & (Yw >= 5.2) & (Yw <= 43.2)
+    if np.any(in_eb):
+        Hw[in_eb] = np.maximum(Hw[in_eb], east_beach_z(Xw[in_eb], Yw[in_eb]))
+    edge = np.maximum.reduce([smooth(-43.0, -49.5, Xw), smooth(48.0, 55.5, Xw), smooth(9.0, 3.2, Yw), smooth(75.0, 81.5, Yw)])
     fade_in = np.clip(1.0 - edge, 0.0, 1.0); dep = np.clip((WATER_Z - Hw) / 3.0, 0, 1)
     P_w = np.stack([Xw, Yw, np.full_like(Xw, WATER_Z)], -1)
     wt = np.stack([fade_in, np.zeros_like(fade_in), np.zeros_like(fade_in), dep], -1)
@@ -427,10 +495,10 @@ def build(hfn=None, seed=7):
     wet = Hw < WATER_Z + .10; keep_w = wet[:-1, :-1] | wet[1:, :-1] | wet[:-1, 1:] | wet[1:, 1:]; keep_faces(wg, keep_w); g.merge(wg)
 
     # ------------------------------------------------ 7. CANARIAN WHITEWASHED SEAFRONT ARCHITECTURE (5 HERO BUILDINGS!)
-    WH = hexc('#f7f5ef', .0)
+    WH = hexc('#f7f5ef', .02)
     def can_style(bands=(3.34,)):
-        return dict(wallmat='WHITEWASH', plaster=WH, plaster2=None, h2=0, damage=.0, band=PC.BLUE, trim=hexc('#ece9e1', .03),
-                    frame=PC.BLUE_D, door=PC.BLUE_D, sur='plaster', sh=None, plinth=0, strings=(), bands=bands, string_sides=(0, 1, 3))
+        return dict(wallmat='WHITEWASH', plaster=WH, plaster2=None, h2=0, damage=.03, band=PC.BLUE, trim=hexc('#ece9e1', .03),
+                    frame=PC.BLUE_D, door=PC.BLUE_D, shutter=PC.BLUE, sur='plaster', sh='open', plinth=0, strings=(), bands=bands, string_sides=(0, 1, 2, 3))
 
     # --- 7a. APPROVED P3 HERO HOUSE: FOGALERA (x = -22.5 .. -13.0, y = 38.4 .. 46.4)
     Hh = 7.05; roof_flat = dict(type='flat', parapet=.58, t=.25, coping=hexc('#f0eee7', .12))
@@ -474,6 +542,11 @@ def build(hfn=None, seed=7):
             dict(t='win', x=7.35, w=.98, h=1.20, z=4.18, sw=.14, lit=.30, box=True),
         ],
         1: [dict(t='win', x=3.5, w=.90, h=1.10, z=4.18, sw=.14, lit=.35)],
+        2: [
+            dict(t='win', x=2.2, w=.96, h=1.14, z=4.18, sw=.14, lit=.30),
+            dict(t='win', x=6.6, w=.96, h=1.14, z=4.18, sw=.14, lit=.38),
+            dict(t='small', x=4.5, w=.64, h=.82, z=1.34, sw=.12, lit=.22),
+        ],
         3: [dict(t='win', x=2.6, w=.90, h=1.10, z=4.18, sw=.14, lit=.30), dict(t='small', x=5.5, w=.60, h=.78, z=1.32, sw=.12, lit=.22)],
     }
     fr_w1 = TN.building(sk, 'hull_stone_p4_el_pescador', [(-24.2, YH), (-33.2, YH), (-33.2, 38.4), (-24.2, 38.4)], Hw1, can_style(bands=(3.28,)), fac_w1, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=32, wob=.014)
@@ -516,6 +589,8 @@ def build(hfn=None, seed=7):
             dict(t='shop', x=3.5, w=4.6, h=2.58, bays=3, doorbay=1, room='cafe', name='la_lonja', trim=hexc('#e9e5dc', .12)),
             dict(t='small', x=.65, w=.55, h=.74, z=1.26, sw=.10, lit=.35),
         ],
+        1: [],
+        2: [],
         3: [dict(t='small', x=1.6, w=.58, h=.78, z=1.30, sw=.10, lit=.25)],
     }
     fr_c1 = TN.building(sk, 'hull_stone_p4_la_lonja', [(19.2, 42.8), (12.2, 42.8), (12.2, 38.8), (19.2, 38.8)], Hc1, can_style(bands=(3.20,)), fac_c1, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=33, wob=.012)
@@ -534,63 +609,29 @@ def build(hfn=None, seed=7):
         col_box(sk, f'hull_wood_p4_ltab_nocam_{ti}', (tx_, 43.95, .4), (.80, .80, .8))
     g.merge(PC.wine_barrel(seed=24), T(21.4, 43.3, .003)); g.merge(PR.bottle(.3, seed=25), T(21.4, 43.3, .848))
 
-    # --- 7e. EAST PROMENADE BUILDING E1: MIRADOR LOBOS (x = 16.6 .. 23.8, y = 22.8 .. 32.2, 3 stories H = 9.7 m, faces +X Lobos!)
-    He1 = 9.75
-    fac_e1 = {
-        0: [
-            dict(t='shop', x=4.7, w=4.6, h=2.66, bays=3, doorbay=1, room='cafe', name='mirador', trim=hexc('#e9e5dc', .12)),
-            dict(t='door', x=1.35, w=.98, h=2.24, sur='plaster', trim=PC.BLUE),
-            dict(t='win', x=1.6, w=1.00, h=1.22, z=4.22, sw=.14, lit=.48, box=True),
-            dict(t='win', x=4.7, w=1.04, h=1.22, z=4.22, sw=.14, lit=.75, box=True),
-            dict(t='win', x=7.8, w=1.00, h=1.22, z=4.22, sw=.14, lit=.42, box=True),
-            dict(t='win', x=1.6, w=.96, h=1.18, z=7.25, sw=.14, lit=.55, box=True),
-            dict(t='win', x=4.7, w=1.00, h=1.18, z=7.25, sw=.14, lit=.30, box=True),
-            dict(t='win', x=7.8, w=.96, h=1.18, z=7.25, sw=.14, lit=.65, box=True),
-        ],
-        1: [dict(t='win', x=2.2, w=.92, h=1.12, z=4.22, sw=.14, lit=.35), dict(t='win', x=5.0, w=.92, h=1.12, z=7.25, sw=.14, lit=.40)],
-        3: [dict(t='win', x=2.4, w=.92, h=1.12, z=4.22, sw=.14, lit=.30), dict(t='win', x=5.2, w=.92, h=1.12, z=7.25, sw=.14, lit=.35)],
-    }
-    fr_e1 = TN.building(sk, 'hull_stone_p4_mirador_lobos', [(XE_HOUSE, 22.8), (XE_HOUSE, 32.2), (16.6, 32.2), (16.6, 22.8)], He1, can_style(bands=(3.34, 6.42)), fac_e1, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=34, wob=.014)
-    Me1 = fr_e1[0][0]
-    g.merge(_clean_awning(PR, 4.90, 1.38, ('#f8f6f0', '#1a499c'), seed=14), Me1 @ T(4.7, 0, 3.06))
-    put_prop(sk, PR.string_lights(apply(Me1, [[2.35, -.86, 2.46]])[0], apply(Me1, [[7.05, -.86, 2.46]])[0], sag=.10, n=9, seed=42, power=.52), np.eye(4), 'string')
-    g.merge(PC.sign_fascia(rects['mirador'], w=1.80, h=.52), Me1 @ T(4.7, 0, 3.49))
-    put_prop(sk, PC.sign_hanging(rects['mirador']), Me1 @ T(7.9, 0, 2.74), 'sign')
-    put_prop(sk, PC.coastal_sconce(4, power=.82), Me1 @ T(2.0, 0, 2.24), 'facade')
-    put_prop(sk, PC.coastal_sconce(5, power=.82), Me1 @ T(7.5, 0, 2.24), 'facade')
-    g.merge(PC.water_tank(5), T(18.6, 25.0, He1 - .58 + .015)); g.merge(PC.roof_vent(8), T(21.4, 29.8, He1 - .58 + .015))
-    g.merge(PC.pipe_rail(np.array([[XE_HOUSE - .12, 22.95, He1 + .075], [XE_HOUSE - .12, 32.05, He1 + .075]]), rng, h=.58))
-    sk.lights.append(light((XE_HOUSE - 1.5, 27.5, 2.38), 80.0, (1.0, .72, .42), .24))
-    # outdoor Lobos-view café tables in front of Mirador Lobos
-    for ti, ty_ in enumerate((25.8, 27.9, 29.8)):
-        tm = T(25.35, ty_, .003)
-        g.merge(PR.cafe_table_round(180 + ti, r=.36, top='marble', cloth=('#f4efe6' if ti == 1 else None)), tm)
-        g.merge(PR.wine_glass(.36), tm @ T(.08, -.10, .744)); g.merge(PR.candle_jar(.72), tm @ T(-.04, .05, .744))
-        sk.lights.append(light((25.31, ty_ + .05, .79), 2.0, (1.0, .72, .40), .03))
-        for dy_, ang_ in ((.58, 0.0), (-.58, math.pi)): g.merge(PR.bistro_chair(190 + ti * 2 + int(dy_ > 0)), T(25.35, ty_ + dy_, .003) @ Rz(ang_))
-        col_box(sk, f'hull_wood_p4_e1tab_nocam_{ti}', (25.35, ty_, .4), (.76, .76, .8))
-
-    # --- 7f. EAST PROMENADE BUILDING E2: CASA DEL MARE (x = 16.6 .. 23.8, y = 11.4 .. 21.4, 2 stories H = 6.95 m, faces +X Lobos!)
+    # --- 7e. (Moved Mirador Lobos out of y = 21.4..28.6 to open the authentic strada.mp4 downhill beach street from ALE-HOP to the East Beach!)
+    # --- 7f. EAST PROMENADE BUILDING E2: CASA DEL MARE (x = 16.6 .. 23.8, y = 11.4 .. 20.6, 2 stories H = 6.95 m, south of beach street!)
     He2 = 6.95
     fac_e2 = {
         0: [
-            dict(t='shop', x=5.2, w=4.0, h=2.58, bays=2, doorbay=0, room='cafe', name='casa_mare', trim=hexc('#e9e5dc', .12)),
-            dict(t='door', x=1.7, w=.96, h=2.24, sur='plaster', trim=PC.BLUE),
-            dict(t='small', x=8.6, w=.58, h=.78, z=1.28, sw=.12, lit=.28),
-            dict(t='win', x=1.8, w=1.00, h=1.22, z=4.22, sw=.14, lit=.36, box=True),
-            dict(t='win', x=5.0, w=1.02, h=1.22, z=4.22, sw=.14, lit=.68, box=True),
-            dict(t='win', x=8.2, w=1.00, h=1.22, z=4.22, sw=.14, lit=.40, box=True),
+            dict(t='shop', x=4.6, w=4.0, h=2.58, bays=2, doorbay=0, room='cafe', name='casa_mare', trim=hexc('#e9e5dc', .12)),
+            dict(t='door', x=1.5, w=.96, h=2.24, sur='plaster', trim=PC.BLUE),
+            dict(t='small', x=7.8, w=.58, h=.78, z=1.28, sw=.12, lit=.28),
+            dict(t='win', x=1.7, w=1.00, h=1.22, z=4.22, sw=.14, lit=.36, box=True),
+            dict(t='win', x=4.6, w=1.02, h=1.22, z=4.22, sw=.14, lit=.68, box=True),
+            dict(t='win', x=7.5, w=1.00, h=1.22, z=4.22, sw=.14, lit=.40, box=True),
         ],
         1: [dict(t='win', x=3.2, w=.92, h=1.12, z=4.22, sw=.14, lit=.28)],
+        2: [dict(t='win', x=3.0, w=.92, h=1.12, z=4.22, sw=.14, lit=.26), dict(t='win', x=6.2, w=.92, h=1.12, z=4.22, sw=.14, lit=.30)],
         3: [dict(t='win', x=3.2, w=.92, h=1.12, z=4.22, sw=.14, lit=.32)],
     }
-    fr_e2 = TN.building(sk, 'hull_stone_p4_casa_mare', [(XE_HOUSE, 11.4), (XE_HOUSE, 21.4), (16.6, 21.4), (16.6, 11.4)], He2, can_style(), fac_e2, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=35, wob=.014)
+    fr_e2 = TN.building(sk, 'hull_stone_p4_casa_mare', [(XE_HOUSE, 11.4), (XE_HOUSE, 20.6), (16.6, 20.6), (16.6, 11.4)], He2, can_style(), fac_e2, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=35, wob=.014)
     Me2 = fr_e2[0][0]
-    g.merge(_clean_awning(PR, 4.30, 1.32, ('#f8f6f0', '#2364c4'), seed=15), Me2 @ T(5.2, 0, 3.02))
+    g.merge(_clean_awning(PR, 4.30, 1.32, ('#f8f6f0', '#2364c4'), seed=15), Me2 @ T(4.6, 0, 3.02))
     put_prop(sk, PC.coastal_sconce(6, power=.78), Me2 @ T(.95, 0, 2.25), 'facade')
     g.merge(PC.water_tank(6), T(18.8, 14.2, He2 - .58 + .015))
-    g.merge(PC.pipe_rail(np.array([[XE_HOUSE - .12, 11.55, He2 + .075], [XE_HOUSE - .12, 21.25, He2 + .075]]), rng, h=.58))
-    sk.lights.append(light((XE_HOUSE - 1.4, 16.6, 2.32), 62.0, (1.0, .74, .44), .22))
+    g.merge(PC.pipe_rail(np.array([[XE_HOUSE - .12, 11.55, He2 + .075], [XE_HOUSE - .12, 20.45, He2 + .075]]), rng, h=.58))
+    sk.lights.append(light((XE_HOUSE - 1.4, 16.0, 2.32), 62.0, (1.0, .74, .44), .22))
 
     # ------------------------------------------------ 8. WINDOW BOXES, BOUGAINVILLEA, POTTED PLANTS & CANARIAN DATE PALMS (GPU-instanced!)
     for idx_a, a in enumerate(sk.anchors):
@@ -600,19 +641,19 @@ def build(hfn=None, seed=7):
             col_f = [GERA_COLS[idx_a % len(GERA_COLS)], '#f2efe8'] if idx_a != 1 else ['#c42632', '#d84558']
             add_plant(sk, P.geranium_box(Lw - .06, seed=110 + idx_a, color=col_f, cascade=.7), m @ T(0, 0, .16))
 
-    # Lush climbing bougainvillea on Fogalera (approved P3), Courtyard wall, and Mirador Lobos!
+    # Lush climbing bougainvillea on Fogalera (approved P3) & Courtyard wall!
     f0_ops = [(o['x0'] - .14, o['x1'] + .14, o['z0'] - .20 if o['z0'] > .2 else 0, o['z1'] + .22) for o in sk.fac['hull_stone_p4_casa_fogalera'][0]['ops']] + [(.35, .92, 1.95, 3.45)]
     add_plant(sk, P.climber(1.30, 5.20, seed=412, kind='bougainvillea', obstacles=f0_ops, start_points=[.20], coverage=.38, density=.95), M0 @ T(0, -.035, 0))
     add_plant(sk, P.climber(1.60, 3.40, seed=415, kind='bougainvillea', start_points=[.35], coverage=.36, density=.85), T(8.5, 47.22, 0) @ Rz(math.pi))
-    add_plant(sk, P.climber(1.35, 5.40, seed=418, kind='bougainvillea', start_points=[.25], coverage=.35, density=.85), Me1 @ T(8.05, -.035, 0))
 
-    # 6 HERO CANARIAN DATE PALMS (Phoenix canariensis, ref. 04!) in circular whitewashed planters along Av. Maritima!
+    # 7 HERO CANARIAN DATE PALMS (Phoenix canariensis!) framing Av. Maritima & the beach street arrival (strada.mp4 f_024, f_028!)
     palms_plan = [
         (-10.85, 47.85, 6.4, .06, .98, 701),    # Av. del Carmen junction east of Fogalera
         (10.35,  49.85, 7.1, .08, 1.06, 702),   # NE cove entrance (framing La Lonja cleanly!)
         (24.90,  43.40, 6.8, .07, 1.04, 703),   # NE point overlooking bay & catamaran (ref. 04!)
         (27.95,  37.20, 6.2, .06, .96, 704),    # east promenade north (Calle Iglesia corner)
-        (27.95,  26.40, 7.2, .08, 1.06, 705),   # east promenade mid (outside Mirador Lobos)
+        (28.10,  29.55, 7.4, .07, 1.08, 705),   # beach street arrival north hero palm (strada.mp4 f_024, f_028!)
+        (28.10,  20.15, 7.0, .06, 1.04, 707),   # beach street arrival south hero palm (strada.mp4 f_020!)
         (27.95,  11.40, 6.5, .07, 1.00, 706),   # east promenade south (Paseo Sur corner)
     ]
     for k, (px_, py_, ph_, pln, psc, psd) in enumerate(palms_plan):
@@ -630,8 +671,6 @@ def build(hfn=None, seed=7):
         (-32.65, 46.86, 'classic', .44, lambda: P.geranium(seed=506, color='#d84558', cascade=True, r=.18)),
         (0.25,   47.55, 'orcio', .50, lambda: P.agave_or_aloe(seed=507, kind='agave', r=.35)),
         (12.65,  42.85, 'classic', .44, lambda: P.agave_or_aloe(seed=508, kind='aloe', r=.30)),
-        (24.30,  31.65, 'orcio', .50, lambda: P.agave_or_aloe(seed=509, kind='agave', r=.35)),
-        (24.30,  23.35, 'bell', .40, lambda: P.rosemary(seed=510, h=.48)),
         (24.30,  19.80, 'classic', .44, lambda: P.geranium(seed=511, color='#c42632', cascade=True, r=.18)),
         (24.30,  12.10, 'orcio', .48, lambda: P.agave_or_aloe(seed=512, kind='agave', r=.34)),
     ]
@@ -667,7 +706,7 @@ def build(hfn=None, seed=7):
     # ------------------------------------------------ 10. PROMENADE STREET LIFE: LAMPS, BENCHES, BIKES, BINS, BOATS, CATAMARAN, GULLS
     lamps = [
         (-31.8, 51.56), (-24.6, 51.56), (-12.35, 51.56), (-1.2, 51.56), (9.8, 51.56),
-        (17.2, 46.05), (25.6, 45.85), (28.85, 34.8), (28.85, 24.8), (28.85, 14.2),
+        (17.2, 46.05), (25.6, 45.85), (28.85, 34.8), (28.85, 29.0), (28.85, 14.2),
     ]
     for i, (lx_, ly_) in enumerate(lamps):
         put_prop(sk, PC.lamp_tall(80 + i), T(lx_, ly_, .002), 'street')
@@ -687,14 +726,14 @@ def build(hfn=None, seed=7):
         (-19.95, 51.78, '#3d637a', .06, .17, True),
         (-17.85, 51.78, '#a83c34', -.08, .19, False),
         (3.85,   51.78, '#4e7a5e', .05, .18, True),
-        (29.02,  29.0,  '#c26e32', -math.pi / 2 + .06, .18, False),
+        (29.02,  30.4,  '#c26e32', -math.pi / 2 + .06, .18, False),
     ]
     for i, (bx_, by_, col_b, yaw_b, lean_b, bsk) in enumerate(bikes):
         g.merge(PR.bicycle(seed=30 + i, lean=lean_b, color=col_b, basket=bsk), T(bx_, by_, .003) @ Rz(yaw_b))
         col_box(sk, f'hull_iron_p4_bici_nocam_{i}', (bx_, by_, .50), (1.72, .48, 1.0), yaw_b)
 
     # Coastal trash bins
-    for i, (tx_, ty_, tyaw) in enumerate(((-11.45, 51.62, -165), (10.5, 51.52, -145), (28.92, 24.1, 95))):
+    for i, (tx_, ty_, tyaw) in enumerate(((-11.45, 51.62, -165), (10.5, 51.52, -145), (28.92, 20.6, 95))):
         g.merge(PC.trash_bin(seed=9 + i), T(tx_, ty_, .003) @ Rz(math.radians(tyaw)))
         col_box(sk, f'hull_iron_p4_cestino_nocam_{i}', (tx_, ty_, .48), (.38, .38, .96))
 
@@ -715,6 +754,59 @@ def build(hfn=None, seed=7):
     bm_cat = T(cx_cat, cy_cat, cz_cat) @ Rz(math.radians(52)) @ Rx(.07)
     cat_g = PC.catamaran(seed=17); g.merge(cat_g, bm_cat)
     sk.col.append(dict(kind='hull', name='hull_wood_p4_catamarano', pts=apply(bm_cat, cat_g.arrays()[0])[::12]))
+
+    # ------------------------------------------------ 10b. SPIAGGETTA AUTHENTIC DETAILS (from Daniele's beach refs!)
+    # 1. Weathered wooden beach boardwalk (passerella in legno) extending from foot of P3 stairs onto dry sand
+    bw_wood = hexc('#b7966e', .28); bw_str = hexc('#8b6d4d', .32)
+    ys_bw = np.linspace(yend + .12, yend + 3.22, 13)
+    zs_bw = np.array([float(hfn(np.array([[cx_p3, yy]]))[0]) + .055 for yy in ys_bw])
+    for side_x in (-.46, .46):
+        pts_st = np.c_[np.full(len(ys_bw), cx_p3 + side_x), ys_bw, zs_bw - .022]
+        g.merge(PC.rail_bar(pts_st, .075, .048, 'WOOD', bw_str))
+    for k, (yy, zz) in enumerate(zip(ys_bw, zs_bw)):
+        sl_z = (zs_bw[min(k + 1, len(zs_bw) - 1)] - zs_bw[max(k - 1, 0)]) / max(ys_bw[min(k + 1, len(zs_bw) - 1)] - ys_bw[max(k - 1, 0)], .1)
+        g.merge(rbox(1.32, .19, .036, .006, 'WOOD', jitter(rng, bw_wood, .04, .02)), T(cx_p3, yy, zz) @ Rx(math.atan(sl_z)))
+
+    # 2. Three Piazza-grade slatted white beach sun-loungers with bright coral-red cushions + timber rope posts on the golden spiaggetta
+    rope_c = hexc('#222428', .32)
+    for li, lx_ in enumerate((-8.35, -6.95, -5.55)):
+        ly_ = 54.25
+        lz_ = float(hfn(np.array([[lx_, ly_]]))[0]) + .02
+        lz_f = float(hfn(np.array([[lx_, ly_ + .85]]))[0]) + .02
+        tilt_x = math.atan2(lz_f - lz_, .85)
+        lm = T(lx_, ly_, lz_) @ Rz(math.pi / 2 + float(rng.uniform(-.06, .06))) @ Ry(-tilt_x)
+        g.merge(PC.sun_lounger(seed=780 + li, frame_hex='#f4f2ec', cushion_hex='#d63d34', towel_hex='#f4efe6' if li == 1 else None), lm)
+        col_box(sk, f'hull_wood_p4_lettino_nocam_{li}', (lx_, ly_, lz_ + .28), (.72, 1.92, .56))
+    # 4 short rustic timber rope posts & sagging dark nautical rope framing the sun-loungers
+    post_xs = (-9.05, -7.65, -6.25, -4.85)
+    post_pts = []
+    for px_ in post_xs:
+        pz_ = float(hfn(np.array([[px_, 53.20]]))[0]) + .03
+        g.merge(rbox(.095, .095, .72, .014, 'WOOD', bw_str, (px_, 53.20, pz_ + .34)))
+        post_pts.append(np.array([px_, 53.20, pz_ + .58]))
+    for a_, b_ in zip(post_pts[:-1], post_pts[1:]):
+        ts_r = np.linspace(0, 1, 9)
+        rp_ = (1 - ts_r)[:, None] * a_ + ts_r[:, None] * b_
+        rp_[:, 2] -= .14 * np.sin(ts_r * math.pi)
+        g.merge(PC.rail_bar(rp_, .024, .024, 'FABRIC', rope_c))
+
+    # 3. Two Piazza-grade 12-rib white café umbrellas shading tables at the Av. del Carmen -> Spiaggetta arrival plaza
+    for ui, (ux_, uy_) in enumerate(((-8.45, 48.20), (-3.35, 48.20))):
+        tm = T(ux_, uy_, .003)
+        g.merge(PR.cafe_table_round(220 + ui, r=.36, top='marble'), tm)
+        g.merge(PR.wine_glass(.32), tm @ T(-.10, .06, .742))
+        for sy_, ang_ in ((-.58, 0.0), (.58, math.pi)):
+            g.merge(PR.bistro_chair(225 + ui * 2 + int(sy_ > 0)), T(ux_, uy_ + sy_, .003) @ Rz(ang_))
+        g.merge(rbox(.42, .42, .06, .010, 'STONE', hexc('#706c66', .25), (ux_, uy_, .03)))
+        g.merge(PC.beach_umbrella(seed=810 + ui, r=1.34, h=2.24, ribs=8, col_hex='#f8f6f0'), T(ux_, uy_, .05))
+        col_box(sk, f'hull_wood_p4_ombr_nocam_{ui}', (ux_, uy_, .50), (.84, .84, 1.0))
+
+    # Living Canarian seafront details: sleeping coastal cat basking beside Fogalera + 3 pigeons on the granite promenade!
+    from . import props_animals as PAN
+    g.merge(PAN.cat_sleeping(seed=88, coat='calico', size=1.0), T(-20.4, 46.72, .004) @ Rz(math.radians(24)))
+    g.merge(PAN.pigeon(pose='stand', seed=89), T(-7.8, 50.65, .004) @ Rz(math.radians(-40)))
+    g.merge(PAN.pigeon(pose='peck',  seed=90), T(-7.3, 50.90, .004) @ Rz(math.radians(110)))
+    g.merge(PAN.pigeon(pose='peck',  seed=91), T(26.8, 33.4, .004) @ Rz(math.radians(65)))
 
     # 4 organically sculpted coastal seagulls (P3 post + P3 boat + Lobos east post + atop the 'A' of CORRALEJO!)
     if len(east_p3_posts) > 1:

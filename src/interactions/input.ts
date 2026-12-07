@@ -12,6 +12,7 @@ export type Action =
   | 'pause'
   | 'camera'
   | 'view'
+  | 'flightMenu'
   | 'pick'
   | 'mute'
   | 'perf'
@@ -28,6 +29,7 @@ const ACTIONS: Record<string, Action> = {
   Escape: 'pause',
   KeyC: 'camera',
   KeyV: 'view',
+  KeyF: 'flightMenu',
   KeyX: 'pick',
   KeyM: 'mute',
   F3: 'perf',

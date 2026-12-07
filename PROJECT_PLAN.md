@@ -13,7 +13,7 @@
 | 8 | Ottimizzazione: meshopt, KTX2, istanze, culling, DPR adattivo | fatto, da rifinire (peso totale) |
 | 9 | Test Playwright, benchmark, video | vedi `PERFORMANCE_REPORT.md`, `QUALITY_REPORT.md` |
 | 10 | **Ok di Daniele sulla piazza** | **fatto il 3/12** («è superbo»): stile e struttura approvati, non cambiarli senza chiedere. Saltati per sua scelta: benchmark completo, video, relazioni, luce di Gioia dalle sonde |
-| 11 | **Prossima area: Corralejo intera** (Calle Geranio, Av. Ntra. Sra. del Carmen, Tapas Oscar, Av. Marítima, dune) a porzioni P0–P7, ognuna mostrata a Daniele prima di proseguire. Master prompt: `docs/PROMPT_CORRALEJO.md` | da fare |
+| 11 | **Prossima area: Corralejo intera** (Calle Geranio, Av. Ntra. Sra. del Carmen, Tapas Oscar, Av. Marítima, dune) a porzioni P0–P7. Master prompt: `docs/PROMPT_CORRALEJO.md` (nota 6/12: niente Lobos e niente Lanzarote per scelta di Daniele) | **P0, P1, P2, P3, P4, P5, P6 approvate**; P7 (Calle Geranio + integrazione finale) in corso |
 | 11b | Posti riservati sul pianeta: centro commerciale, pizzeria dove si sono innamorati, altre 2 scene | più avanti |
 | 12b | Altre aree (casa, lungomare, parco, stazione, luogo finale) | dopo Corralejo, su richiesta |
 | 12 | Testi veri dei ricordi, canzone, sito che ospita il mondo | servono da Daniele |

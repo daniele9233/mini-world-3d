@@ -58,12 +58,17 @@ def slab(w, d, z0, z1, t, step=1.0):
 
 def build():
     o = Out(); C = L.CORR; rng = np.random.default_rng(7)
+    def in_built(xy):
+        q = np.atleast_2d(np.asarray(xy, float))
+        return any((L.poly_sd(q, poly) >= 0).any() for poly in L.C_BUILT)
+
     # ---------------- streets, roundabout, promenade (draped on the terrain)
     for n, (line, w) in L.C_ROADS.items():
         for i, piece in enumerate(outside(line, L.C_BUILT)): o.add(C, strip(piece, w, G_ASPH if n == 'dune_road' else G_ROAD), f'p0_{n}' + (f'_{i}' if i else ''), drape=True, lift=.02)
     (cx, cy), ro, ri = L.C_ROUNDABOUT
-    ring = lathe([(ro, .04), (ri, .04)], 'BLOCK', G_ROAD, n=40); o.add(C, ring.map(lambda V: V + [cx, cy, 0]), 'p0_rotonda', drape=True, lift=.02)
-    isl = lathe([(ri, .04), (ri, .22), (0.01, .22)], 'BLOCK', G_LIGHT, n=40); o.add(C, isl.map(lambda V: V + [cx, cy, 0]), drape=True)
+    if not in_built([(cx, cy)]):
+        ring = lathe([(ro, .04), (ri, .04)], 'BLOCK', G_ROAD, n=40); o.add(C, ring.map(lambda V: V + [cx, cy, 0]), 'p0_rotonda', drape=True, lift=.02)
+        isl = lathe([(ri, .04), (ri, .22), (0.01, .22)], 'BLOCK', G_LIGHT, n=40); o.add(C, isl.map(lambda V: V + [cx, cy, 0]), drape=True)
     for i, piece in enumerate(outside(L.C_PROMENADE, L.C_BUILT)):
         o.add(C, strip(piece, 6.0, G_LIGHT, z=.06), f'p0_av_maritima_{i}', drape=True, lift=.02, floor=-.05)      # level with the town, over the sea wall
         # sea wall + railing of the promenade, on the sea side (left of the walking direction): from the beach up to the hand rail
@@ -95,13 +100,13 @@ def build():
             for y in np.arange(2, 60, sz / 2):
                 poly = [(x, y), (x + sz, y), (x + sz, y + sz), (x, y + sz)]
                 if occ.free(poly, inside=1.5): occ.mark_poly(poly, 1.2); o.add(C, prism(poly, -.5, float(rng.choice([6.6, 6.6, 9.7])), G_WALL), f'p0_casa{k}', hull=True); k += 1
-    o.add(C, prism(tapas, -.5, 3.9, G_TAPAS), 'p0_tapas_oscar', hull=True)
-    o.add(C, slab(9.0, 3.0, -.3, .1, G_LIGHT).map(lambda V: V + [tx, ty - 4.7, 0]), drape=False)                                  # its terrace on Calle Iglesia
-    cx_, cy_ = L.C_CLOCK; tower = box(3.2, 3.2, 11.0, 'BLOCK', G_WALL, c=(cx_, cy_, 5.5)); tower.merge(lathe([(2.4, 0), (0.02, 2.6)], 'BLOCK', G_DARK, n=4, a0=math.pi / 4, a1=math.pi / 4 + TAU), T(cx_, cy_, 11.0))
-    o.add(C, tower, 'p0_torre_orologio', hull=True)
-    def in_built(xy):
-        q = np.atleast_2d(np.asarray(xy, float))
-        return any((L.poly_sd(q, poly) >= 0).any() for poly in L.C_BUILT)
+    if not in_built([(tx, ty)]):
+        o.add(C, prism(tapas, -.5, 3.9, G_TAPAS), 'p0_tapas_oscar', hull=True)
+        o.add(C, slab(9.0, 3.0, -.3, .1, G_LIGHT).map(lambda V: V + [tx, ty - 4.7, 0]), drape=False)                                  # its terrace on Calle Iglesia
+    cx_, cy_ = L.C_CLOCK
+    if not in_built([(cx_, cy_)]):
+        tower = box(3.2, 3.2, 11.0, 'BLOCK', G_WALL, c=(cx_, cy_, 5.5)); tower.merge(lathe([(2.4, 0), (0.02, 2.6)], 'BLOCK', G_DARK, n=4, a0=math.pi / 4, a1=math.pi / 4 + TAU), T(cx_, cy_, 11.0))
+        o.add(C, tower, 'p0_torre_orologio', hull=True)
 
     if not in_built(L.C_HARBOUR):
         o.add(C, sweep([(-2, -2.5), (2, -2.5), (2, .9), (-2, .9)], resample(np.c_[np.asarray(L.C_HARBOUR, float), np.zeros(len(L.C_HARBOUR))], step=1.5), 'BLOCK', G_LIGHT), 'p0_porto')
@@ -128,8 +133,9 @@ def build():
                 if (j == 0 and not flip) or (j == 7 and flip):
                     q = np.array([(r_ * math.cos(a_), r_ * math.sin(a_), z_) for r_, z_ in prof[:4]]); f_ = np.array([[0, 1, 2, 3]]); seg.add(q, f_[:, ::-1] if flip else f_, 'BLOCK', np.tile(tc, (4, 1)), None)
             o.add(C, seg.map(lambda V: V + [x, y, z]), f'p0_anello{i}_{j}', hull=True)
-    # ---------------- reserved squares: a slab at the piazza level and four corner posts
+    # ---------------- reserved squares: a slab at the piazza level and four corner posts (skip built places like riserva_1 = Roma La Mangiatoia)
     for n, f in L.RESERVED.items():
+        if n == 'riserva_1': continue
         hs = L.RES_HALF; o.add(f, slab(2 * hs, 2 * hs, -.5, .1, G_SLAB), f'p0_{n}')
         for sx in (-1, 1):
             for sy in (-1, 1): o.add(f, box(.5, .5, 2.6, 'BLOCK', G_DARK, c=(sx * (hs - .25), sy * (hs - .25), 1.3)), f'p0_{n}_palo{sx}{sy}', hull=True)

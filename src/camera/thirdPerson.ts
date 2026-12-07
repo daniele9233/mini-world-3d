@@ -11,6 +11,7 @@ import { lookQuaternion, projectOnTangent, signedAngle } from '../physics/planet
 import { physics } from '../physics/queries';
 import { game, type CameraView } from '../store/game';
 import { runtime } from '../store/runtime';
+import { isInsideMangiatoia } from '../story/roma';
 import { Pose, Spring, clamp, ease, smoothstep } from './pose';
 
 export const CAMERA_VIEWS = {
@@ -66,6 +67,7 @@ export class ThirdPerson {
   private readonly shoulder = new Spring(CFG.shoulder, 8);
   private readonly heightS = new Spring(CFG.height, 7.5);
   private readonly fovS = new Spring(CFG.fov, 6.5);
+  private readonly indoorS = new Spring(0, 6.0);
   private readonly vel = new Vector3();
   private alt = 0;
   private yawDebt = 0;
@@ -131,11 +133,14 @@ export class ThirdPerson {
       this.fresh = false;
       this.vel.copy(p.vel);
       this.alt = p.pos.length();
-      this.zoomS.set(this.zoom);
-      this.dist.set(this.zoom);
-      this.heightS.set(preset.height);
-      this.shoulder.set(preset.shoulder);
-      this.fovS.set(preset.fov);
+      const inNow = isInsideMangiatoia(p.pos) ? 1 : 0;
+      this.indoorS.set(inNow);
+      const initDist = inNow > 0.5 ? Math.min(this.zoom, 3.0) : this.zoom;
+      this.zoomS.set(initDist);
+      this.dist.set(initDist);
+      this.heightS.set(inNow > 0.5 ? 1.52 : preset.height);
+      this.shoulder.set(inNow > 0.5 ? 0.28 : preset.shoulder);
+      this.fovS.set(inNow > 0.5 ? 55 : preset.fov);
     }
 
     // ---- look (optional mouse/pad orbit + wheel zoom)
@@ -198,6 +203,20 @@ export class ThirdPerson {
     }
     projectOnTangent(heading, _up).normalize();
 
+    // Smooth automatic indoor framing when Gioia walks inside La Mangiatoia (tunnel / veranda / dining room)
+    // so the camera glides right inside behind her shoulders instead of staying high above the roof!
+    const inK = this.indoorS.update(isInsideMangiatoia(p.pos) ? 1 : 0, dt);
+    const effPresetPitch = preset.pitch + (0.12 - preset.pitch) * inK;
+    const effPresetDist = this.zoom + (Math.min(this.zoom, 2.95) - this.zoom) * inK;
+    const effPresetHeight = preset.height + (1.50 - preset.height) * inK;
+    const effPresetShoulder = preset.shoulder + (0.28 - preset.shoulder) * inK;
+    const effPresetFov = preset.fov + (56 - preset.fov) * inK;
+
+    // Gently settle pitch toward indoor level when walking inside so the whole dining room opens ahead
+    if (inK > 0.15 && !input.dragging && this.sinceLook > 0.25) {
+      this.pitch += (effPresetPitch - this.pitch) * ease(4.2, dt);
+    }
+
     // ---- pivot
     this.vel.lerp(p.vel, ease(6.5, dt));
     projectOnTangent(this.vel, _up);
@@ -211,9 +230,9 @@ export class ThirdPerson {
     _right.crossVectors(heading, _up);
     _back.copy(_view).negate();
 
-    const want = this.zoomS.update(this.zoom, dt);
+    const want = this.zoomS.update(effPresetDist, dt);
     const close = smoothstep(2.6, 1.3, want);
-    const baseHeight = this.heightS.update(preset.height, dt);
+    const baseHeight = this.heightS.update(effPresetHeight, dt);
     const extraHeight = Math.max(0, baseHeight - CFG.height);
 
     // Head: always inside the player's own clearance, so every cast starts in free space and the chain
@@ -231,7 +250,7 @@ export class ThirdPerson {
     }
 
     // Shoulder offset, if there is room for it (fades toward centre at wider distances).
-    const wantSide = preset.shoulder * (1 - close * 0.25) * (1 - 0.7 * smoothstep(4.5, 9.5, want));
+    const wantSide = effPresetShoulder * (1 - close * 0.25) * (1 - 0.7 * smoothstep(4.5, 9.5, want));
     const room = physics.castBall(_head, _right, wantSide + 0.12, CFG.radius) - 0.12;
     const side = Math.min(this.shoulder.update(Math.min(wantSide, Math.max(0, room)), dt), Math.max(0, room));
     _pivot.copy(_head).addScaledVector(_right, side);
@@ -259,7 +278,7 @@ export class ThirdPerson {
     _dir.copy(_pivot).addScaledVector(_view, 3).addScaledVector(this.vel, CFG.ahead).sub(pose.pos).normalize();
     lookQuaternion(_dir, _up, pose.quat);
     const run = smoothstep(2.2, 4.3, v);
-    pose.fov = this.fovS.update(preset.fov + run * CFG.fovRun, dt);
+    pose.fov = this.fovS.update(effPresetFov + run * CFG.fovRun, dt);
     runtime.camera.distance = pose.pos.distanceTo(_head);
     return pose;
   }

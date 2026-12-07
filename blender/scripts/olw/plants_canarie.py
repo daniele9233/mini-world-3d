@@ -264,3 +264,59 @@ def dune_grass_scatter(pts, seed=0):
         Ms.append(m); Ts.append(rgb(pal[int(rng.integers(len(pal)))]) * float(rng.uniform(.90, 1.08)))
     pl.put('tuft_dune', np.array(Ms), np.array(Ts))
     return pl
+
+@_reg('leaf_ficus')
+def _tpl_ficus():
+    """Glossy deep-emerald Ficus microcarpa spray for Av. del Carmen clipped round-canopy street trees (ref. 02)."""
+    r = np.random.default_rng(8107); t = Tpl('LEAF'); L = .34
+    pts = np.array([(0, 0, 0), (.01, L * .4, .012), (-.008, L * .75, .016), (.005, L, .008)])
+    t.stick(pts, (.005, .0038, .0024, .0014), (.46, .42, .34), sides=3, flex=(.0, .18))
+    for i in range(28):
+        u = .08 + .90 * (i / 27.0)
+        p = np.array([float(np.interp(u, [0, .4, .75, 1], pts[:, c])) for c in range(3)])
+        a = i * GOLD + float(r.normal(0, .22)); e = lerp(1.22, .38, u) + float(r.normal(0, .16))
+        rad = np.array([math.cos(a), 0, math.sin(a)]); d = unit(math.cos(e) * Y + math.sin(e) * rad)
+        nrm = unit(Z * .65 + rad * .55 + r.normal(0, .25, 3))
+        ll = float(r.uniform(.076, .118)) * (1.0 - .14 * u)
+        c = lerp(np.array([.66, .80, .54]), np.array([.98, 1.0, .80]), u) * float(r.uniform(.88, 1.06))
+        t.add(kite_mesh(ll, ll * float(r.uniform(.58, .76)), .46, float(r.uniform(.10, .20)), basec=(.72, .84, .60), midc=.96, tipc=(1.0, 1.0, .86)),
+              frame1(p, d, nrm), c, (.05 + .20 * u, .48))
+    return t.g
+
+def ficus_tree(seed=0, h=3.95, r=1.45):
+    """Clipped umbrella/round-canopy Ficus street tree lining Av. del Carmen (ref. 02 left side!).
+    Straight grey-brown smooth trunk rising to ~2.1 m, splitting into 4 short boughs inside a crisp rounded
+    clipped emerald dome canopy (GPU-instanced leaf_ficus sprays)."""
+    rng = np.random.default_rng(seed); pl = Plant()
+    z_fork = h * .50
+    trunk_pts = np.array([[0, 0, -.04], [float(rng.normal(0, .02)), float(rng.normal(0, .02)), z_fork * .5], [0, 0, z_fork]])
+    pl.static.merge(wood(trunk_pts, [.125, .105, .092], 'BARK', rgb('#665d52'), seed=seed, sides=7, gnarl=.05))
+    # 5 primary boughs splaying inside the clipped crown
+    for k in range(5):
+        a = k * TAU / 5 + float(rng.uniform(-.2, .2))
+        p0 = np.array([0, 0, z_fork - .08])
+        p1 = np.array([math.cos(a) * r * .36, math.sin(a) * r * .36, z_fork + (h - z_fork) * .35])
+        p2 = np.array([math.cos(a) * r * .68, math.sin(a) * r * .68, z_fork + (h - z_fork) * .62])
+        pl.static.merge(wood([p0, p1, p2], [.062, .036, .016], 'BARK', rgb('#5e554a'), seed=seed + 11 + k, sides=5, gnarl=.06))
+    # dense neatly-trimmed lollipop/mushroom-dome canopy (flat clipped underside at z_fork, lush domed top up to h, ref. 02!)
+    zc = z_fork + (h - z_fork) * .48; hz = (h - z_fork) * .54
+    n_spr = 236
+    Ms, Ps, Ds = [], [], []
+    for i in range(n_spr):
+        u = (i + .5) / n_spr
+        # tightly packed outer pruned shell + full interior fill so silhouette reads crisp like clipped Corralejo ficus!
+        shell = .50 + .50 * (float(rng.random()) ** .32)
+        cos_t = 1.0 - 1.62 * u                                    # -0.62 (flat pruned bottom) .. +1.0 (rounded top dome)
+        sin_t = math.sqrt(max(0.0, 1.0 - cos_t * cos_t))
+        a = i * GOLD + float(rng.normal(0, .12))
+        rad_xy = r * sin_t * shell * (1.0 + .04 * math.sin(a * 4 + seed))
+        zz = zc + (hz * cos_t * shell if cos_t >= 0 else hz * .42 * cos_t * shell)
+        o = np.array([math.cos(a) * rad_xy, math.sin(a) * rad_xy, max(z_fork + .04, zz)])
+        d = unit(np.array([math.cos(a) * sin_t, math.sin(a) * sin_t, max(-.18, cos_t * .85)]) + rng.normal(0, .14, 3))
+        sc = float(rng.uniform(1.42, 1.88))
+        Ms.append(frame1(o, d, UP, sc)); Ps.append(o); Ds.append(d)
+    Ps = np.array(Ps); Ds = np.array(Ds)
+    occ = occlusion(Ps, r * .55, Ds, up=.60)
+    tints = leaf_tints(rng, 1.0 - occ, ['#223f19', '#305822', '#44742a', '#609236'], dv=.08, dh=.012)
+    pl.put('leaf_ficus', np.array(Ms), tints)
+    return pl

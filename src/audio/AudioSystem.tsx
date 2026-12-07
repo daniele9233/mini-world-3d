@@ -8,6 +8,7 @@ import { R, localToWorld } from '../physics/planet';
 import { on } from '../store/events';
 import { game, useGame } from '../store/game';
 import { runtime } from '../store/runtime';
+import { corralejoAudioWeights } from '../story/corralejo';
 import { Ambience } from './ambience';
 import { audio } from './engine';
 import { chime, footstep, jumpSound, landing } from './foley';
@@ -47,7 +48,7 @@ export function AudioSystem() {
       camera.getWorldDirection(_f);
       _u.set(0, 1, 0).applyQuaternion(camera.quaternion);
       audio.listen(camera.position, _f, _u);
-      ambience.update(dt === 0, runtime.timeOfDay, camera.position.length() - R);
+      ambience.update(dt === 0, runtime.timeOfDay, camera.position.length() - R, corralejoAudioWeights(camera.position));
       music.update(runtime.timeOfDay);
     });
     return () => {

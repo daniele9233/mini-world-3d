@@ -417,5 +417,11 @@
   "tex": "signs_c.png",
   "rough": 0.55,
   "m": "none"
+ },
+ "SIGN_ROMA": {
+  "fam": "sign",
+  "tex": "signs_roma_c.png",
+  "rough": 0.48,
+  "m": "none"
  }
 }

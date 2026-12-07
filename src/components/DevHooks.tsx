@@ -14,6 +14,7 @@ import { vectorToHeading, worldToLocal } from '../physics/planet';
 import { player } from '../physics/player';
 import { physics } from '../physics/queries';
 import { director } from '../story/director';
+import { globeFlight } from '../story/globeFlight';
 import { story } from '../story/memories';
 import { frameStats } from '../store/frameStats';
 import { probeState } from './WorldBridge';
@@ -80,8 +81,15 @@ export function DevHooks() {
       start() {
         director.start();
       },
+      flyTo(id: string) {
+        director.flyTo(id);
+      },
+      setFlightProgress(p: number, mode?: 'chase' | 'globe') {
+        globeFlight.setProgress(p, mode);
+      },
       skip() {
-        rig.skipFlight();
+        if (globeFlight.active) globeFlight.skip();
+        else rig.skipFlight();
       },
       live(id: string) {
         return director.liveMemory(id);

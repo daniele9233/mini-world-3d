@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_note": "Testi segnaposto da sostituire con i vostri. Coordinate in metri nella piazza: x est, y nord, z in alto. 'media' è facoltativo: se l'immagine non c'è, la scheda la omette.",
+  "_note": "Testi segnaposto da sostituire con i vostri. Coordinate in metri locali dell'area ('piazza' o 'corralejo'): x est, y nord, z in alto. 'media' è facoltativo: se l'immagine non c'è, la scheda la omette.",
   "memories": [
     {
       "id": "ricordo-01",
@@ -26,6 +26,71 @@
       "cameraPreset": "ricordo-fontana",
       "animation": ["Interact", "Happy"],
       "unlocked": false,
+      "nextMemory": null
+    },
+    {
+      "id": "corralejo-carmen",
+      "title": "Passeggiata su Av. del Carmen (da scrivere)",
+      "description": "Segnaposto per un ricordo lungo Av. Ntra. Sra. del Carmen tra i negozietti. Questo testo è un segnaposto e verrà scritto con Daniele.",
+      "location": "Av. Ntra. Sra. del Carmen · Corralejo",
+      "position": { "area": "corralejo", "x": -4.6, "y": 22.8, "z": 1.15 },
+      "date": "Data da scrivere",
+      "media": [],
+      "cameraPreset": "ricordo-fontana",
+      "animation": ["Interact", "Happy"],
+      "unlocked": true,
+      "nextMemory": null
+    },
+    {
+      "id": "corralejo-tapas",
+      "title": "Una sera da Tapas Oscar (da scrivere)",
+      "description": "Segnaposto per un ricordo da Tapas Oscar, Calle Iglesia 17. Questo testo è un segnaposto e verrà scritto con Daniele.",
+      "location": "Tapas Oscar · Calle Iglesia 17",
+      "position": { "area": "corralejo", "x": 4.5, "y": 36.6, "z": 1.15 },
+      "date": "Data da scrivere",
+      "media": [],
+      "cameraPreset": "ricordo-fontana",
+      "animation": ["Interact", "Happy"],
+      "unlocked": true,
+      "nextMemory": null
+    },
+    {
+      "id": "corralejo-spiaggetta",
+      "title": "La spiaggetta di Av. Marítima (da scrivere)",
+      "description": "Segnaposto per un ricordo sul lungomare di Av. Marítima davanti al porto vecchio. Questo testo è un segnaposto e verrà scritto con Daniele.",
+      "location": "Av. Marítima · Corralejo",
+      "position": { "area": "corralejo", "x": -5.6, "y": 50.8, "z": 1.15 },
+      "date": "Data da scrivere",
+      "media": [],
+      "cameraPreset": "ricordo-fontana",
+      "animation": ["Interact", "Happy"],
+      "unlocked": true,
+      "nextMemory": null
+    },
+    {
+      "id": "corralejo-dune",
+      "title": "Il nostro anello tra le dune (da scrivere)",
+      "description": "Segnaposto per un ricordo dentro il vostro anello di pietra vulcanica tra le dune di Corralejo. Questo testo è un segnaposto e verrà scritto con Daniele.",
+      "location": "Dune di Corralejo · Fuerteventura",
+      "position": { "area": "corralejo", "x": 15.0, "y": -21.0, "z": 2.35 },
+      "date": "Data da scrivere",
+      "media": [],
+      "cameraPreset": "ricordo-fontana",
+      "animation": ["Interact", "Happy"],
+      "unlocked": true,
+      "nextMemory": null
+    },
+    {
+      "id": "roma-mangiatoia",
+      "title": "Una serata a La Mangiatoia (da scrivere)",
+      "description": "Segnaposto per un ricordo nella veranda di Pizzeria La Mangiatoia a Roma, Via dei Due Ponti. Questo testo è un segnaposto e verrà scritto con Daniele.",
+      "location": "Pizzeria La Mangiatoia · Roma",
+      "position": { "area": "roma", "x": 9.0, "y": -5.6, "z": 1.22 },
+      "date": "Data da scrivere",
+      "media": [],
+      "cameraPreset": "ricordo-fontana",
+      "animation": ["Interact", "Happy"],
+      "unlocked": true,
       "nextMemory": null
     }
   ]

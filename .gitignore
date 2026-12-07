@@ -14,9 +14,11 @@ Thumbs.db
 test-results/
 playwright-report/
 screenshots/
+shots_*/
 renders/
 reports/feedback_pins.json
 reports/feedback_shots/
+reports/shots/
 
 # Heavy regenerable Blender caches, local snapshots & >100MB .blend files
 blender/scenes/cache/
@@ -34,3 +36,5 @@ tools/blender-skills/
 assets/personal/
 assets/references/
 assets/textures/
+LaMangiaToia/
+strada.mp4

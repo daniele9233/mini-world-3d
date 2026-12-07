@@ -30,7 +30,14 @@
 - Qualche sasso mancante accanto alle fasce radiali (previsto: erba e terra nei giunti).
 
 
-## Corralejo (3/12/2026)
+## Corralejo (6/12/2026)
 - **P0** (posizione, blockout, sole per area) approvata e salvata in `blender/scenes/versions/corralejo_p0/`.
-- **P3, campione del lungomare**: fatto, aspetta il via di Daniele. Foto nel gioco vero in `renders/corralejo/p3/gioco/` (giorno e ora blu), confronti coi riferimenti in `renders/corralejo/p3/confronto_riferimenti/`, prova che la piazza è identica in `renders/corralejo/p3/confronto_piazza/` (cambiano solo le foglie al vento, come tra due foto della stessa versione).
-- Restano visibili intorno i blocchi grigi e le gru segnaposto di P0.
+- **P3** (campione 17 m del lungomare Fogalera) approvata e salvata in `blender/scenes/versions/corralejo_p3/` (integrata in P4).
+- **P1** (campione dune + FV-104 + anello 5×5 m + flora canaria, 1.26 MiB) approvata il 6/12/2026 e salvata in `blender/scenes/versions/corralejo_p1/`.
+- **P4** (tutta Av. Marítima ~105 m: Porto Vecchio + 2 gru, El Pescador, Fogalera, lettere 3D CORRALEJO, La Lonja, catamarano, Mirador Lobos, Casa del Mare, 6 palme, 14.37 MiB) approvata il 6/12/2026 e salvata in `blender/scenes/versions/corralejo_p4/`.
+- **Gameplay & UX (5/12/2026)**: movimento e auto-follow camera stile `messenger.abeto.co`, 3 distanze visuali (`V`: Standard / Lontana / Ampia), selettore 3D in-gioco (`X`, dev only). Repository pushato su GitHub (`daniele9233/mini-world-3d`).
+- **Decisione esplicita di Daniele (6/12/2026)**: **niente Isla de Lobos e niente Lanzarote** (rimosse dal terreno del pianeta).
+- **P2** (dune complete di Corralejo, strada FV-104 completa, 4 anelli paravento vulcanici, coni vulcanici ovest, flora canaria istanziata, 3.83 MB) approvata il 6/12/2026 e salvata in `blender/scenes/versions/corralejo_p2/`.
+- **P5** (Tapas Oscar Calle Iglesia 17, 13 Bistrot & Tapas Bar, Casa Canaria col balcone a 3 archi, retro La Lonja, vicolo pedonale Calle Iglesia, 5.80 MB) approvata il 6/12/2026 e salvata in `blender/scenes/versions/corralejo_p5/`.
+- **P6** (Av. Ntra. Sra. del Carmen, rotonda, Torre dell'Orologio, pizzeria d'angolo, galleria negozi NEED MONEY FOR SHOES / ALE-HOP / EDELWEISS, 4 ficus potati, scultura ad anello, 5 paletti neri, cartelli stradali, rastrelliera bici, 7 lampioni ad arco doppio, Paseo Sur, 5.11 MB) approvata il 6/12/2026 e salvata in `blender/scenes/versions/corralejo_p6/`.
+- **Prossima porzione in corso**: **P7** (Calle Geranio con casa loro `N 2` + integrazione finale di sedute, ricordi segnaposto, scritte zona, audio e percorso completo).

@@ -3,6 +3,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { R, localToWorld, lookQuaternion, upAt } from '../physics/planet';
 import { game, useGame, type CameraMode } from '../store/game';
 import { runtime } from '../store/runtime';
+import { globeFlight } from '../story/globeFlight';
 import { Cinematic } from './cinematic';
 import { Blend, Flight } from './flight';
 import { Overview } from './overview';
@@ -57,7 +58,7 @@ class CameraRigController {
   }
 
   get flying(): boolean {
-    return this.flight.active;
+    return this.flight.active || globeFlight.active;
   }
 
   private flyTo(seconds: number, done: (() => void) | null = null): void {
@@ -125,7 +126,9 @@ class CameraRigController {
     } else to = this.third.update(dt, playing && !this.flight.active);
 
     let pose = to;
-    if (this.flight.active) {
+    if (globeFlight.active) {
+      pose = globeFlight.update(dt, to);
+    } else if (this.flight.active) {
       _target.copy(runtime.player.pos).addScaledVector(runtime.player.up, 1.3);
       if (overviewOn) _target.set(0, 0, 0);
       pose = this.flight.update(dt, to, _target);

@@ -115,8 +115,9 @@ C_TOWN = [(-52, 4), (28, 4), (29.5, 20), (29, 34), (27.5, 42), (24, 46.5), (14, 
 # Dune field (crests up to ~4 m), between the volcanic hills and the beach; the dune road crosses it north-south.
 C_DUNES = [(-30, -57), (30, -50), (38, -36), (39, -8), (31, 1), (-30, 1)]
 C_HILLS = [((-44, -38), 15.0, 9.0), ((-36, -14), 11.0, 6.0), ((-52, -16), 9.0, 5.0)]          # volcanic cones: centre, radius, height
-LOBOS = ((66, 12), 11.0, 8.0)                                                            # islet with its cone
-LANZAROTE = ((60, 78), (26, 7), 25.0, 7.0)                                               # centre, half axes, rotation (deg), height (silhouette)
+# Removed by Daniele's explicit decision (6/12/2026): open Atlantic horizon without Isla de Lobos or Lanzarote.
+LOBOS = None
+LANZAROTE = None
 
 # The five parts (P0 blocks), in the order of their walk.
 C_PARTS = {
@@ -143,16 +144,28 @@ C_P3 = dict(x0=-25.0, x1=-10.0, front=46.4, wall=52.4, house=[(-13.0, 46.4), (-2
 # shallow clear sea bed; x0..x1 = full profile, blended to the normal coast over `blend` metres at both ends.
 C_SPIAGGETTA = dict(x0=-27.0, x1=-8.0, wall=52.4, top=-.95, slope=.10, slope2=.09, blend=4.0)
 # Places already built for real: the grey blocks of P0 leave them free (local polygons).
-# P1: dune sample + FV-104 stretch + their 5 m stone ring (15, -21).
-# P4: full Av. Maritima seafront (including approved P3 Fogalera), north/east promenade, harbour pier & cranes (preserving Tapas Oscar & inner P0 streets).
+# P2: full Corralejo dunes + FV-104 road + all 4 stone rings + western volcanic hills (supersedes P1).
+# P4: full Av. Maritima seafront (including approved P3 Fogalera), north/east promenade, harbour pier & cranes.
+# P5: Tapas Oscar (Calle Iglesia 17) + Calle Iglesia alley & neighboring Canarian facades.
+# P6: Av. Ntra. Sra. del Carmen + Roundabout + Clock Tower + Modern Shopping Arcade + Paseo Sur connector.
+# P7: Calle Geranio & Casa N 2 + west Corralejo neighborhood (completes 100% of Corralejo island!).
 C_BUILT = [
-    [(-7.0, -43.0), (44.0, -43.0), (44.0, -4.5), (-7.0, -4.5)],                  # P1 dunes & FV-104
+    [(-62.0, -68.0), (46.0, -68.0), (46.0, 4.2), (1.0, 4.2), (1.0, 1.0), (-62.0, 1.0)],   # P2 full dunes, FV-104, 4 stone rings & west hills
     [(-34.0, 37.5), (-9.6, 37.5), (-9.6, 68.0), (-34.0, 68.0)],                  # P4 west + P3 Fogalera
     [(-9.6, 46.9), (12.0, 46.9), (12.0, 68.0), (-9.6, 68.0)],                    # P4 north promenade east of Fogalera (preserves Tapas Oscar y<=46.9)
-    [(11.5, 38.8), (38.0, 38.8), (38.0, 62.0), (11.5, 62.0)],                    # P4 NE cove bend & La Lonja (preserves Calle Iglesia y<=39)
+    [(11.5, 38.8), (38.0, 38.8), (38.0, 62.0), (11.5, 62.0)],                    # P4 NE cove bend & La Lonja (preserves Calle Iglesia y<=38.7)
     [(15.8, 10.6), (38.0, 10.6), (38.0, 33.0), (15.8, 33.0)],                    # P4 east promenade & seafront houses E1/E2
     [(23.5, 5.2), (38.0, 5.2), (38.0, 40.0), (23.5, 40.0)],                      # P4 east promenade strip across Calle Iglesia & Paseo Sur
     [(-50.0, 54.0), (-21.0, 54.0), (-21.0, 81.0), (-50.0, 81.0)],                # P4 Old Port breakwater & steel harbour cranes
+    [(-2.4, 32.3), (12.15, 32.3), (12.15, 46.92), (-2.4, 46.92)],                # P5 Tapas Oscar + 13 Bistrot + Canarian balcony house
+    [(12.15, 32.3), (24.0, 32.3), (24.0, 38.7), (12.15, 38.7)],                  # P5 Calle Iglesia east pedestrian alley to Av. Maritima
+    [(-2.4, 25.5), (16.4, 25.5), (16.4, 32.3), (-2.4, 32.3)],                    # P5 Calle Iglesia south Canarian alley houses
+    [(-23.0, 1.0), (23.8, 1.0), (23.8, 10.8), (-23.0, 10.8)],                    # P6 Roundabout + Clock Tower + SW Pizzeria + Paseo Sur
+    [(-23.0, 10.6), (-2.3, 10.6), (-2.3, 38.4), (-23.0, 38.4)],                  # P6 Av. del Carmen west buildings, avenue & Calle Geranio mouth
+    [(-13.0, 38.3), (-2.3, 38.3), (-2.3, 47.0), (-13.0, 47.0)],                  # P6 Av. del Carmen north pedestrian junction into Av. Maritima
+    [(-2.5, 10.6), (16.5, 10.6), (16.5, 25.6), (-2.5, 25.6)],                    # P6 East modern shopping arcade + Paseo Sur infill house
+    [(-62.0, 1.0), (-22.1, 1.0), (-22.1, 38.2), (-62.0, 38.2)],                  # P7 Calle Geranio + Casa N 2 + ochre corner & neighborhood
+    [(-62.0, 37.8), (-33.5, 37.8), (-33.5, 58.0), (-62.0, 58.0)],                # P7 NW coastal residential pocket next to El Pescador
 ]
 C_RINGS = [((15, -21), 'loro'), ((26, -37), ''), ((-15, -39), ''), ((27, -9), '')]          # stone rings (5 m), 'loro' = their stop
 C_TAPAS = (4.0, 43.5)                                                                    # Tapas Oscar, Calle Iglesia 17 (north side)

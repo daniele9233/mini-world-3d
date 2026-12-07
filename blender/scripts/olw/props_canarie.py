@@ -508,7 +508,10 @@ def dune_post(seed=0, h=.74, w=.115):
         c = np.asarray(wt[:3])[None, None] * (1.0 - .18 * sand_col) + np.array(hexc('#d4c4a2')[:3]) * (.14 * sand_col)
         return np.concatenate([np.clip(c, 0, 1), np.clip(.24 + .22 * sand_col[..., 0], 0, .55)[..., None]], -1)
     g.merge(polylathe(prof, sq, 'WOOD', wt, cap0=True, cap1=True, tintfn=post_t))
-    return g
+    # Authentic Canary Islands FV-104 roadside reflective marker strip near top of wooden bollard
+    g.merge(rbox(w * .74, w * .74, .065, .004, 'PAINTMETAL', hexc('#f0ece4', .06), (0, 0, hh - .14)))
+    g.merge(rbox(w * .77, w * .28, .042, .003, 'PAINTMETAL', hexc('#c83228', .06), (0, 0, hh - .14)))
+    return age(g, seed, .08, wl=.20, z0=-.05, z1=.22, dirt=.35, dark=.14)
 
 def dune_signpost(rect, seed=0):
     """Rustic weathered cedar Parque Natural signpost (origin bottom centre, board faces -Y & +Y)."""
@@ -777,3 +780,615 @@ def palm_planter(r=.98, h=.42, seed=0):
     # dark porous volcanic picón (lapilli) gravel mulch inside the well
     g.merge(revolve([(.002, h - .06), (r - .15, h - .08)], 'LAVA', hexc('#3c3732', .30), 22))
     return g
+
+# ================================================================ P5 TAPAS OSCAR & CALLE IGLESIA HERO PROPS
+def wagon_wheel(r=.45, depth=.075, spokes=10, seed=0):
+    """Authentic rustic weathered dark-wood wagon wheel mounted flat on the facade (plane XZ, faces -Y; refs 08, 09)."""
+    rng = rng_(seed); g = Geo()
+    wt = jitter(rng, hexc('#543824', .26), .06, .01)
+    ic = hexc('#2a2624', .34)
+    # outer wooden felloe rim + thin iron outer tire band (in XZ plane)
+    th = np.linspace(0, TAU, 28, endpoint=False)
+    p_rim = np.c_[np.cos(th) * (r - .036), np.zeros(len(th)), np.sin(th) * (r - .036)]
+    g.merge(along(p_rim, rect_section(.062, depth, .009, 1), 'WOOD', wt, up=(0, 1, 0), closed=True))
+    p_iron = np.c_[np.cos(th) * (r - .005), np.zeros(len(th)), np.sin(th) * (r - .005)]
+    g.merge(along(p_iron, rect_section(.014, depth + .006, .003, 1), 'IRON', ic, up=(0, 1, 0), closed=True))
+    # central turned wooden hub + iron hubcap along Y
+    hub = revolve([(0.002, -.058), (.072, -.058), (.095, -.035), (.095, .035), (.072, .055), (.002, .055)], 'WOOD', mulc(wt, .88), 14)
+    g.merge(hub, Rx(-math.pi / 2))
+    cap = revolve([(.002, -.068), (.042, -.068), (.048, -.054), (.002, -.054)], 'IRON', ic, 12)
+    g.merge(cap, Rx(-math.pi / 2))
+    # radial tapered wooden spokes (endpoints cleanly inside open gap between hub and felloe)
+    for k in range(spokes):
+        a = k * TAU / spokes
+        p0 = np.array([math.cos(a) * .088, 0.0, math.sin(a) * .088])
+        p1 = np.array([math.cos(a) * (r - .064), 0.0, math.sin(a) * (r - .064)])
+        g.merge(rod(np.array([p0, (p0 + p1) * .5, p1]), np.array([.020, .016, .015]), 'WOOD', jitter(rng, wt, .07), 8, up=(0, 1, 0), caps=True))
+    return g
+
+def tapas_oscar_letters(w=3.20, h_line=.50, depth=.075):
+    """Iconic 3D sculptural dark-iron stacked TAPAS / OSCAR facade letters on slim horizontal rails (refs 08, 09).
+    Centered at x=0, z=0, faces -Y (mounted ~0.06 m proud of the ochre parapet wall)."""
+    g = Geo(); ic = hexc('#2c241e', .32); sw = h_line * .195; ch = .008
+    sec = rect_section(depth, sw, ch, n=1)
+
+    def stroke(p0, p1):
+        a = np.array([p0[0], 0.0, p0[1]], float); b = np.array([p1[0], 0.0, p1[1]], float)
+        return bar(np.array([a, (a + b) * .5, b]), sw, depth, 'IRON', ic, ch, up=(0, 1, 0))
+
+    def curve(pts2, closed=False):
+        P = np.c_[pts2[:, 0], np.zeros(len(pts2)), pts2[:, 1]]
+        return along(P, sec, 'IRON', ic, up=(0, 1, 0), closed=closed)
+
+    def make_word(word, w_tot, hh, z_base):
+        n = len(word); pitch = w_tot / n; lw = pitch * .76
+        rx = lw * .5 - sw * .5; rz = hh * .5 - sw * .5; zm = hh * .5
+        # slim horizontal iron mounting bar + 4 standoff pins behind letters (refs 08, 09!)
+        g.merge(rbox(w_tot * .94, .022, .030, .004, 'IRON', ic, (0, .042, z_base + hh * .12)))
+        g.merge(rbox(w_tot * .94, .022, .030, .004, 'IRON', ic, (0, .042, z_base + hh * .84)))
+        for sx in np.linspace(-w_tot * .42, w_tot * .42, 4):
+            g.merge(rbox(.024, .09, .024, .004, 'IRON', ic, (sx, .085, z_base + hh * .48)))
+        for idx, ch_ in enumerate(word):
+            cx = -w_tot * .5 + pitch * (idx + .5); lg = Geo()
+            if ch_ == 'T':
+                lg.merge(stroke((0, 0), (0, hh - sw * .45)))
+                lg.merge(stroke((-rx - sw * .35, hh - sw * .5), (rx + sw * .35, hh - sw * .5)))
+            elif ch_ == 'A':
+                lg.merge(stroke((-rx - sw * .15, 0), (-sw * .20, hh)))
+                lg.merge(stroke((rx + sw * .15, 0), (sw * .20, hh)))
+                lg.merge(stroke((-sw * .32, hh - sw * .48), (sw * .32, hh - sw * .48)))
+                lg.merge(stroke((-rx * .62, hh * .34), (rx * .62, hh * .34)))
+            elif ch_ == 'P':
+                xL = -rx; lg.merge(stroke((xL, 0), (xL, hh)))
+                th = np.linspace(math.pi / 2, -math.pi / 2, 11)
+                rb = hh * .24; yb = hh - sw * .5 - rb
+                pts = np.vstack([[(xL, hh - sw * .5)], np.c_[.01 + np.cos(th) * (rx * .92), yb + np.sin(th) * rb], [(xL, yb - rb)]])
+                lg.merge(curve(pts))
+            elif ch_ == 'S':
+                # clean bold S from top-right -> top-left -> middle -> bottom-right -> bottom-left
+                th1 = np.linspace(math.radians(32), math.radians(245), 11)
+                th2 = np.linspace(math.radians(65), math.radians(-148), 11)
+                rb = hh * .225
+                pts = np.vstack([
+                    np.c_[np.cos(th1) * (rx * .88), hh - sw * .5 - rb + np.sin(th1) * rb],
+                    np.c_[np.cos(th2) * (rx * .92), sw * .5 + rb + np.sin(th2) * rb],
+                ])
+                lg.merge(curve(pts))
+            elif ch_ == 'O':
+                th = np.linspace(0, TAU, 20, endpoint=False)
+                lg.merge(curve(np.c_[np.cos(th) * rx, zm + np.sin(th) * rz], closed=True))
+            elif ch_ == 'C':
+                th = np.linspace(math.radians(44), math.radians(316), 16)
+                lg.merge(curve(np.c_[np.cos(th) * rx, zm + np.sin(th) * rz]))
+            elif ch_ == 'R':
+                xL = -rx; lg.merge(stroke((xL, 0), (xL, hh)))
+                th = np.linspace(math.pi / 2, -math.pi / 2, 11)
+                rb = hh * .23; yb = hh - sw * .5 - rb
+                pts = np.vstack([[(xL, hh - sw * .5)], np.c_[.01 + np.cos(th) * (rx * .92), yb + np.sin(th) * rb], [(xL, yb - rb)]])
+                lg.merge(curve(pts))
+                lg.merge(stroke((.02, yb - rb + .02), (rx + sw * .25, 0)))
+            g.merge(lg, T(cx, 0, z_base))
+
+    make_word('TAPAS', w * .92, h_line, .10)
+    make_word('OSCAR', w, h_line, -h_line - .08)
+    return g
+
+def x_timber_railing(w, h=.94, bays=None, seed=0):
+    """Dark stained-wood rooftop terrace railing with crisp X cross-braces (refs 08, 09). Centered X in [-w/2, w/2], z in [0, h]."""
+    rng = rng_(seed); g = Geo(); wt = jitter(rng, hexc('#3b2d23', .26), .05, .01)
+    nb = bays or max(2, int(round(w / .95)))
+    xs = np.linspace(-w * .5, w * .5, nb + 1)
+    # bottom & top horizontal rails (open above z=0.015 so zero parapet-occlusion!)
+    g.merge(rbox(w + .06, .085, .055, .008, 'WOOD', wt, (0, 0, .065), sub=(max(2, nb * 2), 1, 1)))
+    g.merge(rbox(w + .10, .105, .062, .010, 'WOOD', mulc(wt, 1.06), (0, 0, h - .031), sub=(max(2, nb * 2), 1, 1)))
+    # vertical posts strictly between z=0.015 and z=h+0.04
+    for x in xs:
+        g.merge(rbox(.088, .088, h + .04, .009, 'WOOD', jitter(rng, wt, .06), (x, 0, h * .5 + .02), sub=(1, 1, 3)))
+    # crisp X cross-braces inside each bay (slightly inset inside rails)
+    z0, z1 = .10, h - .07
+    for x0, x1 in zip(xs[:-1], xs[1:]):
+        xi0, xi1 = x0 + .055, x1 - .055
+        if xi1 - xi0 < .18: continue
+        for p0, p1 in (([xi0, 0, z0], [xi1, 0, z1]), ([xi0, 0, z1], [xi1, 0, z0])):
+            pa, pb = np.array(p0, float), np.array(p1, float)
+            g.merge(bar(np.array([pa, (pa + pb) * .5, pb]), .044, .056, 'WOOD', jitter(rng, wt, .06), .005, up=(0, 1, 0)))
+    return g
+
+def awning_post_flowers(h=2.76, flower_z=2.12, flowers=True, seed=0):
+    """Galvanized silver tubular awning post with twin magenta flower boxes clamped mid-height (ref 08)."""
+    rng = rng_(seed); g = Geo(); sc = hexc('#aeb4ba', .18); sc_d = hexc('#7c8288', .22)
+    # base flange & subdivided round silver column strictly in open air (z = 0.01 .. h - 0.04)
+    g.merge(rbox(.16, .16, .032, .006, 'PAINTMETAL', sc_d, (0, 0, .018)))
+    g.merge(rod(np.array([[0, 0, .035], [0, 0, h * .35], [0, 0, h * .68], [0, 0, h - .02]]), .036, 'PAINTMETAL', sc, 12, caps=True))
+    # decorative short horizontal cross-arm near top (ref 08!)
+    g.merge(rod(np.array([[-.22, 0, h - .28], [.22, 0, h - .28]]), .016, 'PAINTMETAL', sc, 8, caps=True))
+    if flowers:
+        pot_c = hexc('#d42c7e', .06)         # clean magenta twin flower boxes (WHITEWASH -> crisp matte, no blotches!, ref 08)
+        soil_c = hexc('#463628', .32)
+        for sx in (-.16, .16):
+            g.merge(rbox(.26, .17, .145, .012, 'WHITEWASH', pot_c, (sx, -.02, flower_z)))
+            g.merge(rbox(.28, .19, .022, .006, 'WHITEWASH', mulc(pot_c, .92), (sx, -.02, flower_z + .068)))
+            g.merge(rbox(.23, .14, .025, .004, 'SOIL', soil_c, (sx, -.02, flower_z + .068)))
+            # Lush overflowing Mediterranean geranium & trailing ivy sprays
+            for k in range(34):
+                a_f = float(rng.uniform(0, TAU))
+                rr_f = float(rng.uniform(0.01, .14))
+                fx = sx + math.cos(a_f) * rr_f
+                fy = -.02 + math.sin(a_f) * rr_f * .72
+                cascade_drop = -.06 * max(0.0, rr_f - .08) / .06
+                fz = flower_z + .085 + float(rng.uniform(0, .125)) + cascade_drop
+                is_bl = (k % 3 == 0)
+                if is_bl:
+                    fc = hexc(rng.choice(['#e84094', '#f472b6', '#d82874', '#f6a2c8']), .10)
+                    V_, F_ = ico(float(rng.uniform(.018, .028)), 1)
+                    g.add(V_ * [1.15, 1.05, .82] + [fx, fy, fz], F_, 'PETAL', fc)
+                else:
+                    fc = hexc(rng.choice(['#2c5824', '#3d6e30', '#4f823a', '#24481e']), .14)
+                    lf = Geo().add(np.array([[0, 0, 0], [.018, -.016, .006], [.042, 0, .004], [.018, .016, .006]]),
+                                   [[0, 1, 2, 3], [3, 2, 1, 0]], 'LEAF', fc)
+                    g.merge(lf, T(fx, fy, fz) @ Rz(a_f + float(rng.uniform(-.5, .5))) @ Ry(float(rng.uniform(-.35, .45))))
+    return g
+
+def tapas_table_set(seed=0, cloth=True, chairs=3):
+    """Tapas Oscar rustic dark-walnut table with Piazza-grade PBD-draped mustard-yellow tablecloth,
+    ceramic tapas bowls, olives/bread, stoneware plates, wine & bentwood chairs (refs 08, 09).
+    Returns (geo, lights)."""
+    from . import props as PR
+    rng = rng_(seed); g = Geo(); ls = []
+    w, d, h = .86, .86, .75
+    if cloth:
+        # True Piazza PBD-simulated flowing mustard-gold linen tablecloth!
+        g.merge(PR.cafe_table_square(seed=seed, w=w, d=d, h=h, cloth=True, color='#daa13c', over=.25))
+        z_top = h + .008
+    else:
+        g.merge(PR.cafe_table_square(seed=seed, w=w, d=d, h=h, cloth=False))
+        z_top = h + .002
+    # Ceramic stoneware plates, terracotta cazuela tapas dish, bread basket, wine glasses, bottle & warm candle!
+    plate_c = hexc('#ece4d0', .10)
+    for px_, py_ in ((-.21, -.16), (.20, .16)):
+        g.merge(revolve([(.002, 0), (.078, 0), (.118, .018), (.108, .022), (.072, .007), (.002, .007)], 'CERAMIC', plate_c, 16), T(px_, py_, z_top))
+    # Glazed terracotta tapas cazuela dish with golden patatas/olives in center
+    g.merge(revolve([(.002, 0), (.068, 0), (.082, .032), (.074, .034), (.062, .010), (.002, .010)], 'TERRACOTTA', hexc('#b85232', .14), 16), T(-.14, .18, z_top))
+    for ko in range(5):
+        ao = ko * TAU / 5
+        g.merge(sphere(.014, 'FOOD', hexc('#c88234' if ko % 2 == 0 else '#5a6e2e', .18), 1, (1.1, .9, .7),
+                       (-.14 + math.cos(ao) * .032, .18 + math.sin(ao) * .032, z_top + .024)))
+    g.merge(PR.bottle(.30, seed=seed + 3), T(.08, -.14, z_top))
+    g.merge(PR.wine_glass(.36), T(-.08, .08, z_top)); g.merge(PR.wine_glass(.28), T(.22, -.08, z_top))
+    g.merge(PR.candle_jar(.75), T(-.01, -.02, z_top))
+    ls.append(light((-.01, -.02, z_top + .06), 3.0, (1.0, .78, .46), .04))
+    # Classic warm dark-walnut bentwood chairs cleanly clear of the flowing PBD cloth!
+    chair_spots = [(-.68, .02, math.pi / 2), (.68, -.02, -math.pi / 2), (.02, -.68, 0.0), (-.02, .68, math.pi)]
+    for k in range(min(chairs, len(chair_spots))):
+        cx_, cy_, ang_ = chair_spots[k]
+        g.merge(PR.bistro_chair(seed * 10 + k + 1), T(cx_, cy_, 0.0) @ Rz(ang_ + float(rng.uniform(-.14, .14))))
+    return g, ls
+
+def canarian_balcony(w=3.30, d=.88, h=2.55, bays=3, seed=0):
+    """Iconic projecting dark-wood Canarian arched balcony (balcone canario di legno ad archi, right side of ref 08).
+    Origin at wall attachment line (y=0), projects outward along -Y to y=-d, floor at z=0, eave roof at z=h."""
+    rng = rng_(seed); g = Geo(); ls = []
+    wt = jitter(rng, hexc('#5b341c', .22), .05, .01)
+    wt_d = mulc(wt, .78); wt_l = mulc(wt, 1.15)
+    # 5 cantilevered scrolled timber floor corbels projecting along -Y
+    for cx in np.linspace(-w * .44, w * .44, 5):
+        g.merge(rbox(.095, d + .08, .14, .010, 'WOOD', wt_d, (cx, -d * .5, -.07)))
+        g.merge(rbox(.085, d * .55, .14, .012, 'WOOD', wt_d, (cx, -d * .28, -.19)))
+    # moulded floor fascia slab
+    g.merge(rbox(w + .10, d + .08, .12, .012, 'WOOD', wt, (0, -d * .5, .05)))
+    # lower raised panelled wood balustrade (waist height z = 0.11 .. 1.02) on front & both sides!
+    zh = .92
+    g.merge(rbox(w + .04, .08, zh, .008, 'WOOD', wt, (0, -d + .04, .11 + zh * .5), sub=(bays * 2, 1, 2)))
+    for sx in (-w * .5 + .04, w * .5 - .04):
+        g.merge(rbox(.08, d, zh, .008, 'WOOD', wt, (sx, -d * .5, .11 + zh * .5), sub=(1, 2, 2)))
+    # recessed decorative wooden panels + horizontal sill rail
+    xs = np.linspace(-w * .5 + .06, w * .5 - .06, bays + 1)
+    for x0, x1 in zip(xs[:-1], xs[1:]):
+        xm = (x0 + x1) * .5; bw = (x1 - x0) - .16
+        g.merge(rbox(bw, .035, zh - .22, .006, 'WOOD', wt_l, (xm, -d - .005, .11 + zh * .5)))
+    g.merge(rbox(w + .12, .12, .065, .009, 'WOOD', wt_d, (0, -d + .04, 1.04)))
+    for sx in (-w * .5 + .04, w * .5 - .04):
+        g.merge(rbox(.12, d + .06, .065, .009, 'WOOD', wt_d, (sx, -d * .5, 1.04)))
+    # vertical colonnette posts + 3 graceful semicircular Canarian timber arches (front + 1 side arch each side!)
+    z_col0, z_col1 = 1.07, h - .42
+    for x in xs:
+        g.merge(rbox(.085, .085, z_col1 - z_col0, .010, 'WOOD', wt, (x, -d + .04, (z_col0 + z_col1) * .5), sub=(1, 1, 3)))
+    for x0, x1 in zip(xs[:-1], xs[1:]):
+        xm = (x0 + x1) * .5; ra = (x1 - x0 - .08) * .5
+        # spandrel arch header panel + curved semicircular arch moulding
+        th = np.linspace(0, math.pi, 13)
+        p_arch = np.c_[xm + np.cos(th) * ra, np.full(len(th), -d + .04), z_col1 - ra * .75 + np.sin(th) * (ra * .75)]
+        g.merge(along(p_arch, rect_section(.075, .09, .008, 1), 'WOOD', wt_d, up=(0, 1, 0)))
+    # side colonnettes at wall line + top timber frieze header beam
+    for sx in (-w * .5 + .04, w * .5 - .04):
+        g.merge(rbox(.085, .085, z_col1 - z_col0, .010, 'WOOD', wt, (sx, -.05, (z_col0 + z_col1) * .5), sub=(1, 1, 3)))
+    g.merge(rbox(w + .16, d + .14, .18, .012, 'WOOD', wt_d, (0, -d * .5 - .02, h - .32)))
+    # warm glowing interior glass backdrop inside the balcony gallery
+    g.merge(rbox(w - .24, .04, h - .65, .004, 'GLASS', hexc('#f2b66a', .18), (0, -.06, .18 + (h - .65) * .5)))
+    ls.append(light((0, -d * .45, h - .55), 14.0, (1.0, .74, .42), .10))
+    # pitched Canarian terracotta-tiled balcony roof cap (ROOF)
+    prof_r = np.array([[0.0, h - .18], [-d - .18, h - .38], [-d - .18, h - .45], [0.0, h - .25]])
+    g.merge(extrude(prof_r, w + .24, 'ROOF', hexc('#b45a3a', .22), .008), Rz(math.pi / 2) @ T(0, 0, 0))
+    return g, ls
+
+def banner_sign_pole(rect, h=3.15, w=.72, bh=.98, seed=0):
+    """Galvanized pole carrying a double-sided hanging street banner (e.g. '13 BISTROT & TAPAS BAR', ref 08)."""
+    rng = rng_(seed); g = Geo(); u0, v0, u1, v1 = rect
+    sc = hexc('#aeb4ba', .18); sc_d = hexc('#767c82', .22)
+    g.merge(rbox(.16, .16, .032, .006, 'PAINTMETAL', sc_d, (0, 0, .018)))
+    g.merge(rod(np.array([[0, 0, .035], [0, 0, h * .45], [0, 0, h]]), .036, 'PAINTMETAL', sc, 12, caps=True))
+    # top & bottom banner spreader bars projecting +X from the pole
+    z_top = h - .12; z_bot = z_top - bh
+    g.merge(rod(np.array([[.03, 0, z_top], [w + .10, 0, z_top]]), .016, 'PAINTMETAL', sc_d, 8, caps=True))
+    g.merge(rod(np.array([[.03, 0, z_bot], [w + .10, 0, z_bot]]), .016, 'PAINTMETAL', sc_d, 8, caps=True))
+    g.merge(rbox(w + .02, .028, bh + .02, .004, 'WOOD', hexc('#8e7a5a', .20), (w * .5 + .05, 0, (z_top + z_bot) * .5)))
+    for s in (-1, 1):
+        y = s * .016
+        V = [[.05, y, z_bot], [.05 + w, y, z_bot], [.05 + w, y, z_top], [.05, y, z_top]]
+        uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] if s < 0 else [[u1, v0], [u0, v0], [u0, v1], [u1, v1]]
+        F = [[0, 1, 2, 3]] if s < 0 else [[3, 2, 1, 0]]; UV = np.array([uv]) if s < 0 else np.array([uv[::-1]])
+        g.add(V, F, 'SIGN', (1, 1, 1, 0), UV)
+    return g
+
+# ================================================================ P6 AV. NTRA. SRA. DEL CARMEN PROPS (refs 01, 02)
+def double_arc_lamp(seed=0, h=5.95, twin=True, power=1.0):
+    """Iconic Av. del Carmen silver-grey tapered street lamp with sweeping arched boomerang arm(s) & sleek LED head
+    (lampioni grigi ad arco doppio, refs 01 & 02!). Arms project along +X (and -X if twin=True)."""
+    rng = rng_(seed); g = Geo(); ls = []
+    sc = jitter(rng, hexc('#9ca2a8', .18), .02, .005); sc_d = mulc(sc, .78)
+    # concrete plinth + bolted flange base + slim tapered galvanized pole
+    g.merge(rbox(.32, .32, .06, .010, 'STONE', hexc('#c0bab0', .28), (0, 0, .03)))
+    g.merge(revolve([(.14, .06), (.14, .09), (.095, .12), (.085, .55), (.068, h * .55), (.046, h - .05), (.038, h + .04), (.002, h + .06)], 'PAINTMETAL', sc, 16))
+    # swept boomerang arm(s) curving gracefully upward and outward (ref 01!)
+    arms = (1, -1) if twin else (1,)
+    for sgn in arms:
+        pts = np.array([
+            [sgn * .03, 0, h - .95],
+            [sgn * .36, 0, h - .42],
+            [sgn * .86, 0, h - .04],
+            [sgn * 1.48, 0, h + .14],
+        ])
+        g.merge(rod(pts, .026, 'PAINTMETAL', sc, 10, caps=True))
+        # lower diagonal tension fin brace (signature detail in ref 01!)
+        g.merge(rod(np.array([[sgn * .04, 0, h - 1.30], [sgn * .48, 0, h - .42]]), .014, 'PAINTMETAL', sc_d, 8, caps=True))
+        # sleek flat cobra LED luminaire housing + glowing warm-white underside lens
+        lx, lz = sgn * 1.62, h + .16
+        g.merge(rbox(.46, .20, .068, .012, 'PAINTMETAL', sc_d, (lx, 0, lz)))
+        g.merge(rbox(.34, .14, .020, .004, 'LAMP', hexc('#fff4e2', .96 * power), (lx, 0, lz - .036)))
+        ls.append(light((lx, 0, lz - .14), 145.0 * power, (1.0, .86, .66), .16))
+    return g, ls
+
+def bollard_black(seed=0, h=.82):
+    """Slim matte-charcoal pedestrian street bollard with brushed silver reflective band (paletti neri, ref. 02)."""
+    rng = rng_(seed); g = Geo()
+    bc = jitter(rng, hexc('#27292e', .24), .02, .005)
+    g.merge(revolve([(.085, -.02), (.085, .025), (.062, .035), (.054, h - .04), (.048, h - .015), (.002, h)], 'PAINTMETAL', bc, 14))
+    g.merge(revolve([(.057, h - .16), (.057, h - .11)], 'METAL', hexc('#d8dce0', .12), 14))
+    return g
+
+def ring_sculpture(seed=0):
+    """Iconic curved laminated pale-wood solar ring sculpture on Av. del Carmen pedestrian plaza (scultura ad anello,
+    ref. 02 right-center!). Stands ~2.05 m tall, faces along +/-Y (wide face toward approaching walkers)."""
+    rng = rng_(seed); g = Geo(); ls = []
+    # low stone plinth base
+    g.merge(rbox(1.55, .64, .14, .014, 'STONE', hexc('#cfc8be', .22), (0, 0, .07)))
+    # organic slightly teardrop-oval ring (outer radius ~0.94 m, inner hole ~0.52 m, thickness 0.36 m along Y)
+    n_seg = 28; th = np.linspace(0, TAU, n_seg + 1)
+    # pale honey-birch laminated ribs running radially around the ring (signature ribbed look in ref. 02!)
+    zc = 1.06
+    for k in range(n_seg):
+        a0 = th[k]; am = (th[k] + th[k + 1]) * .5
+        # slightly wider at upper-left like the organic pebble ring in ref. 02
+        oval = 1.0 + .06 * math.sin(am * 2 + .5) + .04 * math.cos(am - .6)
+        r_mid = .73 * oval; w_rad = .40 * oval
+        px = math.cos(am) * r_mid; pz = zc + math.sin(am) * (r_mid * 1.04)
+        wc = jitter(rng, hexc('#d8c096', .18), .04, .008)
+        g.merge(rbox(w_rad, .36, .155, .012, 'WOOD', wc, (0, 0, 0)), T(px, 0, pz) @ Ry(-am))
+    # dark recessed photovoltaic solar lattice panel centered inside the ring aperture (ref. 02!)
+    g.merge(rbox(.72, .08, .86, .012, 'PAINTMETAL', hexc('#22262e', .16), (0, 0, zc)))
+    # subtle silver grid cells on front & back faces of the solar panel
+    for sy in (-.044, .044):
+        for gx in (-.22, 0.0, .22):
+            g.merge(rbox(.012, .008, .80, .002, 'METAL', STEEL, (gx, sy, zc)))
+        for gz in (zc - .26, zc, zc + .26):
+            g.merge(rbox(.66, .008, .012, .002, 'METAL', STEEL, (0, sy, gz)))
+    # two small low dark planters flanking the sculpture base (ref. 02!)
+    for sx in (-1.02, 1.02):
+        g.merge(revolve([(.18, 0), (.24, .34), (.26, .37), (.21, .37), (.19, .32)], 'STONE', hexc('#4a4c50', .28), 14), T(sx, 0, 0))
+        g.merge(revolve([(.001, .31), (.19, .31)], 'SOIL', hexc('#483828', .40), 12), T(sx, 0, 0))
+    return g, ls
+
+def dir_signpost(rect, seed=0, h=3.25):
+    """Galvanized Av. del Carmen directional street signpost carrying stacked yellow & white signs (ref. 01 right)."""
+    rng = rng_(seed); g = Geo(); u0, v0, u1, v1 = rect
+    sc = hexc('#aeb4ba', .18); sc_d = hexc('#6e747a', .22)
+    g.merge(rbox(.18, .18, .035, .006, 'PAINTMETAL', sc_d, (0, 0, .018)))
+    bw, bh = 1.04, 1.38; z0, z1 = h - bh - .04, h - .04
+    # slim pole (r=0.024) neatly enclosed inside the 0.068 m thick sign housing so zero metal pokes through the text!
+    g.merge(rod(np.array([[0, 0, .035], [0, 0, z0 + .06]]), .026, 'PAINTMETAL', sc, 12, caps=True))
+    g.merge(rbox(bw + .04, .068, bh + .04, .006, 'PAINTMETAL', sc_d, (0, 0, (z0 + z1) * .5)))
+    for s in (-1, 1):
+        y = s * .036
+        V = [[-bw * .5, y, z0], [bw * .5, y, z0], [bw * .5, y, z1], [-bw * .5, y, z1]]
+        uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] if s < 0 else [[u1, v0], [u0, v0], [u0, v1], [u1, v1]]
+        F = [[0, 1, 2, 3]] if s < 0 else [[3, 2, 1, 0]]; UV = np.array([uv]) if s < 0 else np.array([uv[::-1]])
+        g.add(V, F, 'SIGN', (1, 1, 1, 0), UV)
+    return g
+
+def bike_rack(seed=0, hoops=4):
+    """Galvanized tubular U-hoop sidewalk bicycle rack (rastrelliera bici, ref. 01 foreground right)."""
+    rng = rng_(seed); g = Geo()
+    sc = hexc('#aeb4ba', .18); sc_d = hexc('#787e84', .22)
+    L_ = (hoops - 1) * .52 + .36
+    # twin bottom ground rails
+    for sy in (-.26, .26):
+        g.merge(rod(np.array([[-L_ * .5, sy, .022], [L_ * .5, sy, .022]]), .020, 'PAINTMETAL', sc_d, 8, caps=True))
+    # inverted U steel hoops
+    for k in range(hoops):
+        x = -L_ * .5 + .18 + k * .52
+        u_pts = np.array([[x, -.26, .02], [x, -.26, .58], [x, -.18, .72], [x, .18, .72], [x, .26, .58], [x, .26, .02]])
+        g.merge(rod(u_pts, .018, 'PAINTMETAL', sc, 8, caps=True))
+    return g
+
+
+# ================================================================ 10/10 PIAZZA-GRADE CORRALEJO HERO PROPS
+def alehop_cow(seed=66):
+    """Iconic Corralejo ALE-HOP life-size Holstein cow statue sculpted organically via SDF implicit surface nets:
+    smooth anatomical torso/haunches/chest/neck/head/snout/udder/4 tapered legs/hooves, organic black Holstein spots,
+    curved ivory horns, drooping sculpted ears, glossy dark eyes, leather collar & turned brass cowbell.
+    Origin on ground (0,0,0), facing +X."""
+    def F(P):
+        # Barrel ribcage + chest brisket + rounded rump/haunches
+        d = sd_ellipsoid(P, np.array([-.02, 0.0, .93]), np.array([.54, .29, .28]))
+        d = smin(d, sd_ellipsoid(P, np.array([.36, 0.0, .94]), np.array([.25, .24, .26])), .10)
+        d = smin(d, sd_ellipsoid(P, np.array([-.44, 0.0, .94]), np.array([.24, .24, .25])), .10)
+        # Soft udder tucked under rear belly
+        d = smin(d, sd_ellipsoid(P, np.array([-.22, 0.0, .67]), np.array([.13, .11, .09])), .05)
+        # 4 anatomical tapered legs (upper thigh/shoulder -> knee -> shin -> hoof)
+        for sx, r_up in ((-.40, .105), (.38, .095)):
+            for sy in (-.165, .165):
+                d = smin(d, sd_capsule(P, np.array([sx, sy * 1.08, .82]), np.array([sx + (.02 if sx > 0 else -.02), sy, .42]), r_up, .054), .06)
+                d = smin(d, sd_capsule(P, np.array([sx + (.02 if sx > 0 else -.02), sy, .42]), np.array([sx + (.03 if sx > 0 else -.01), sy, .04]), .052, .046), .025)
+                d = smin(d, sd_ellipsoid(P, np.array([sx + (.04 if sx > 0 else .00), sy, .035]), np.array([.062, .052, .042])), .018)
+        # Muscular curved neck + friendly sculpted head + plump rounded snout/muzzle
+        d = smin(d, sd_capsule(P, np.array([.44, 0.0, .99]), np.array([.66, 0.0, 1.19]), .175, .125), .07)
+        d = smin(d, sd_ellipsoid(P, np.array([.76, 0.0, 1.24]), np.array([.19, .145, .145]), _Rx3(0.0)), .055)
+        d = smin(d, sd_ellipsoid(P, np.array([.95, 0.0, 1.16]), np.array([.115, .132, .105])), .048)
+        # Hanging curved tail along rump
+        d = smin(d, sd_capsule(P, np.array([-.60, 0.0, 1.00]), np.array([-.69, .02, .56]), .032, .020), .03)
+        d = smin(d, sd_ellipsoid(P, np.array([-.70, .03, .49]), np.array([.042, .042, .085])), .02)
+        return np.maximum(d, -(P[:, 2] - .002))
+
+    V, Q = implicit(F, np.array([-.82, -.38, 0.0]), np.array([1.12, .38, 1.48]), .024, project=2, relax=2)
+    # Vertex-painted glossy Holstein ceramic-fiberglass coat: snow-white + organic jet-black spots + pink muzzle & udder + dark hooves
+    c = np.tile(np.asarray(col('#f6f4ee', .04), float), (len(V), 1))
+    n_sp = fbm(V * 2.6 + 1.7, 3, seed)
+    # Curated organic black Holstein spots on flanks, back, head & tail tuft
+    spots = np.zeros(len(V))
+    for sc_, sr_ in (
+        ([-.16,  .28, .98], [.28, .18, .22]),
+        ([ .20,  .27, .88], [.22, .16, .18]),
+        ([-.34, -.28, .92], [.26, .18, .20]),
+        ([ .12, -.27, 1.00], [.24, .16, .18]),
+        ([ .02,  .00, 1.21], [.28, .22, .10]),
+        ([ .73,  .11, 1.30], [.11, .09, .09]),
+        ([-.70,  .03, .49], [.08, .08, .12]),
+    ):
+        r2 = np.sum(((V - np.array(sc_)) / np.array(sr_)) ** 2, 1)
+        spots = np.maximum(spots, smooth(1.25, .62, r2 + .32 * n_sp))
+    c[:, :3] = mixv(c[:, :3], col('#1b1d22'), np.clip(spots, 0, 1))
+    # Warm pink snout/muzzle & soft udder
+    muzzle = smooth(.145, .095, np.linalg.norm((V - np.array([.98, 0.0, 1.15])) / np.array([1.0, 1.15, .95]), axis=1))
+    c[:, :3] = mixv(c[:, :3], col('#e6a29e'), muzzle * .95)
+    udder = smooth(.14, .09, np.linalg.norm(V - np.array([-.22, 0.0, .65]), axis=1))
+    c[:, :3] = mixv(c[:, :3], col('#e8b2ad'), udder * .88)
+    # Dark hooves at ground contact
+    hoof = smooth(.095, .062, V[:, 2])
+    c[:, :3] = mixv(c[:, :3], col('#242220'), hoof * .95)
+    c[:, 3] = .06
+    g = Geo().add(V, Q, 'CERAMIC', np.clip(c, 0, 1))
+
+    # Curved cream-ivory horns, sculpted drooping ears, dark glossy eyes & nostrils
+    horn_c = hexc('#dfd0ae', .14); dark_c = hexc('#1a1c20', .06); pink_c = hexc('#e29a96', .10)
+    for sy in (-1, 1):
+        hp = catmull([[.68, sy * .085, 1.34], [.70, sy * .155, 1.40], [.75, sy * .175, 1.47]], 3)
+        g.merge(rod(hp, np.linspace(.028, .009, len(hp)), 'STONE', horn_c, 8, caps=True))
+        # Drooping organic sculpted cow ear
+        ep = catmull([[.66, sy * .12, 1.31], [.64, sy * .22, 1.29], [.62, sy * .29, 1.24]], 3)
+        g.merge(rod(ep, np.linspace(.024, .034, len(ep)), 'CERAMIC', dark_c if sy > 0 else hexc('#f6f4ee', .05), 8, caps=True))
+        # Glossy eyes & muzzle nostrils
+        g.merge(sphere(.024, 'CERAMIC', dark_c, 1, (1.0, .85, 1.0), (.83, sy * .108, 1.27)))
+        g.merge(sphere(.014, 'CERAMIC', hexc('#6e3a38', .15), 1, (1.0, .8, .7), (1.045, sy * .048, 1.155)))
+    # Stitched brown leather collar around the neck + turned gleaming brass cowbell!
+    th_c = np.linspace(0, TAU, 24, endpoint=False)
+    col_pts = np.c_[.54 + np.cos(th_c) * .045, np.sin(th_c) * .168, 1.09 + np.cos(th_c) * .155]
+    g.merge(along(col_pts, rect_section(.055, .026, .008, 1), 'WOOD', hexc('#7c4620', .22), up=(1, 0, 0), closed=True))
+    bell_p = [(.002, .12), (.028, .12), (.042, .08), (.054, .008), (.048, 0.0), (.042, .012), (.032, .08), (.002, .09)]
+    g.merge(revolve(bell_p, 'BRASS', hexc('#cfa03e', .10), 14), T(.61, 0.0, .82) @ Ry(.18))
+    return g
+
+
+def beach_umbrella(seed=0, r=1.24, h=2.14, ribs=12, col_hex='#f6ecd8', stripe_hex=None):
+    """Piazza-grade coastal beach parasol: turned teak pole with brass coupling & finial, 12-rib domed cloth canopy
+    with bay sag between every rib, scalloped hanging valance & real wooden radial ribs visible underneath."""
+    rng = rng_(seed); g = Geo()
+    pole_c = jitter(rng, hexc('#96724a', .24), .05, .01)
+    brass_c = hexc('#c89c42', .12)
+    c1 = jitter(rng, hexc(col_hex, .08), .022, .005)
+    c2 = jitter(rng, hexc(stripe_hex, .08), .022, .005) if stripe_hex else mulc(c1, .97)
+    # Turned wooden mast + brass mid-joint ferrule + top wooden acorn finial
+    g.merge(revolve([(.024, -.12), (.024, 1.06), (.021, h + .34), (.030, h + .39), (.002, h + .45)], 'WOOD', pole_c, 12))
+    g.merge(revolve([(.027, 1.04), (.027, 1.12), (.023, 1.12)], 'BRASS', brass_c, 12))
+    # 12-rib curved dome cloth canopy (top & underside) with catenary sag between ribs + scalloped valance!
+    sub_per_rib = 3; n_th = ribs * sub_per_rib
+    th = np.linspace(0, TAU, n_th, endpoint=False)
+    rs_frac = np.array([0.02, 0.25, 0.55, 0.82, 1.00, 1.01, 1.01])
+    zs_base = np.array([.38,  .33,  .22,  .09,  0.00, -.07, -.13])
+    bay_phase = np.abs(np.sin(th * ribs * .5))
+    P_top = np.empty((n_th, len(rs_frac), 3))
+    T_top = np.empty((n_th, len(rs_frac), 4))
+    for i, a in enumerate(th):
+        rib_idx = (i // sub_per_rib) % 2
+        col_i = c1 if rib_idx == 0 else c2
+        sag_a = bay_phase[i]
+        for j, (rf, zb) in enumerate(zip(rs_frac, zs_base)):
+            rr_ = rf * r
+            sag_z = -.026 * sag_a * math.sin(min(1.0, rf) * math.pi) if j < 5 else (.025 * (1.0 - sag_a) if j == 6 else 0.0)
+            P_top[i, j] = [math.cos(a) * rr_, math.sin(a) * rr_, h + zb + sag_z]
+            T_top[i, j] = col_i
+    g.merge(grid(P_top, 'FABRIC', T_top, 'arc', closed_u=True).facing(np.array([0, 0, 1.0])))
+    P_bot = P_top.copy(); P_bot[..., 2] -= .012
+    T_bot = T_top.copy(); T_bot[..., :3] *= .93
+    g.merge(grid(P_bot, 'FABRIC', T_bot, 'arc', closed_u=True).facing(np.array([0, 0, -1.0])))
+    # Real wooden radial ribs & runner hub visible underneath the parasol!
+    g.merge(revolve([(.024, h - .06), (.046, h - .05), (.046, h + .02), (.024, h + .03)], 'WOOD', mulc(pole_c, .85), 10))
+    for k in range(ribs):
+        a = k * TAU / ribs; ca, sa = math.cos(a), math.sin(a)
+        rib_p = np.array([[ca * .03, sa * .03, h + .35], [ca * r * .55, sa * r * .55, h + .20], [ca * r * .98, sa * r * .98, h - .01]])
+        g.merge(rod(rib_p, .009, 'WOOD', mulc(pole_c, .88), 5))
+        g.merge(rod([[ca * .04, sa * .04, h - .01], [ca * r * .52, sa * r * .52, h + .19]], .007, 'WOOD', mulc(pole_c, .85), 5))
+    return g
+
+
+def sun_lounger(seed=0, frame_hex='#f3f0e8', cushion_hex='#e6decb', towel_hex=None):
+    """Piazza-grade coastal slatted beach sun-lounger: curved perimeter frame, 4 tapered legs + rear wheels,
+    individual wooden bed slats, hinged reclined backrest + rear prop bar, tufted mattress cushion + headrest bolster
+    & optional organically draped beach towel. Origin ground center, headrest at -X, foot toward +X."""
+    rng = rng_(seed); g = Geo()
+    fc = jitter(rng, hexc(frame_hex, .08), .02, .005)
+    cc = jitter(rng, hexc(cushion_hex, .14), .025, .005)
+    # 2 longitudinal curved side rails + 4 legs + twin small rear wheels
+    for sy in (-.28, .28):
+        g.merge(rbox(1.82, .048, .058, .012, 'WHITEWASH', fc, (0, sy, .22)))
+        for sx in (-.72, .72):
+            g.merge(rbox(.046, .046, .22, .008, 'WHITEWASH', fc, (sx, sy, .11)))
+        # Small beach wheels on rear legs (-X)
+        g.merge(revolve([(.005, -.016), (.062, -.016), (.062, .016), (.005, .016)], 'IRON', hexc('#2c3036', .20), 10),
+                T(-.74, sy * 1.14, .062) @ Rx(math.pi / 2))
+    # Individual slatted bed planks
+    for sx in np.linspace(-.22, .84, 9):
+        g.merge(rbox(.085, .54, .022, .005, 'WHITEWASH', mulc(fc, .96), (sx, 0, .235)))
+    # Hinged reclined backrest frame + slats + rear diagonal prop bar
+    bm = T(-.28, 0, .24) @ Ry(math.radians(-28))
+    for sy in (-.26, .26):
+        g.merge(rbox(.68, .042, .042, .009, 'WHITEWASH', fc, (-.32, sy, 0)), bm)
+    for sx_b in np.linspace(-.08, -.60, 5):
+        g.merge(rbox(.078, .50, .020, .005, 'WHITEWASH', mulc(fc, .96), (sx_b, 0, .012)), bm)
+    g.merge(rod([[-.70, -.22, .22], [-.56, -.22, .35]], .009, 'METAL', STEEL, 6))
+    g.merge(rod([[-.70,  .22, .22], [-.56,  .22, .35]], .009, 'METAL', STEEL, 6))
+    # Plump tufted mattress cushion (seat + backrest) + rolled cylindrical headrest pillow!
+    g.merge(rbox(1.14, .54, .062, .024, 'FABRIC', cc, (.28, 0, .276), sub=(4, 2, 1)))
+    g.merge(rbox(.64, .54, .060, .024, 'FABRIC', cc, (-.30, 0, .044), sub=(3, 2, 1)), bm)
+    g.merge(revolve([(.002, -.24), (.058, -.24), (.064, -.18), (.064, .18), (.058, .24), (.002, .24)], 'FABRIC', mulc(cc, 1.04), 12),
+            bm @ T(-.54, 0, .095) @ Rx(math.pi / 2))
+    # Optional organically folded/draped colorful striped beach towel resting naturally on the lounger!
+    if towel_hex:
+        tc1 = hexc(towel_hex, .16); tc2 = hexc('#f6f2e8', .12)
+        ut = np.linspace(-.44, .46, 11); vt = np.linspace(-.24, .24, 7)
+        Ut, Vt = np.meshgrid(ut, vt, indexing='ij')
+        Zt = .312 + .009 * np.sin(Ut * 9.0 + seed) * np.cos(Vt * 6.0)
+        Pt = np.stack([Ut + .26, Vt, Zt], -1)
+        Tt = np.empty(Ut.shape + (4,))
+        stripe_m = ((np.floor((Ut + .44) / .14).astype(int)) % 2) == 0
+        Tt[stripe_m] = tc1; Tt[~stripe_m] = tc2
+        g.merge(grid(Pt, 'FABRIC', Tt, 'arc').facing(np.array([0, 0, 1.0])))
+    return g
+
+
+def beach_chiringuito(seed=0):
+    """Piazza-grade Canarian Playa de Corralejo wooden beach kiosk / chiringuito (replaces brown cube!):
+    slatted driftwood/cedar planks, corner timber posts, open serving counter with propped-up slatted shutter awning,
+    pitched overhanging rafter & reed-thatch roof, 2 leaning painted surfboards, 2 wooden stools & hanging coastal lantern.
+    Origin ground center, serving counter faces -X (toward stairs/promenade). Returns (geo, lights)."""
+    from . import props as PR
+    rng = rng_(seed); g = Geo(); ls = []
+    w, d, h = 1.48, 1.96, 2.25
+    drift = jitter(rng, hexc('#d6b688', .22), .05, .01)
+    cedar = jitter(rng, hexc('#a6784a', .24), .05, .01)
+    roof_c = hexc('#d4b47c', .26)
+    # Raised timber floor deck + warm sunlit inner panel backing + 4 chamfered corner posts
+    g.merge(rbox(w + .18, d + .18, .12, .012, 'WOOD', mulc(cedar, .92), (0, 0, .06)))
+    g.merge(rbox(.04, d - .12, h - .06, .005, 'WHITEWASH', hexc('#e6d8be', .12), (w * .42, 0, h * .5 + .06)))
+    for sy_b in (-d * .42, d * .42):
+        g.merge(rbox(w - .12, .04, h - .06, .005, 'WHITEWASH', hexc('#e6d8be', .12), (0, sy_b, h * .5 + .06)))
+    for sx in (-w * .46, w * .46):
+        for sy in (-d * .46, d * .46):
+            g.merge(rbox(.11, .11, h, .010, 'WOOD', cedar, (sx, sy, h * .5 + .06)))
+    # Horizontal slatted driftwood plank siding on back (+X), sides (+/-Y), and lower counter front (-X)
+    for kz, zz in enumerate(np.linspace(.18, h - .06, 12)):
+        pc = jitter(rng, drift, .07, .012)
+        g.merge(rbox(.045, d - .04, .145, .006, 'WOOD', pc, (w * .47, 0, zz)))
+        for sy in (-d * .47, d * .47):
+            g.merge(rbox(w - .04, .045, .145, .006, 'WOOD', jitter(rng, drift, .07), (0, sy, zz)))
+        if zz < 1.06:
+            g.merge(rbox(.045, d - .04, .145, .006, 'WOOD', jitter(rng, drift, .07), (-w * .47, 0, zz)))
+    # Wide varnished serving counter ledge (-X side) + propped-up open slatted shutter awning + 2 diagonal props!
+    g.merge(rbox(.36, d + .04, .055, .010, 'WOOD', mulc(cedar, 1.08), (-w * .50, 0, 1.08)))
+    sh_m = T(-w * .48, 0, 2.02) @ Ry(math.radians(-64))
+    g.merge(rbox(.05, d - .12, .94, .008, 'WOOD', cedar, (0, 0, -.47)), sh_m)
+    for sy_p in (-d * .38, d * .38):
+        g.merge(rod([[-w * .48, sy_p, 1.12], [-w * .48 - .76, sy_p, 1.64]], .016, 'WOOD', mulc(cedar, .9), 6))
+    # Colorful beach cooler / drink display & glass jars on the serving counter
+    g.merge(rbox(.26, .42, .26, .012, 'PAINTMETAL', BLUE, (-w * .34, -.45, 1.24)))
+    for kb, by_ in enumerate((.15, .36, .56)):
+        g.merge(PR.bottle(.26, seed=seed + 10 + kb), T(-w * .42, by_, 1.11))
+    # Pitched overhanging Canarian rafter & ribbed reed-thatch roof (two slopes!)
+    z_e, z_r = h + .04, h + .56
+    for sgn in (-1, 1):
+        xs_r = np.linspace(0.0, sgn * (w * .5 + .42), 5); ys_r = np.linspace(-d * .5 - .36, d * .5 + .36, 9)
+        Xr, Yr = np.meshgrid(xs_r, ys_r, indexing='ij')
+        Zr = z_r - (z_r - z_e) * (np.abs(Xr) / (w * .5 + .42)) + .018 * np.sin(Yr * 18.0)
+        g.merge(grid(np.stack([Xr, Yr, Zr], -1), 'WICKER', roof_c, 'arc').facing(np.array([0, 0, 1.0])))
+        g.merge(grid(np.stack([Xr, Yr, Zr - .04], -1), 'WOOD', mulc(cedar, .9), 'arc').facing(np.array([0, 0, -1.0])))
+    g.merge(rbox(.12, d + .76, .10, .014, 'WOOD', cedar, (0, 0, z_r + .02)))
+    # 2 Colorful sculpted surfboards leaning casually against the north side (+Y)!
+    for sbi, (sb_x, sb_c, sb_str) in enumerate(((-.28, '#2078c8', '#f6f2e8'), (.22, '#efc22c', '#d84234'))):
+        u_s = np.linspace(0, 1, 11)
+        bw_s = .23 * np.sin(np.pi * np.clip(u_s, .02, .98)) ** .62
+        zs_s = u_s * 1.88
+        sb_g = Geo()
+        pts_sb = np.vstack([np.c_[bw_s, zs_s], np.c_[-bw_s[::-1], zs_s[::-1]]])
+        sb_g.merge(extrude(pts_sb, .052, 'PAINTMETAL', hexc(sb_c, .08), .014))
+        sb_g.merge(rbox(.065, .058, 1.65, .006, 'PAINTMETAL', hexc(sb_str, .06), (0, .026, .94)))
+        g.merge(sb_g, T(sb_x, d * .54, .06) @ Rx(math.radians(-14)) @ Rz(float(rng.uniform(-.15, .15))))
+    # 2 Coastal wooden bar stools in front of the serving counter + warm nautical sconce lantern!
+    for sy_s in (-.46, .46):
+        sm = T(-w * .86, sy_s, .04)
+        g.merge(revolve([(.002, .72), (.17, .72), (.175, .75), (.16, .76), (.002, .76)], 'WOOD', drift, 14), sm)
+        for kl in range(4):
+            al = kl * math.pi / 2 + math.pi / 4
+            g.merge(rod([[math.cos(al) * .11, math.sin(al) * .11, .72], [math.cos(al) * .18, math.sin(al) * .18, 0.0]], .018, 'WOOD', cedar, 6), sm)
+        g.merge(torus(.15, .012, 'WOOD', cedar, .24, 14, 5), sm)
+    sg_l, sl_l = coastal_sconce(seed + 77, power=.85)
+    g.merge(sg_l, T(-w * .48, 0, 2.08) @ Rz(-math.pi / 2))
+    ls += [dict(l, pos=tuple(apply(T(-w * .48, 0, 2.08) @ Rz(-math.pi / 2), [l['pos']])[0])) for l in sl_l]
+    return age(g, seed, .07, wl=.22, z0=0.0, z1=.35, dirt=.30, dark=.12), ls
+
+
+def dune_picnic_blanket(seed=0):
+    """Tasteful woven striped coastal beach blanket + wicker picnic basket + wine bottle & 2 glasses inside Daniele & Gioia's hero dune ring."""
+    from . import props as PR
+    rng = rng_(seed); g = Geo()
+    # Soft undulating woven striped cotton blanket hugging the sand
+    ub = np.linspace(-.85, .85, 13); vb = np.linspace(-.62, .62, 11)
+    Ub, Vb = np.meshgrid(ub, vb, indexing='ij')
+    Zb = .018 + .012 * np.sin(Ub * 4.5 + seed) * np.cos(Vb * 3.8)
+    Pb = np.stack([Ub, Vb, Zb], -1)
+    Tb = np.empty(Ub.shape + (4,))
+    st = ((np.floor((Ub + .85) / .16).astype(int)) % 3)
+    Tb[st == 0] = hexc('#f2ead8', .12)
+    Tb[st == 1] = hexc('#2c64a8', .14)
+    Tb[st == 2] = hexc('#d49a4c', .14)
+    g.merge(grid(Pb, 'FABRIC', Tb, 'arc').facing(np.array([0, 0, 1.0])))
+    # Woven wicker picnic basket with hinged twin lid & arched handle
+    bk = T(-.36, .18, .02) @ Rz(.35)
+    g.merge(rbox(.42, .30, .24, .022, 'WICKER', hexc('#b88e56', .24), (0, 0, .12)), bk)
+    g.merge(rbox(.44, .32, .032, .008, 'WICKER', hexc('#a67c46', .24), (0, 0, .25)), bk)
+    ha = np.c_[np.zeros(11), np.cos(np.linspace(0, math.pi, 11)) * .15, .24 + np.sin(np.linspace(0, math.pi, 11)) * .16]
+    g.merge(rod(ha, .012, 'WICKER', hexc('#946c3a', .26), 6), bk)
+    # Wine bottle & 2 wine glasses resting on the woven blanket
+    g.merge(PR.bottle(.30, seed=seed + 5), T(.22, -.08, .024))
+    g.merge(PR.wine_glass(.34), T(.06, -.16, .024))
+    g.merge(PR.wine_glass(.32), T(.36, .04, .024))
+    return g
+

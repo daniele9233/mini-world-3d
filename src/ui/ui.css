@@ -296,6 +296,165 @@ html, body, #root {
   color: #fff3ee;
 }
 
+/* ---------------------------------------------------------------- compact airplane travel menu */
+.flight-wrap {
+  position: relative;
+}
+.view-pill--fly {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px 7px 13px;
+  background: rgba(18, 13, 10, 0.48);
+  border: 1px solid rgba(226, 189, 133, 0.36);
+  color: var(--ivory);
+  backdrop-filter: blur(8px);
+}
+.view-pill--fly:hover,
+.view-pill--fly.active {
+  border-color: var(--gold);
+  background: rgba(226, 189, 133, 0.2);
+  color: #fff8eb;
+}
+.fly-ico {
+  color: var(--gold);
+  font-size: 13px;
+  line-height: 1;
+}
+.flight-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 248px;
+  border-radius: 14px;
+  background: rgba(20, 15, 11, 0.86);
+  border: 1px solid rgba(243, 234, 219, 0.16);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  z-index: 18;
+}
+.flight-menu__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 14px 9px;
+  border-bottom: 1px solid rgba(243, 234, 219, 0.1);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 17px;
+  color: var(--ivory);
+}
+.flight-menu__close {
+  background: transparent;
+  border: none;
+  color: rgba(243, 234, 219, 0.55);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.flight-menu__close:hover { color: var(--ivory); }
+.flight-menu__list {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 2px;
+}
+.flight-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ivory);
+  cursor: pointer;
+  font-family: var(--sans);
+  transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.flight-item:hover {
+  background: rgba(226, 189, 133, 0.14);
+  border-color: rgba(226, 189, 133, 0.35);
+}
+.flight-item__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.flight-item__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(226, 189, 133, 0.35);
+}
+.flight-item.here .flight-item__dot {
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(226, 189, 133, 0.7);
+}
+.flight-item__sub {
+  font-size: 11px;
+  color: rgba(243, 234, 219, 0.56);
+  padding-left: 13px;
+}
+
+.flight-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px 10px 18px;
+  border-radius: 999px;
+  background: rgba(18, 13, 10, 0.56);
+  border: 1px solid rgba(226, 189, 133, 0.32);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+.flight-toast__route {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--serif);
+  font-size: 18px;
+  color: var(--ivory);
+}
+.flight-toast__route em {
+  font-style: italic;
+  color: #f7e4c8;
+}
+.flight-toast__route small {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: rgba(243, 234, 219, 0.62);
+}
+.flight-toast__skip {
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ivory);
+  background: rgba(243, 234, 219, 0.1);
+  border: 1px solid rgba(243, 234, 219, 0.25);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.flight-toast__skip:hover {
+  border-color: var(--gold);
+  background: rgba(226, 189, 133, 0.2);
+}
+
 .inspector {
   position: fixed;
   right: 22px;
