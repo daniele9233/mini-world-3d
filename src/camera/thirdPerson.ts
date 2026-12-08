@@ -12,6 +12,8 @@ import { physics } from '../physics/queries';
 import { game, type CameraView } from '../store/game';
 import { runtime } from '../store/runtime';
 import { isInsideMangiatoia } from '../story/roma';
+import { isInsideJuvenia } from '../story/juvenia';
+import { vespa } from '../story/vespa';
 import { Pose, Spring, clamp, ease, smoothstep } from './pose';
 
 export const CAMERA_VIEWS = {
@@ -133,7 +135,7 @@ export class ThirdPerson {
       this.fresh = false;
       this.vel.copy(p.vel);
       this.alt = p.pos.length();
-      const inNow = isInsideMangiatoia(p.pos) ? 1 : 0;
+      const inNow = isInsideMangiatoia(p.pos) || isInsideJuvenia(p.pos) ? 1 : 0;
       this.indoorS.set(inNow);
       const initDist = inNow > 0.5 ? Math.min(this.zoom, 3.0) : this.zoom;
       this.zoomS.set(initDist);
@@ -203,14 +205,15 @@ export class ThirdPerson {
     }
     projectOnTangent(heading, _up).normalize();
 
-    // Smooth automatic indoor framing when Gioia walks inside La Mangiatoia (tunnel / veranda / dining room)
-    // so the camera glides right inside behind her shoulders instead of staying high above the roof!
-    const inK = this.indoorS.update(isInsideMangiatoia(p.pos) ? 1 : 0, dt);
-    const effPresetPitch = preset.pitch + (0.12 - preset.pitch) * inK;
-    const effPresetDist = this.zoom + (Math.min(this.zoom, 2.95) - this.zoom) * inK;
-    const effPresetHeight = preset.height + (1.50 - preset.height) * inK;
-    const effPresetShoulder = preset.shoulder + (0.28 - preset.shoulder) * inK;
-    const effPresetFov = preset.fov + (56 - preset.fov) * inK;
+    // Smooth automatic indoor framing when Gioia walks inside La Mangiatoia or Palestra Juvenia,
+    // and sleek wider chase framing when cruising on the red Vespa!
+    const inK = this.indoorS.update(isInsideMangiatoia(p.pos) || isInsideJuvenia(p.pos) ? 1 : 0, dt);
+    const vBoost = vespa.riding ? 1 : 0;
+    const effPresetPitch = preset.pitch + (0.12 - preset.pitch) * inK + 0.04 * vBoost;
+    const effPresetDist = this.zoom + (Math.min(this.zoom, 2.95) - this.zoom) * inK + 1.05 * vBoost;
+    const effPresetHeight = preset.height + (1.50 - preset.height) * inK + 0.14 * vBoost;
+    const effPresetShoulder = preset.shoulder + (0.28 - preset.shoulder) * inK - preset.shoulder * 0.6 * vBoost;
+    const effPresetFov = preset.fov + (56 - preset.fov) * inK + 5 * vBoost;
 
     // Gently settle pitch toward indoor level when walking inside so the whole dining room opens ahead
     if (inK > 0.15 && !input.dragging && this.sinceLook > 0.25) {

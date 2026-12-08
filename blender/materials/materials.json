@@ -423,5 +423,11 @@
   "tex": "signs_roma_c.png",
   "rough": 0.48,
   "m": "none"
+ },
+ "SIGN_JUVENIA": {
+  "fam": "sign",
+  "tex": "signs_juvenia_c.png",
+  "rough": 0.44,
+  "m": "none"
  }
 }

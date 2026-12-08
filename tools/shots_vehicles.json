@@ -1,0 +1,29 @@
+[
+  {
+    "name": "vespa_piazza_parked",
+    "time": 0,
+    "ui": true,
+    "wait": 2.5
+  },
+  {
+    "name": "vespa_riding",
+    "time": 0,
+    "ui": true,
+    "js": "window.__olw.mountVespa();",
+    "wait": 2.0
+  },
+  {
+    "name": "vespa_riding_side",
+    "time": 0,
+    "ui": false,
+    "pose": { "pos": [2.2, -7.8, 1.35], "look": [5.2, -9.0, 0.85], "fov": 42 },
+    "wait": 1.2
+  },
+  {
+    "name": "plane_free_flight",
+    "time": 0,
+    "ui": true,
+    "js": "window.__olw.setCameraPose(); window.__olw.flyFree();",
+    "wait": 3.0
+  }
+]

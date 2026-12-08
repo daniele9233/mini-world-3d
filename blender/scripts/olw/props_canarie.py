@@ -16,10 +16,10 @@ from .props_util import (
 def _Rx3(a): c, s = math.cos(a), math.sin(a); return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
 def _Rz3(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]])
 
-BLUE = hexc('#1f58bd', .03)          # sunlit marine cobalt of Av. Maritima (rails, trims)
-BLUE_D = hexc('#194798', .04)        # deeper cobalt (frames, doors, lamp poles)
-BLUE_RAMP = hexc('#2d6dc4', .04)     # sun-bleached painted blue concrete of the beach ramp
-WHITE_P = hexc('#f4f2ec', .02)       # warm sunlit Canarian lime whitewash
+BLUE = hexc('#355e8c', .14)          # sun-bleached Atlantic coastal slate-cobalt (Piazza-harmonized!)
+BLUE_D = hexc('#27486e', .16)        # deeper weathered coastal marine blue (frames, doors, lamp poles)
+BLUE_RAMP = hexc('#4c7498', .18)     # sun-faded sea-salt painted concrete of the beach ramp
+WHITE_P = hexc('#efe9dc', .10)       # warm sunlit Canarian chalk-lime plaster
 LAVA_T = hexc('#4b453e', .26)        # porous coastal volcanic basalt (catches grazing light)
 STEEL = hexc('#b6bcc2', .14)         # marine stainless brackets/bolts
 
@@ -46,10 +46,10 @@ def railing_canaria(path, rng, every=2.0, h=1.0, post=.21, rails=(.88, .46), rai
             (r, .065), (r, hh - .055), (r * .95, hh - .040), (r * .66, hh - .008), (.002, hh),
         ])
         def post_tint(P, wp=wp, hh=hh):
-            z = P[..., 2]; damp = smooth(.26, .0, z)[..., None]
-            c = np.asarray(wp[:3])[None, None] * (1 - .14 * damp) * (1 - damp * np.array([.0, .015, .04]))
-            return np.concatenate([np.clip(c, 0, 1), np.clip(.02 + .14 * damp[..., 0], 0, .25)[..., None]], -1)
-        pg = polylathe(prof, oct_sq, 'WHITEWASH', wp, cap0=True, cap1=True, tintfn=post_tint)
+            z = P[..., 2]; damp = smooth(.30, .0, z)[..., None]
+            c = np.asarray(wp[:3])[None, None] * (1 - .16 * damp) * (1 - damp * np.array([.0, .018, .048]))
+            return np.concatenate([np.clip(c, 0, 1), np.clip(.10 + .16 * damp[..., 0], 0, .30)[..., None]], -1)
+        pg = polylathe(prof, oct_sq, 'PLASTER', wp, cap0=True, cap1=True, tintfn=post_tint)
         g.merge(pg, T(*q) @ Rz(a))
         # stainless mounting collar plates where the blue rails enter the post
         for zr in rails:
@@ -624,7 +624,7 @@ def catamaran(seed=0, L=4.55, B=2.12):
         g.merge(grid(Pd, 'PAINTMETAL', wh, 'arc').facing(np.array([0, 0, 1.0])))
         # kicked-up stern rudder blade (-X end)
         g.merge(rbox(.08, .05, .36, .008, 'PAINTMETAL', BLUE_D, (x[0] - .06, yc, .34)))
-        g.merge(rbox(.46, .026, .16, .006, 'PAINTMETAL', wh, (x[0] - .26, yc, .40)), Ry(.35))
+        g.merge(rbox(.46, .026, .16, .006, 'PAINTMETAL', wh, (0, 0, 0)), T(x[0] - .26, yc, .40) @ Ry(.35))
         # aluminum pylon uprights supporting crossbeams
         for xb in (-.85, .82):
             g.merge(rbox(.08, .08, .22, .008, 'METAL', al, (xb, yc, .52)))
@@ -895,31 +895,37 @@ def x_timber_railing(w, h=.94, bays=None, seed=0):
     return g
 
 def awning_post_flowers(h=2.76, flower_z=2.12, flowers=True, seed=0):
-    """Galvanized silver tubular awning post with twin magenta flower boxes clamped mid-height (ref 08)."""
-    rng = rng_(seed); g = Geo(); sc = hexc('#aeb4ba', .18); sc_d = hexc('#7c8288', .22)
-    # base flange & subdivided round silver column strictly in open air (z = 0.01 .. h - 0.04)
-    g.merge(rbox(.16, .16, .032, .006, 'PAINTMETAL', sc_d, (0, 0, .018)))
-    g.merge(rod(np.array([[0, 0, .035], [0, 0, h * .35], [0, 0, h * .68], [0, 0, h - .02]]), .036, 'PAINTMETAL', sc, 12, caps=True))
-    # decorative short horizontal cross-arm near top (ref 08!)
-    g.merge(rod(np.array([[-.22, 0, h - .28], [.22, 0, h - .28]]), .016, 'PAINTMETAL', sc, 8, caps=True))
+    """Piazza-craft dark wrought-iron awning post with scrolled brackets & twin handcrafted terracotta flower boxes (ref 08)."""
+    rng = rng_(seed); g = Geo(); ic = hexc('#343230', .22); ic_d = hexc('#242220', .26)
+    # Molded cast-iron plinth base & turned column strictly in open air (z = 0.01 .. h - 0.04)
+    g.merge(revolve([(.004, .0), (.115, .0), (.110, .035), (.082, .065), (.052, .14), (.042, .18)], 'IRON', ic_d, 14))
+    g.merge(rod(np.array([[0, 0, .14], [0, 0, h * .45], [0, 0, h - .02]]), .036, 'IRON', ic, 12, caps=True))
+    g.merge(torus(.044, .009, 'IRON', ic_d, h - .32, 14, 5))
+    # Forged horizontal cross-arm & scrolled diagonal braces supporting the awning frame!
+    g.merge(rod(np.array([[-.26, 0, h - .28], [.26, 0, h - .28]]), .014, 'IRON', ic, 8, caps=True))
+    for s_br in (-1, 1):
+        br_p = catmull([[0, 0, h - .56], [s_br * .11, 0, h - .42], [s_br * .22, 0, h - .28]], 2)
+        g.merge(rod(br_p, .009, 'IRON', ic_d, 6))
     if flowers:
-        pot_c = hexc('#d42c7e', .06)         # clean magenta twin flower boxes (WHITEWASH -> crisp matte, no blotches!, ref 08)
-        soil_c = hexc('#463628', .32)
-        for sx in (-.16, .16):
-            g.merge(rbox(.26, .17, .145, .012, 'WHITEWASH', pot_c, (sx, -.02, flower_z)))
-            g.merge(rbox(.28, .19, .022, .006, 'WHITEWASH', mulc(pot_c, .92), (sx, -.02, flower_z + .068)))
-            g.merge(rbox(.23, .14, .025, .004, 'SOIL', soil_c, (sx, -.02, flower_z + .068)))
-            # Lush overflowing Mediterranean geranium & trailing ivy sprays
-            for k in range(34):
+        pot_c = hexc('#b85d46', .20)         # authentic weathered terracotta coastal flower boxes (replaces plastic neon pink!)
+        soil_c = hexc('#4a382a', .34)
+        for sx in (-.17, .17):
+            g.merge(rbox(.28, .18, .15, .014, 'TERRACOTTA', jitter(rng, pot_c, .05), (sx, -.02, flower_z)))
+            g.merge(rbox(.30, .20, .026, .007, 'TERRACOTTA', mulc(pot_c, .90), (sx, -.02, flower_z + .072)))
+            g.merge(rbox(.24, .14, .025, .004, 'SOIL', soil_c, (sx, -.02, flower_z + .070)))
+            # Forged iron cradle strap holding the terracotta box
+            g.merge(rbox(.29, .19, .016, .003, 'IRON', ic_d, (sx, -.02, flower_z - .02)))
+            # Lush overflowing Mediterranean crimson/coral/rose geranium & trailing ivy sprays
+            for k in range(38):
                 a_f = float(rng.uniform(0, TAU))
-                rr_f = float(rng.uniform(0.01, .14))
+                rr_f = float(rng.uniform(0.01, .16))
                 fx = sx + math.cos(a_f) * rr_f
-                fy = -.02 + math.sin(a_f) * rr_f * .72
-                cascade_drop = -.06 * max(0.0, rr_f - .08) / .06
-                fz = flower_z + .085 + float(rng.uniform(0, .125)) + cascade_drop
+                fy = -.02 + math.sin(a_f) * rr_f * .76
+                cascade_drop = -.09 * max(0.0, rr_f - .08) / .08
+                fz = flower_z + .090 + float(rng.uniform(0, .135)) + cascade_drop
                 is_bl = (k % 3 == 0)
                 if is_bl:
-                    fc = hexc(rng.choice(['#e84094', '#f472b6', '#d82874', '#f6a2c8']), .10)
+                    fc = hexc(rng.choice(['#cc3252', '#e46278', '#d8385c', '#f2e8dc']), .10)
                     V_, F_ = ico(float(rng.uniform(.018, .028)), 1)
                     g.add(V_ * [1.15, 1.05, .82] + [fx, fy, fz], F_, 'PETAL', fc)
                 else:
@@ -1296,73 +1302,76 @@ def sun_lounger(seed=0, frame_hex='#f3f0e8', cushion_hex='#e6decb', towel_hex=No
 
 
 def beach_chiringuito(seed=0):
-    """Piazza-grade Canarian Playa de Corralejo wooden beach kiosk / chiringuito (replaces brown cube!):
-    slatted driftwood/cedar planks, corner timber posts, open serving counter with propped-up slatted shutter awning,
-    pitched overhanging rafter & reed-thatch roof, 2 leaning painted surfboards, 2 wooden stools & hanging coastal lantern.
-    Origin ground center, serving counter faces -X (toward stairs/promenade). Returns (geo, lights)."""
+    """Piazza-grade open 360-degree breezy Canarian Playa de Corralejo driftwood beach bar pavilion:
+    sun-bleached whitewashed driftwood planks, open serving counters on BOTH beach (+X) and stairs (-X) sides
+    so it is NEVER a dark solid wall from any angle, warm glowing interior pendant & Edison bulbs, propped-up
+    slatted beach shutters, pitched reed-thatch roof with exposed rafters, 3 leaning painted surfboards & bar stools!"""
     from . import props as PR
     rng = rng_(seed); g = Geo(); ls = []
-    w, d, h = 1.48, 1.96, 2.25
-    drift = jitter(rng, hexc('#d6b688', .22), .05, .01)
-    cedar = jitter(rng, hexc('#a6784a', .24), .05, .01)
-    roof_c = hexc('#d4b47c', .26)
-    # Raised timber floor deck + warm sunlit inner panel backing + 4 chamfered corner posts
-    g.merge(rbox(w + .18, d + .18, .12, .012, 'WOOD', mulc(cedar, .92), (0, 0, .06)))
-    g.merge(rbox(.04, d - .12, h - .06, .005, 'WHITEWASH', hexc('#e6d8be', .12), (w * .42, 0, h * .5 + .06)))
-    for sy_b in (-d * .42, d * .42):
-        g.merge(rbox(w - .12, .04, h - .06, .005, 'WHITEWASH', hexc('#e6d8be', .12), (0, sy_b, h * .5 + .06)))
-    for sx in (-w * .46, w * .46):
+    w, d, h = 1.62, 2.24, 2.32
+    drift = jitter(rng, hexc('#e8dac0', .14), .04, .008)      # sun-bleached cream coastal driftwood!
+    cedar = jitter(rng, hexc('#c49866', .18), .04, .008)      # warm sunlit honey-cedar posts & counters
+    roof_c = hexc('#dfd0a2', .20)
+    # Raised driftwood timber deck + 4 chamfered corner posts with diagonal knee braces
+    g.merge(rbox(w + .26, d + .26, .14, .014, 'WOOD', cedar, (0, 0, .07)))
+    for sx in (-w * .45, w * .45):
+        for sy in (-d * .45, d * .45):
+            g.merge(rbox(.12, .12, h, .010, 'WOOD', cedar, (sx, sy, h * .5 + .08)))
+            g.merge(bar([[sx, sy, h - .42], [sx - math.copysign(.36, sx), sy, h + .04]], .065, .065, 'WOOD', cedar, .006))
+    # Lower horizontal sun-bleached driftwood wainscoting (z = 0.14 .. 1.06 ONLY -> upper half completely OPEN & AIRY!)
+    for kz, zz in enumerate(np.linspace(.20, 1.02, 6)):
+        for sx in (-w * .46, w * .46):
+            g.merge(rbox(.045, d - .08, .135, .006, 'WOOD', jitter(rng, drift, .05), (sx, 0, zz)))
         for sy in (-d * .46, d * .46):
-            g.merge(rbox(.11, .11, h, .010, 'WOOD', cedar, (sx, sy, h * .5 + .06)))
-    # Horizontal slatted driftwood plank siding on back (+X), sides (+/-Y), and lower counter front (-X)
-    for kz, zz in enumerate(np.linspace(.18, h - .06, 12)):
-        pc = jitter(rng, drift, .07, .012)
-        g.merge(rbox(.045, d - .04, .145, .006, 'WOOD', pc, (w * .47, 0, zz)))
-        for sy in (-d * .47, d * .47):
-            g.merge(rbox(w - .04, .045, .145, .006, 'WOOD', jitter(rng, drift, .07), (0, sy, zz)))
-        if zz < 1.06:
-            g.merge(rbox(.045, d - .04, .145, .006, 'WOOD', jitter(rng, drift, .07), (-w * .47, 0, zz)))
-    # Wide varnished serving counter ledge (-X side) + propped-up open slatted shutter awning + 2 diagonal props!
-    g.merge(rbox(.36, d + .04, .055, .010, 'WOOD', mulc(cedar, 1.08), (-w * .50, 0, 1.08)))
-    sh_m = T(-w * .48, 0, 2.02) @ Ry(math.radians(-64))
-    g.merge(rbox(.05, d - .12, .94, .008, 'WOOD', cedar, (0, 0, -.47)), sh_m)
-    for sy_p in (-d * .38, d * .38):
-        g.merge(rod([[-w * .48, sy_p, 1.12], [-w * .48 - .76, sy_p, 1.64]], .016, 'WOOD', mulc(cedar, .9), 6))
-    # Colorful beach cooler / drink display & glass jars on the serving counter
-    g.merge(rbox(.26, .42, .26, .012, 'PAINTMETAL', BLUE, (-w * .34, -.45, 1.24)))
-    for kb, by_ in enumerate((.15, .36, .56)):
-        g.merge(PR.bottle(.26, seed=seed + 10 + kb), T(-w * .42, by_, 1.11))
-    # Pitched overhanging Canarian rafter & ribbed reed-thatch roof (two slopes!)
-    z_e, z_r = h + .04, h + .56
+            g.merge(rbox(w - .08, .045, .135, .006, 'WOOD', jitter(rng, drift, .05), (0, sy, zz)))
+    # Wide varnished honey-cedar serving counters on BOTH beach (+X) AND promenade (-X) sides!
+    for sx_c in (-1, 1):
+        g.merge(rbox(.40, d + .10, .058, .010, 'WOOD', mulc(cedar, 1.08), (sx_c * (w * .48), 0, 1.09)))
+        # Propped-up slatted driftwood sun-shutter awnings on both sides (gives iconic beach-bar silhouette!)
+        sh_m = T(sx_c * (w * .46), 0, 2.08) @ Ry(math.radians(-sx_c * 68))
+        g.merge(rbox(.048, d - .18, .88, .008, 'WOOD', drift, (0, 0, -.44)), sh_m)
+        for sy_p in (-d * .38, d * .38):
+            g.merge(rod([[sx_c * (w * .48), sy_p, 1.12], [sx_c * (w * .48 + .74), sy_p, 1.72]], .016, 'WOOD', cedar, 6))
+    # Center island bar shelf with colorful tropical cocktails, rum/juice bottles, fruit basket & cooler!
+    g.merge(rbox(.56, d - .50, .045, .008, 'WOOD', drift, (0, 0, 1.08)))
+    g.merge(rbox(.28, .44, .26, .012, 'PAINTMETAL', BLUE, (-.34, -.52, 1.24)))
+    for kb, (bx_, by_) in enumerate(((-.42, .12), (-.38, .38), (.36, -.28), (.40, .10), (.34, .44))):
+        g.merge(PR.bottle(.27, seed=seed + 10 + kb), T(bx_, by_, 1.12))
+    # Warm woven-rattan hanging pendant lamp & Edison bulbs glowing inside the airy open pavilion!
+    g.merge(rod([[0, 0, h + .35], [0, 0, 1.96]], .008, 'ROPE', hexc('#c4aa7c', .20), 5))
+    g.merge(revolve([(.02, .22), (.16, .14), (.24, .0), (.22, .0), (.14, .13)], 'WICKER', hexc('#d8b87c', .18), 16), T(0, 0, 1.76))
+    g.merge(sphere(.065, 'LAMP', hexc('#ffe4a6', 1.45), 1, (1, 1, 1), (0, 0, 1.84)))
+    ls.append(light((0, 0, 1.78), 115.0, (1.0, .86, .62), .34))
+    ls.append(light((w * .85, 0, 1.80), 65.0, (1.0, .88, .68), .32))
+    # Pitched overhanging Canarian rafter & ribbed golden reed-thatch roof!
+    z_e, z_r = h + .04, h + .62
     for sgn in (-1, 1):
-        xs_r = np.linspace(0.0, sgn * (w * .5 + .42), 5); ys_r = np.linspace(-d * .5 - .36, d * .5 + .36, 9)
+        xs_r = np.linspace(0.0, sgn * (w * .5 + .50), 5); ys_r = np.linspace(-d * .5 - .42, d * .5 + .42, 9)
         Xr, Yr = np.meshgrid(xs_r, ys_r, indexing='ij')
-        Zr = z_r - (z_r - z_e) * (np.abs(Xr) / (w * .5 + .42)) + .018 * np.sin(Yr * 18.0)
+        Zr = z_r - (z_r - z_e) * (np.abs(Xr) / (w * .5 + .50)) + .020 * np.sin(Yr * 18.0)
         g.merge(grid(np.stack([Xr, Yr, Zr], -1), 'WICKER', roof_c, 'arc').facing(np.array([0, 0, 1.0])))
-        g.merge(grid(np.stack([Xr, Yr, Zr - .04], -1), 'WOOD', mulc(cedar, .9), 'arc').facing(np.array([0, 0, -1.0])))
-    g.merge(rbox(.12, d + .76, .10, .014, 'WOOD', cedar, (0, 0, z_r + .02)))
-    # 2 Colorful sculpted surfboards leaning casually against the north side (+Y)!
-    for sbi, (sb_x, sb_c, sb_str) in enumerate(((-.28, '#2078c8', '#f6f2e8'), (.22, '#efc22c', '#d84234'))):
+        g.merge(grid(np.stack([Xr, Yr, Zr - .045], -1), 'WOOD', drift, 'arc').facing(np.array([0, 0, -1.0])))
+    g.merge(rbox(.12, d + .86, .10, .014, 'WOOD', cedar, (0, 0, z_r + .02)))
+    # 3 Colorful sculpted surfboards leaning casually against the north side (+Y)!
+    for sbi, (sb_x, sb_c, sb_str) in enumerate(((-.38, '#356898', '#f6f2e8'), (.02, '#e6b842', '#cc4a38'), (.42, '#4a8c76', '#f4eee2'))):
         u_s = np.linspace(0, 1, 11)
         bw_s = .23 * np.sin(np.pi * np.clip(u_s, .02, .98)) ** .62
-        zs_s = u_s * 1.88
+        zs_s = u_s * 1.92
         sb_g = Geo()
         pts_sb = np.vstack([np.c_[bw_s, zs_s], np.c_[-bw_s[::-1], zs_s[::-1]]])
-        sb_g.merge(extrude(pts_sb, .052, 'PAINTMETAL', hexc(sb_c, .08), .014))
-        sb_g.merge(rbox(.065, .058, 1.65, .006, 'PAINTMETAL', hexc(sb_str, .06), (0, .026, .94)))
-        g.merge(sb_g, T(sb_x, d * .54, .06) @ Rx(math.radians(-14)) @ Rz(float(rng.uniform(-.15, .15))))
-    # 2 Coastal wooden bar stools in front of the serving counter + warm nautical sconce lantern!
-    for sy_s in (-.46, .46):
-        sm = T(-w * .86, sy_s, .04)
-        g.merge(revolve([(.002, .72), (.17, .72), (.175, .75), (.16, .76), (.002, .76)], 'WOOD', drift, 14), sm)
-        for kl in range(4):
-            al = kl * math.pi / 2 + math.pi / 4
-            g.merge(rod([[math.cos(al) * .11, math.sin(al) * .11, .72], [math.cos(al) * .18, math.sin(al) * .18, 0.0]], .018, 'WOOD', cedar, 6), sm)
-        g.merge(torus(.15, .012, 'WOOD', cedar, .24, 14, 5), sm)
-    sg_l, sl_l = coastal_sconce(seed + 77, power=.85)
-    g.merge(sg_l, T(-w * .48, 0, 2.08) @ Rz(-math.pi / 2))
-    ls += [dict(l, pos=tuple(apply(T(-w * .48, 0, 2.08) @ Rz(-math.pi / 2), [l['pos']])[0])) for l in sl_l]
-    return age(g, seed, .07, wl=.22, z0=0.0, z1=.35, dirt=.30, dark=.12), ls
+        sb_g.merge(extrude(pts_sb, .052, 'PAINTMETAL', hexc(sb_c, .10), .014))
+        sb_g.merge(rbox(.065, .058, 1.65, .006, 'PAINTMETAL', hexc(sb_str, .08), (0, .026, .94)))
+        g.merge(sb_g, T(sb_x, d * .55, .06) @ Rx(math.radians(-14)) @ Rz(float(rng.uniform(-.14, .14))))
+    # Coastal driftwood bar stools on BOTH beach side (+X) and stairs side (-X)!
+    for sx_s in (-w * .82, w * .82):
+        for sy_s in (-.54, .54):
+            sm = T(sx_s, sy_s, .04)
+            g.merge(revolve([(.002, .72), (.17, .72), (.175, .75), (.16, .76), (.002, .76)], 'WOOD', drift, 14), sm)
+            for kl in range(4):
+                al = kl * math.pi / 2 + math.pi / 4
+                g.merge(rod([[math.cos(al) * .11, math.sin(al) * .11, .72], [math.cos(al) * .18, math.sin(al) * .18, 0.0]], .018, 'WOOD', cedar, 6), sm)
+            g.merge(torus(.15, .012, 'WOOD', cedar, .24, 14, 5), sm)
+    return age(g, seed, .05, wl=.18, z0=0.0, z1=.30, dirt=.22, dark=.08), ls
 
 
 def dune_picnic_blanket(seed=0):

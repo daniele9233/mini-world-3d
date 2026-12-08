@@ -53,7 +53,7 @@ export const U = {
   uTime: { value: 0 }, uWind: { value: 1 },
   uSkyC: { value: new THREE.Color() }, uLobeC: { value: new THREE.Color() }, uBounceC: { value: new THREE.Color() }, uLampC: { value: new THREE.Color() },
   uGlow: { value: 1 }, uWindows: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() },
-  uFogCool: { value: new THREE.Color() }, uFogWarm: { value: new THREE.Color() }, uFogD: { value: 0.005 }, uEnvK: { value: 1 },
+  uFogCool: { value: new THREE.Color() }, uFogWarm: { value: new THREE.Color() }, uOrbit: { value: 0 }, uFogD: { value: 0.005 }, uEnvK: { value: 1 },
   uZenith: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSunGlow: { value: new THREE.Color() }, uSunDisc: { value: 1 },
   uCloud: { value: new THREE.Color() }, uCloudSh: { value: new THREE.Color() }, uStars: { value: 0 }, uMoonDir: { value: new THREE.Vector3(0.45, 0.66, -0.6).normalize() }, uNightK: { value: 0 },
 };

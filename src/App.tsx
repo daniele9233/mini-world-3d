@@ -6,7 +6,10 @@ import { CameraRig } from './camera/CameraRig';
 import { Gioia } from './characters/Gioia';
 import { useAdaptiveDpr } from './components/AdaptiveDpr';
 import { DevHooks } from './components/DevHooks';
+import { DrivableVespa } from './components/DrivableVespa';
 import { FlightPlane } from './components/FlightPlane';
+import { JuveniaEntranceDoor } from './components/JuveniaEntranceDoor';
+import { JuveniaTraffic } from './components/JuveniaTraffic';
 import { RomaEntranceDoor } from './components/RomaEntranceDoor';
 import { RomaTraffic } from './components/RomaTraffic';
 import { setDone } from './components/loading';
@@ -44,9 +47,12 @@ export function App() {
           </PhysicsWorld>
         </Suspense>
         <WorldBridge />
+        <DrivableVespa />
         <FlightPlane />
         <RomaTraffic />
         <RomaEntranceDoor />
+        <JuveniaTraffic />
+        <JuveniaEntranceDoor />
         <CameraRig />
         <Director />
         <AudioSystem />

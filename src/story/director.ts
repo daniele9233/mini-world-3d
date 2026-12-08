@@ -18,6 +18,7 @@ import { WORLD_PLACES, zoneNameAt, type PlaceTarget } from './corralejo';
 import { globeFlight } from './globeFlight';
 import { Mote } from './mote';
 import { seats, type Seat } from './seats';
+import { vespa } from './vespa';
 
 const REACH = 1.9;
 const SEAT_REACH = 1.6;
@@ -160,12 +161,16 @@ class Director {
         bestD = dist;
       }
     }
-    // A seat is offered when no memory is nearer.
+    // A seat or the red Vespa is offered when no memory is nearer.
     const sitting = gioia.rig?.animator.sitting ?? 'no';
-    const seat = g.phase === 'play' && mode === 'third' && sitting === 'no' && !this.seating && gioia.rig?.animator.canSit
+    const nearVespa =
+      g.phase === 'play' && mode === 'third' && !vespa.riding && sitting === 'no' && !this.seating && vespa.distanceTo(p.pos) < 2.6;
+    const seat = g.phase === 'play' && mode === 'third' && !vespa.riding && sitting === 'no' && !this.seating && gioia.rig?.animator.canSit
       ? seats.nearest(p.pos, SEAT_REACH)
       : null;
-    if (g.phase === 'play' && mode === 'third' && sitting === 'yes' && !this.seating) g.setPrompt({ id: 'stand', label: 'Alzati' });
+    if (g.phase === 'play' && mode === 'third' && vespa.riding) g.setPrompt({ id: 'vespa:dismount', label: 'Scendi dalla Vespa' });
+    else if (nearVespa) g.setPrompt({ id: 'vespa:mount', label: 'Sali sulla Vespa' });
+    else if (g.phase === 'play' && mode === 'third' && sitting === 'yes' && !this.seating) g.setPrompt({ id: 'stand', label: 'Alzati' });
     else if (g.phase === 'play' && mode === 'third' && best && (!seat || bestD <= seat.dist)) g.setPrompt({ id: best.id, label: 'Rivivi il ricordo' });
     else if (seat) g.setPrompt({ id: `seat:${seat.seat.index}`, label: 'Siediti' });
     else g.setPrompt(null);
@@ -233,8 +238,12 @@ class Director {
         useGame.setState({ perf: !g.perf });
         break;
       case 'interact':
-        if (globeFlight.active) globeFlight.skip();
-        else if (g.phase === 'title') this.start();
+        if (globeFlight.active) {
+          if (globeFlight.mode === 'free') globeFlight.landHere();
+          else globeFlight.skip();
+        } else if (g.phase === 'title') this.start();
+        else if (g.phase === 'play' && vespa.riding) this.dismountVespa();
+        else if (g.phase === 'play' && g.prompt?.id === 'vespa:mount') this.mountVespa();
         else if (g.phase === 'play' && gioia.rig?.animator.sitting === 'yes') this.standUp();
         else if (g.phase === 'play' && g.prompt?.id.startsWith('seat:')) {
           const seat = seats.list[Number(g.prompt.id.slice(5))];
@@ -247,7 +256,8 @@ class Director {
         break;
       case 'jump':
       case 'skip':
-        if (globeFlight.active) globeFlight.skip();
+        // In free flight, Space climbs altitude instead of landing/skipping!
+        if (globeFlight.active && globeFlight.mode === 'route') globeFlight.skip();
         else if (g.phase === 'flyin') rig.skipFlight();
         else if (g.phase === 'memory' && this.living && this.living.step !== 'card') this.skip();
         break;
@@ -271,6 +281,75 @@ class Director {
     });
   }
 
+  /** Mount the red Vespa scooter if physics is ready. */
+  mountVespa(): void {
+    const c = player.controller;
+    if (!c || vespa.riding || globeFlight.active) return;
+    this.cancelSeat();
+    this.backToThird();
+    player.clearScript();
+    player.locked = false;
+    vespa.mount(c);
+    rig.third.alignBehind();
+    emit('chime', { kind: 'select' });
+  }
+
+  /** Dismount the red Vespa scooter cleanly onto the ground beside it. */
+  dismountVespa(): void {
+    const c = player.controller;
+    if (!c || !vespa.riding) return;
+    vespa.dismount(c);
+    player.publish(1);
+    emit('chime', { kind: 'select' });
+  }
+
+  /** Summon the red Vespa right beside Gioia (e.g. after flying to Corralejo or Roma!). */
+  summonVespa(): void {
+    const c = player.controller;
+    if (!c || globeFlight.active) return;
+    game().setFlightMenuOpen(false);
+    if (vespa.riding) this.dismountVespa();
+    vespa.summonNearPlayer(c);
+    emit('chime', { kind: 'select' });
+  }
+
+  /** Launch free pilotable airplane flight from Gioia's current location! */
+  flyFree(): void {
+    const c = player.controller;
+    if (!c || globeFlight.active) return;
+    const g = game();
+    g.setFlightMenuOpen(false);
+    g.setPickMode(false);
+    if (vespa.riding) this.dismountVespa();
+    this.cancelSeat();
+    this.backToThird();
+    if (g.phase === 'pause') this.resume();
+    input.exitLock();
+    player.locked = true;
+    emit('chime', { kind: 'select' });
+    globeFlight.startFreeFlight(rig.current, runtime.player.pos, runtime.player.facing, {
+      onLandBegin: (surfaceWorldPos, heading) => {
+        c.teleport(surfaceWorldPos, heading);
+        runtime.camera.heading.copy(c.facing);
+        player.publish(1);
+        rig.third.reset();
+        rig.third.alignBehind();
+      },
+      onLandComplete: (z) => {
+        rig.third.reset();
+        rig.third.alignBehind();
+        rig.cut();
+        player.locked = false;
+        const zName = zoneNameAt(runtime.player.pos) ?? z;
+        if (zName) {
+          this.lastZone = zName;
+          this.areaTimer = 4.2;
+          useGame.setState({ areaName: zName });
+        }
+      },
+    });
+  }
+
   /** Launch the scenic orbital globe airplane flight to another place on the miniature planet. */
   flyTo(target: PlaceTarget | string): void {
     const dest = typeof target === 'string' ? WORLD_PLACES.find((p) => p.id === target) : target;
@@ -278,6 +357,7 @@ class Director {
     const g = game();
     g.setFlightMenuOpen(false);
     g.setPickMode(false);
+    if (vespa.riding) this.dismountVespa();
     this.cancelSeat();
     this.backToThird();
     if (g.phase === 'pause') this.resume();

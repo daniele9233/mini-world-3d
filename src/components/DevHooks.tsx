@@ -26,7 +26,7 @@ const v = (p: Vector3, d = 3) => [+p.x.toFixed(d), +p.y.toFixed(d), +p.z.toFixed
 
 /** Key names accepted by press(): KeyboardEvent.code, or a friendly name. */
 const CODES: Record<string, string> = {
-  w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', c: 'KeyC', m: 'KeyM',
+  q: 'KeyQ', w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', c: 'KeyC', m: 'KeyM',
   up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
   space: 'Space', ' ': 'Space', shift: 'ShiftLeft', esc: 'Escape', escape: 'Escape', enter: 'Enter',
   '1': 'Digit1', '2': 'Digit2', '3': 'Digit3', '4': 'Digit4', f3: 'F3',
@@ -136,6 +136,10 @@ export function DevHooks() {
           cameraView: g.cameraView,
           activeCamera: rig.activeMode,
           flying: rig.flying,
+          flightAltitude: +globeFlight.altitude.toFixed(2),
+          flightSpace: +globeFlight.space.toFixed(4),
+          flightCamera: globeFlight.camMode,
+          landing: globeFlight.freeLanding,
           timeOfDay: g.timeOfDay,
           timeNow: +runtime.timeOfDay.toFixed(4),
           quality: g.quality,
@@ -211,6 +215,21 @@ export function DevHooks() {
       },
       resetStats() {
         frameStats.clear();
+      },
+      mountVespa() {
+        director.mountVespa();
+      },
+      dismountVespa() {
+        director.dismountVespa();
+      },
+      summonVespa() {
+        director.summonVespa();
+      },
+      flyFree() {
+        director.flyFree();
+      },
+      landHere() {
+        globeFlight.landHere();
       },
     };
     (window as unknown as { __olw: typeof api }).__olw = api;

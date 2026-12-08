@@ -244,6 +244,70 @@ export class PlanetController {
     if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z)) this.recover();
   }
 
+  /** Probe exact ground position beneath a world point (for parking/summoning vehicles or landing). */
+  probeGroundAt(p: Vector3, out = new Vector3()): Vector3 | null {
+    const up = _newUp.copy(p).normalize();
+    let from = 3.0;
+    let hit = this.castRay(_p.copy(p).addScaledVector(up, from), from + 40);
+    if (hit === null || (this.safety !== null && hit.collider.handle === this.safety)) {
+      from = 42;
+      hit = this.castRay(_p.copy(p).addScaledVector(up, from), from + 60) ?? hit;
+    }
+    if (!hit) return null;
+    return out.copy(p).addScaledVector(up, from - hit.timeOfImpact);
+  }
+
+  /** Spherical scooter physics step reusing Rapier collide-and-slide, ground following & depenetration. */
+  stepScooter(dt: number, forwardSpeed: number, yawDelta: number): void {
+    this.snapshot();
+    const up = this.up;
+    this.turning = false;
+    this.turnStarted = 0;
+    this.jumped = false;
+    this.landed = 0;
+
+    if (Math.abs(yawDelta) > 1e-6) {
+      this.facing.applyAxisAngle(up, yawDelta);
+      projectOnTangent(this.facing, up).normalize();
+    }
+    this.turnRate = dt > 1e-6 ? yawDelta / dt : 0;
+    this.vel.copy(this.facing).multiplyScalar(forwardSpeed);
+
+    _start.copy(this.pos);
+    headingQuaternion(this.facing, up, this.quat);
+
+    _rem.copy(this.vel).multiplyScalar(dt);
+    this.slide(_rem);
+
+    let drop: number = BODY.snap * 1.4;
+    if (!this.grounded) {
+      const g = GRAVITY * (this.vUp < 0 ? MOVE.fallGravity : 1);
+      const dv = -g * dt;
+      let dz = this.vUp * dt + 0.5 * dv * dt;
+      this.vUp = Math.max(this.vUp + dv, -MOVE.maxFall);
+      if (dz > 0) dz = this.castCeiling(dz);
+      this.pos.addScaledVector(up, dz);
+      this.airTime += dt;
+      drop = 0.02;
+    }
+    if (this.vUp <= 0 || this.grounded) this.followGround(drop, dt);
+    this.depenetrate();
+
+    upAt(this.pos, _newUp);
+    transportHeading(this.facing, up, _newUp);
+    this.vel.applyQuaternion(_q.setFromUnitVectors(up, _newUp));
+    projectOnTangent(this.vel, _newUp);
+
+    _d.copy(this.pos).sub(_start);
+    projectOnTangent(_d, _newUp);
+    this.speed = _d.lengthSq() > 1e-10 ? _d.length() / dt : 0;
+    up.copy(_newUp);
+
+    this.stepOffset *= Math.exp(-15 * dt);
+    if (Math.abs(this.stepOffset) < 1e-5) this.stepOffset = 0;
+    if (!Number.isFinite(this.pos.x + this.pos.y + this.pos.z)) this.recover();
+  }
+
   // ---------------------------------------------------------------------------------------------- pieces
 
   /** Returns true while a stepping turn on the spot holds her in place. */

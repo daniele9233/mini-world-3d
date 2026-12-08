@@ -38,3 +38,6 @@ assets/references/
 assets/textures/
 LaMangiaToia/
 strada.mp4
+
+# Regenerable aircraft texture cache
+blender/cache/

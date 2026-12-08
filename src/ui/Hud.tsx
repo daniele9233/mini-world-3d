@@ -4,7 +4,8 @@ import { CAMERA_VIEWS } from '../camera/thirdPerson';
 import { input } from '../interactions/input';
 import { WORLD_PLACES, regionAt } from '../story/corralejo';
 import { director } from '../story/director';
-import { globeFlight } from '../story/globeFlight';
+import { FREE_ALT_MAX, globeFlight } from '../story/globeFlight';
+import { vespa } from '../story/vespa';
 import { runtime } from '../store/runtime';
 import { useGame, type CameraView } from '../store/game';
 
@@ -79,16 +80,31 @@ export function ViewBar() {
     (cb) => globeFlight.subscribe(cb),
     () => globeFlight.active,
   );
+  const riding = useSyncExternalStore(
+    (cb) => vespa.subscribe(cb),
+    () => vespa.riding,
+  );
   if (phase !== 'play' || !hud || flying) return null;
   const curRegion = regionAt(runtime.player.pos);
   return (
     <div className="view-bar interactive" role="toolbar" aria-label="Visuale e viaggi">
+      <button
+        type="button"
+        className="view-pill view-pill--fly"
+        title="Decolla e pilota liberamente l'aereo dove vuoi nel mini mondo"
+        onClick={(e) => {
+          e.currentTarget.blur();
+          director.flyFree();
+        }}
+      >
+        <span className="fly-ico" aria-hidden="true">✈</span> Pilota aereo
+      </button>
       <div className="flight-wrap">
         <button
           type="button"
           className={`view-pill view-pill--fly${flightMenuOpen ? ' active' : ''}`}
           aria-expanded={flightMenuOpen}
-          title="Prendi l'aereo per volare in un altro luogo (tasto F)"
+          title="Scegli una destinazione o richiama la Vespa (tasto F)"
           onClick={(e) => {
             e.currentTarget.blur();
             setFlightMenuOpen(!flightMenuOpen);
@@ -99,7 +115,7 @@ export function ViewBar() {
         {flightMenuOpen && (
           <div className="flight-menu" role="menu" aria-label="Dove vuoi volare">
             <div className="flight-menu__head">
-              <span>Dove vuoi volare?</span>
+              <span>Viaggi e veicoli</span>
               <button
                 type="button"
                 className="flight-menu__close"
@@ -110,6 +126,37 @@ export function ViewBar() {
               </button>
             </div>
             <div className="flight-menu__list">
+              <button
+                type="button"
+                role="menuitem"
+                className="flight-item"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  director.flyFree();
+                }}
+              >
+                <span className="flight-item__name">
+                  <span className="flight-item__dot" aria-hidden="true" />
+                  ✈ Pilota l&apos;aereo (Volo libero)
+                </span>
+                <span className="flight-item__sub">Spazio sali · Q o Shift scendi · E atterra</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="flight-item"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  if (riding) director.dismountVespa();
+                  else director.summonVespa();
+                }}
+              >
+                <span className="flight-item__name">
+                  <span className="flight-item__dot" aria-hidden="true" />
+                  {riding ? '🛵 Scendi dalla Vespa' : '🛵 Porta qui la Vespa rossa'}
+                </span>
+                <span className="flight-item__sub">Guida liberamente ovunque (E per salire)</span>
+              </button>
               {WORLD_PLACES.map((p) => {
                 const here = curRegion === p.region && (p.id === 'piazza' || p.id === 'roma');
                 return (
@@ -171,17 +218,88 @@ export function ViewBar() {
   );
 }
 
+function Altimeter() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setHeight(Math.round(globeFlight.altitude)), 80);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <span className="flight-alt" aria-live="off">
+    {height} m{height >= FREE_ALT_MAX ? ' · max' : height <= 7 ? ' · min' : ''}
+  </span>;
+}
+
 export function FlightOverlay() {
   const hud = useGame((s) => s.hud);
+  const active = useSyncExternalStore(
+    (cb) => globeFlight.subscribe(cb),
+    () => globeFlight.active,
+  );
+  const mode = useSyncExternalStore(
+    (cb) => globeFlight.subscribe(cb),
+    () => globeFlight.mode,
+  );
   const dest = useSyncExternalStore(
     (cb) => globeFlight.subscribe(cb),
     () => (globeFlight.active ? globeFlight.dest : null),
+  );
+  const overZone = useSyncExternalStore(
+    (cb) => globeFlight.subscribe(cb),
+    () => globeFlight.overZone,
+  );
+  const landing = useSyncExternalStore(
+    (cb) => globeFlight.subscribe(cb),
+    () => globeFlight.freeLanding,
   );
   const camMode = useSyncExternalStore(
     (cb) => globeFlight.subscribe(cb),
     () => globeFlight.camMode,
   );
-  if (!dest || !hud) return null;
+  if (!active || !hud) return null;
+  if (mode === 'free') {
+    return (
+      <div className="flight-toast flight-free interactive" role="status" aria-live="polite">
+        <div className="flight-toast__route">
+          <span className="fly-ico" aria-hidden="true">✈</span>
+          <span>
+            {landing ? (
+              <em>Atterraggio in corso…</em>
+            ) : (
+              <>
+                <Altimeter />{overZone ? <> · <em>{overZone}</em></> : null}
+                <small className="flight-keys">WASD guida · Spazio sali · Q o Shift scendi</small>
+              </>
+            )}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="flight-toast__skip"
+          title="Cambia telecamera di volo tra vista dietro l'aereo e vista globale (tasto C)"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            globeFlight.toggleCamMode();
+          }}
+        >
+          {camMode === 'chase' ? 'Vista: Aereo (C)' : 'Vista: Globo (C)'}
+        </button>
+        {!landing && (
+          <button
+            type="button"
+            className="flight-toast__skip"
+            title="Atterra dolcemente nel punto sotto l'aereo (tasto E)"
+            onClick={(e) => {
+              e.currentTarget.blur();
+              globeFlight.landHere();
+            }}
+          >
+            Atterra qui (E)
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (!dest) return null;
   return (
     <div className="flight-toast interactive" role="status" aria-live="polite">
       <div className="flight-toast__route">
@@ -219,14 +337,32 @@ export function FlightOverlay() {
 export function Prompt() {
   const prompt = useGame((s) => s.prompt);
   const hud = useGame((s) => s.hud);
+  const riding = useSyncExternalStore(
+    (cb) => vespa.subscribe(cb),
+    () => vespa.riding,
+  );
   const [label, setLabel] = useState('');
   useEffect(() => {
     if (prompt) setLabel(prompt.label);
   }, [prompt]);
+  const onClick = () => {
+    if (!prompt) return;
+    if (prompt.id === 'vespa:mount') director.mountVespa();
+    else if (prompt.id === 'vespa:dismount') director.dismountVespa();
+  };
+  const clickable = prompt?.id === 'vespa:mount' || prompt?.id === 'vespa:dismount';
   return (
-    <div className={`prompt${prompt && hud ? ' on' : ''}`} aria-live="polite">
+    <div
+      className={`prompt${prompt && hud ? ' on' : ''}${clickable ? ' interactive' : ''}`}
+      aria-live="polite"
+      onClick={clickable ? onClick : undefined}
+      style={clickable ? { cursor: 'pointer' } : undefined}
+    >
       <span className="key">E</span>
       {label}
+      {riding && prompt?.id === 'vespa:dismount' ? (
+        <span style={{ opacity: 0.78, marginLeft: 10, fontSize: '0.88em' }}>· WASD/Frecce · S/↓ retromarcia · Shift turbo</span>
+      ) : null}
     </div>
   );
 }

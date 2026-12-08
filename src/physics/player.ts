@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import { input } from '../interactions/input';
 import { game } from '../store/game';
 import { runtime } from '../store/runtime';
+import { vespa } from '../story/vespa';
 import { SPAWN } from './blockout';
 import type { ColliderSet } from './colliders';
 import type { MoveIntent, PlanetController } from './controller';
@@ -162,16 +163,20 @@ class Player {
     transportHeading(runtime.camera.heading, this.transportUp, c.up);
     this.transportUp.copy(c.up);
 
-    if (this.scripted) this.follow(c, dt);
-    else if (phase === 'play' && third && !this.locked) {
-      const h = runtime.camera.heading;
-      _side.crossVectors(h, c.up);
-      i.wish.copy(h).multiplyScalar(input.move.y).addScaledVector(_side, input.move.x);
-      i.run = input.run;
-      i.backpedal = input.aim && input.move.y < -0.1;
-      i.jump = input.takeJump();
+    if (vespa.riding) {
+      vespa.stepRiding(dt, c, phase === 'play' && third && !this.locked);
+    } else {
+      if (this.scripted) this.follow(c, dt);
+      else if (phase === 'play' && third && !this.locked) {
+        const h = runtime.camera.heading;
+        _side.crossVectors(h, c.up);
+        i.wish.copy(h).multiplyScalar(input.move.y).addScaledVector(_side, input.move.x);
+        i.run = input.run;
+        i.backpedal = input.aim && input.move.y < -0.1;
+        i.jump = input.takeJump();
+      }
+      c.step(dt, i);
     }
-    c.step(dt, i);
     // Fell through the terrain onto the safety net: put her back on top of the world.
     if (c.safety !== null && c.grounded && c.groundCollider?.handle === c.safety) {
       c.teleport(_to.copy(c.pos), c.facing.clone());

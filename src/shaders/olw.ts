@@ -45,7 +45,7 @@ export const VERT_WIND = /* glsl */ `
 
 export const FRAG_PARS = /* glsl */ `
 varying vec4 vTint; varying vec4 vBA; varying vec3 vBB; varying vec3 vBC; varying vec3 vWP; varying vec2 vUvM;
-uniform vec3 uSkyC, uLobeC, uBounceC, uLampC, uSunDir, uSunC, uFogCool, uFogWarm, uZenith, uHorizon; uniform float uFogD, uTime, uGlow, uWindows, uEnvK;
+uniform vec3 uSkyC, uLobeC, uBounceC, uLampC, uSunDir, uSunC, uFogCool, uFogWarm, uZenith, uHorizon; uniform float uOrbit, uFogD, uTime, uGlow, uWindows, uEnvK;
 #if defined(OLW_TEX) || defined(OLW_GROUNDTEX)
 uniform sampler2D tC, tN, tR; uniform float uUv, uNK, uNeutral, uRoughK, uMetalK;
 #endif
@@ -118,7 +118,14 @@ export const FRAG_NORMAL = /* glsl */ `
 
 export const FRAG_LIGHTS_MAPS = /* glsl */ `
 #if defined( RE_IndirectDiffuse )
-  vec3 olwE = olwIrr()*olwAO; irradiance += olwE;
+  vec3 olwE = olwIrr()*olwAO;
+  // At orbital distances the actual lanterns are subpixel. Integrate their warm spill
+  // around the fountain, retaining baked occlusion and the silhouettes of the roofs.
+  if (uOrbit > 0. && vWP.y > 80.) {
+    float piazza = exp(-dot(vWP.xz,vWP.xz) / 310.) * (1. - smoothstep(5., 19., vWP.y - 90.));
+    olwE += PI * vec3(1.55,.69,.21) * piazza * uOrbit * olwAO;
+  }
+  irradiance += olwE;
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   { float vis = clamp(dot(olwE, vec3(.3,.5,.2))/(PI*max(.05, dot(uSkyC+uLobeC*.3+uLampC*.15, vec3(.3,.5,.2)))), 0., 1.); vis = mix(.12, 1., vis*vis*(3.-2.*vis)); radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness )*vis*uEnvK; }

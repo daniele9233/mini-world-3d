@@ -875,3 +875,14 @@ input[type='range']::-webkit-slider-thumb {
 @media (prefers-reduced-motion: reduce) {
   .fade, .title, .card, .prompt, .area, .loading { transition-duration: 0.01s; }
 }
+
+.flight-free { width: max-content; max-width: calc(100vw - 28px); }
+.flight-free .flight-keys { display: block; margin-top: 3px; color: #ede1cf; }
+.flight-alt { font: 600 15px var(--sans); font-variant-numeric: tabular-nums; color: #ffda9d; }
+.flight-free .flight-toast__skip { white-space: nowrap; padding: 9px 14px; }
+@media (max-width: 740px) {
+  .flight-free { flex-wrap: wrap; justify-content: center; gap: 8px; border-radius: 22px; bottom: 14px; padding: 12px; }
+  .flight-free .flight-toast__route { width: 100%; justify-content: center; text-align: center; }
+  .flight-free .fly-ico { display: none; }
+  .flight-free .flight-toast__skip { font-size: 10px; padding: 9px; }
+}

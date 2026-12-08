@@ -364,18 +364,19 @@ def _beer_mug(r=0.040, h=0.148):
 
 
 def cassa_bar_counter(rng, rects):
-    """Photo 2: Immediately LEFT on entry — sculpted dark-oak CASSA & bar booth, 4-tap brass beer tower
-    with oval medallions & curved levers, stacked beer mugs, espresso machine, upside-down hanging stemware,
-    mosaic watering can with cascading plant, twin green vintage lanterns, hanging CASSA plaque,
-    AND double dark-wood swing kitchen doors with riveted portholes, brass push-circles & recessed kitchen alcove."""
+    """Photo 2: Immediately LEFT on entry — sculpted warm-walnut CASSA & bar booth, 4-tap sculpted copper/brass
+    beer tower with foaming mugs, varied Italian aperitivo/liquor bottles, espresso machine, upside-down hanging
+    stemware, mosaic watering can with cascading plant, twin green vintage lanterns, hanging CASSA plaque,
+    AND double warm-walnut swing kitchen doors with riveted portholes, embossed brass push-plates & kitchen alcove."""
     g = Geo()
     w, d, h = 1.68, 2.78, 1.04
-    oak = hexc('#2e1c11', 0.18)
-    oak_mid = hexc('#492e1c', 0.16)
-    brass = hexc('#dfa846', 0.04)
-    brass_d = hexc('#b88636', 0.08)
-    chrome = hexc('#d6dce2', 0.08)
-    granite = hexc('#bfb5a4', 0.14)
+    oak = hexc('#583722', 0.14)
+    oak_mid = hexc('#744b2f', 0.12)
+    brass = hexc('#e6b44c', 0.04)
+    brass_d = hexc('#b87836', 0.08)
+    copper = hexc('#cf7940', 0.06)
+    chrome = hexc('#dce2e8', 0.06)
+    granite = hexc('#cbc1b0', 0.12)
 
     # 1. Sculpted front bar counter with recessed toe-kick & 3 raised molded panels
     g.merge(rbox(0.50, d - 0.06, 0.12, 0.008, 'WOOD', mulc(oak, 0.75), (w * 0.5 - 0.31, 0, 0.06)))  # recessed plinth
@@ -412,26 +413,37 @@ def cassa_bar_counter(rng, rects):
     g.merge(rbox(0.26, 0.54, 0.032, 0.006, 'METAL', chrome, (bx_t + 0.09, by_t, h + 0.036)))
     for sy_g in np.linspace(-0.22, 0.22, 11):
         g.merge(box(0.20, 0.014, 0.006, 'IRON', hexc('#22262b', 0.20), c=(bx_t + 0.09, by_t + sy_g, h + 0.054)))
-    # Turned sculpted brass column pedestal
-    col_p = cat([(0.005, 0.0)], [(0.088, 0.0)], [(0.092, 0.025)], [(0.070, 0.045)],
-                bez((0.062, 0.065), (0.048, 0.16), (0.050, 0.28), (0.068, 0.36), 6),
-                [(0.080, 0.39)], [(0.072, 0.41)], [(0.005, 0.42)])
-    g.merge(revolve(col_p, 'BRASS', brass, n=18), T(bx_t - 0.05, by_t, h + 0.022))
-    # Horizontal brass bridge housing + molded end-caps
-    g.merge(revolve([(0.005, -0.32), (0.046, -0.31), (0.052, -0.28), (0.052, 0.28), (0.046, 0.31), (0.005, 0.32)], 'BRASS', brass, n=16),
+    # Turned sculpted copper-and-brass column pedestal with ribbed rings & chrome collars
+    col_p = cat([(0.005, 0.0)], [(0.092, 0.0)], [(0.096, 0.025)], [(0.072, 0.048)],
+                bez((0.064, 0.068), (0.048, 0.16), (0.052, 0.28), (0.072, 0.36), 6),
+                [(0.084, 0.39)], [(0.074, 0.41)], [(0.005, 0.42)])
+    g.merge(revolve(col_p, 'METAL', copper, n=20), T(bx_t - 0.05, by_t, h + 0.022))
+    for zr_t, rr_t in ((0.032, 0.096), (0.21, 0.056), (0.385, 0.085)):
+        g.merge(torus(rr_t, 0.009, 'BRASS', brass, h + 0.022 + zr_t, 18, 6), T(bx_t - 0.05, by_t, 0))
+    # Horizontal brushed-copper bridge housing + sculpted brass end-caps
+    g.merge(revolve([(0.005, -0.33), (0.048, -0.32), (0.054, -0.28), (0.054, 0.28), (0.048, 0.32), (0.005, 0.33)], 'METAL', copper, n=18),
             T(bx_t - 0.05, by_t, h + 0.415) @ Rx(math.pi / 2))
+    for sy_cap in (-0.31, 0.31):
+        g.merge(torus(0.052, 0.010, 'BRASS', brass, 0.0, 16, 6), T(bx_t - 0.05, by_t + sy_cap, h + 0.415) @ Rx(math.pi / 2))
     badge_cols = ['#9e2428', '#224a78', '#b88628', '#245832']
     for ti, dy_t in enumerate((-0.21, -0.07, 0.07, 0.21)):
-        # Sculpted oval/round brass medallion with colored brewery emblem
+        # Sculpted oval/round brass medallion with colored brewery emblem + chrome collar
         g.merge(revolve([(0.005, -0.016), (0.058, -0.016), (0.060, 0.0), (0.054, 0.016), (0.005, 0.018)], 'BRASS', brass, n=16),
                 T(bx_t + 0.00, by_t + dy_t, h + 0.515) @ Ry(math.pi / 2) @ S(1.15, 1.0, 1.0))
         g.merge(revolve([(0.004, 0.018), (0.042, 0.018), (0.042, 0.023), (0.004, 0.023)], 'CERAMIC', hexc(badge_cols[ti], 0.06), n=12),
                 T(bx_t + 0.00, by_t + dy_t, h + 0.515) @ Ry(math.pi / 2) @ S(1.15, 1.0, 1.0))
-        # Tap body, curved chrome nozzle & ergonomic curved brass/black lever handle
+        # Tap body, curved chrome nozzle & turned walnut-and-brass lever handle
         g.merge(rod([[bx_t - 0.03, by_t + dy_t, h + 0.415], [bx_t + 0.085, by_t + dy_t, h + 0.405], [bx_t + 0.095, by_t + dy_t, h + 0.325]],
-                    [0.015, 0.012, 0.008], 'BRASS', brass_d, 8))
-        g.merge(rod([[bx_t + 0.065, by_t + dy_t, h + 0.425], [bx_t + 0.045, by_t + dy_t, h + 0.545]], [0.006, 0.011], 'IRON', hexc('#1e2024', 0.14), 7))
-        g.merge(sphere(0.015, 'BRASS', brass, 1, (1, 1, 1.3), (bx_t + 0.042, by_t + dy_t, h + 0.562)))
+                    [0.015, 0.012, 0.008], 'METAL', chrome, 8))
+        g.merge(rod([[bx_t + 0.065, by_t + dy_t, h + 0.425], [bx_t + 0.045, by_t + dy_t, h + 0.545]], [0.006, 0.012], 'WOOD', oak_mid, 7))
+        g.merge(sphere(0.016, 'BRASS', brass, 1, (1, 1, 1.3), (bx_t + 0.042, by_t + dy_t, h + 0.562)))
+    # 2 Freshly poured golden draft beers with creamy white foam sitting right on the drip tray!
+    for dy_p in (-0.12, 0.14):
+        g.merge(_beer_mug(0.039, 0.146), T(bx_t + 0.095, by_t + dy_p, h + 0.056) @ Rz(0.5))
+        g.merge(revolve([(0.004, 0.024), (0.033, 0.024), (0.035, 0.118), (0.004, 0.118)], 'FOOD', hexc('#dfa028', 0.08), n=10),
+                T(bx_t + 0.095, by_t + dy_p, h + 0.056))
+        g.merge(revolve([(0.004, 0.118), (0.036, 0.118), (0.037, 0.144), (0.028, 0.152), (0.004, 0.152)], 'FOOD', hexc('#faf4e4', 0.04), n=10),
+                T(bx_t + 0.095, by_t + dy_p, h + 0.056))
 
     # 4. DENSE ROWS OF REAL HANDLED BEER MUGS ON BOTH SIDES OF THE TOWER (Photo 2!)
     mug_tpl = _beer_mug(0.038, 0.142)
@@ -452,7 +464,7 @@ def cassa_bar_counter(rng, rects):
         g.merge(PT.espresso_cup(), T(ex - 0.06 + (ci_e % 2) * 0.11, ey - 0.22 + (ci_e // 2) * 0.16, h + 0.425))
     # Cash register & POS terminal on mid-shelf
     g.merge(rbox(0.32, 0.42, 0.24, 0.016, 'IRON', hexc('#22262c', 0.16), (w * 0.5 - 0.54, -0.82, h + 0.14)))
-    g.merge(rbox(0.14, 0.18, 0.10, 0.008, 'PAPER', hexc('#e6e2d6', 0.08), (w * 0.5 - 0.44, -0.78, h + 0.29)), Ry(-0.35))
+    g.merge(rbox(0.14, 0.18, 0.10, 0.008, 'PAPER', hexc('#e6e2d6', 0.08), (0, 0, 0)), T(w * 0.5 - 0.44, -0.78, h + 0.29) @ Ry(-0.35))
 
     # Back wall warm cream tile panel behind shelves + 2 shelves with hanging upside-down wine glasses & dense bottles!
     for si, zs in enumerate((1.52, 1.90)):
@@ -463,11 +475,22 @@ def cassa_bar_counter(rng, rects):
                 gy_g = -0.35 + gi * 0.11
                 if gy_g < d * 0.44:
                     g.merge(PT.wine_glass(fill=0.0, n=8), T(-w * 0.5 + 0.28, gy_g, zs - 0.008) @ Rx(math.pi))
-        for bi in range(11):
-            by = -d * 0.42 + bi * (d * 0.84 / 10.0)
-            bh = float(rng.uniform(0.22, 0.32))
-            gc = ['#1e3b22', '#5c3416', '#2a4d28', '#6b1c26', '#8a5e1e', '#1a2d3a'][bi % 6]
-            g.merge(PT.bottle(h=bh, glass=gc, n=9, label=True, seed=40 + si * 19 + bi), T(-w * 0.5 + 0.22 + float(rng.uniform(-0.04, 0.04)), by, zs + 0.016))
+        # Natural organic clusters of Italian aperitivo, wine, grappa & liqueur bottles (varied heights, widths & colors — NO military line!)
+        b_groups = [(-1.08, 0.31, '#b82226', 1.12), (-0.96, 0.24, '#e07a18', 1.25), (-0.85, 0.33, '#224824', 0.92),
+                    (-0.56, 0.27, '#e2c846', 1.05), (-0.42, 0.21, '#6c3818', 1.32), (-0.28, 0.30, '#2a4d28', 0.96),
+                    ( 0.06, 0.34, '#1e3820', 0.95), ( 0.18, 0.25, '#8c202a', 1.20), ( 0.34, 0.29, '#c86a1e', 1.08),
+                    ( 0.68, 0.23, '#3c2416', 1.35), ( 0.84, 0.32, '#244a22', 0.98), ( 0.98, 0.26, '#d8b638', 1.10)]
+        for bi, (by, bh, gc, sc_w) in enumerate(b_groups):
+            if si == 1 and bi in (2, 7):
+                # Vintage ceramic coffee/biscuit canister breaking up bottle repetition!
+                g.merge(revolve([(0.005, 0.0), (0.065, 0.0), (0.068, 0.15), (0.060, 0.175), (0.064, 0.195), (0.005, 0.205)],
+                                'CERAMIC', hexc('#efe6d4' if bi == 2 else '#c45238', 0.08), n=12),
+                        T(-w * 0.5 + 0.24, by, zs + 0.016))
+                continue
+            by_j = by + float(rng.uniform(-0.025, 0.025))
+            bx_j = -w * 0.5 + 0.22 + float(rng.uniform(-0.055, 0.055))
+            g.merge(PT.bottle(h=bh + (0.02 if si == 0 else -0.02), glass=gc, n=9, label=True, seed=40 + si * 19 + bi),
+                    T(bx_j, by_j, zs + 0.016) @ S(sc_w, sc_w, 1.0))
     # Warm under-canopy LED light bar
     g.merge(box(0.028, d - 0.24, 0.024, 'LAMP', hexc('#ffd48c', 1.15), c=(w * 0.5 - 0.14, 0, h_top - 0.07)))
 
@@ -564,19 +587,21 @@ def cassa_bar_counter(rng, rects):
 # ====================================================================
 def espresso_and_trolley(rng, rects):
     """Photo 3 & Photo C centerpiece:
-    1) Sculpted tall brass-dome vintage espresso machine (La Pavoni / Elektra Belle Epoque style!) with
-       molded base, perforated drip tray, riveted boiler bands, readable pressure gauge, fluted dome,
-       spread-wing brass eagle finial, twin protruding brew groups with black-handled portafilters,
-       extraction levers & curved steam wands, resting on a staved oak wine barrel!
-    2) Wheeled oak serving trolley ('carrello') with 4 swivel casters, PBD-draped blush-pink cloth,
+    1) Museum-grade vintage Italian hammered-copper & brass cupola espresso machine (Elektra Belle Epoque style!)
+       with burnished copper fluted boiler, riveted brass bands, brass cup-warmer gallery rail with stacked
+       porcelain espresso cups, readable pressure gauge, glass water-level sight tube, spread-wing brass eagle
+       finial, sculpted chrome/copper brew groups with walnut portafilters & copper steam wands on a staved oak barrel!
+    2) Wheeled warm-walnut serving trolley ('carrello') with 4 swivel casters, PBD-draped blush-ivory cloth,
        cutlery & woven wicker baskets filled with bread rolls and fruit!"""
     g = Geo()
-    brass = hexc('#e4b248', 0.03)
-    brass_d = hexc('#b88632', 0.08)
-    chrome = hexc('#dfe4ea', 0.06)
-    black = hexc('#181a1e', 0.18)
-    oak = hexc('#462917', 0.20)
-    oak_t = hexc('#5c361e', 0.16)
+    brass = hexc('#e8b84e', 0.04)
+    brass_d = hexc('#b47c2e', 0.08)
+    copper = hexc('#cd733c', 0.06)
+    copper_d = hexc('#984e24', 0.10)
+    chrome = hexc('#e2e8ee', 0.05)
+    black = hexc('#222428', 0.16)
+    oak = hexc('#5c3820', 0.16)
+    oak_t = hexc('#6e4428', 0.14)
 
     # 1. STAVED OAK BARREL PEDESTAL (16 individual curved staves + 4 riveted iron hoops!)
     n_st = 16
@@ -588,41 +613,55 @@ def espresso_and_trolley(rng, rects):
         rs_b = 0.305 + 0.058 * np.sin(np.pi * zs_b / 0.84)
         pts_st = np.c_[ca * rs_b, sa * rs_b, zs_b]
         g.merge(bar(pts_st, 0.118, 0.028, 'WOOD', stave_c, 0.004, up=(ca, sa, 0)))
-    g.merge(revolve([(0.005, 0.0), (0.30, 0.0), (0.35, 0.42), (0.30, 0.84), (0.005, 0.84)], 'WOOD', mulc(oak, 0.7), n=16))
+    g.merge(revolve([(0.005, 0.0), (0.30, 0.0), (0.35, 0.42), (0.30, 0.84), (0.005, 0.84)], 'WOOD', mulc(oak, 0.72), n=16))
     for zb in (0.08, 0.24, 0.60, 0.76):
         rb = 0.305 + 0.058 * math.sin(math.pi * zb / 0.84) + 0.016
-        g.merge(revolve([(rb, zb - 0.018), (rb + 0.006, zb - 0.016), (rb + 0.006, zb + 0.016), (rb, zb + 0.018)], 'IRON', hexc('#1e2024', 0.18), n=24))
-    # Molded dark-oak octagonal/round tabletop resting on the barrel
-    g.merge(revolve([(0.005, 0.84), (0.41, 0.84), (0.43, 0.865), (0.42, 0.89), (0.005, 0.89)], 'WOOD', hexc('#2a180e', 0.16), n=24))
+        g.merge(revolve([(rb, zb - 0.018), (rb + 0.006, zb - 0.016), (rb + 0.006, zb + 0.016), (rb, zb + 0.018)], 'IRON', hexc('#26292e', 0.16), n=24))
+    # Molded warm-walnut round tabletop resting on the barrel
+    g.merge(revolve([(0.005, 0.84), (0.41, 0.84), (0.43, 0.865), (0.42, 0.89), (0.005, 0.89)], 'WOOD', hexc('#462a18', 0.14), n=24))
 
-    # 2. SCULPTED VINTAGE TALL BRASS ESPRESSO MACHINE (z = 0.89 .. 2.02 m!)
+    # 2. SCULPTED VINTAGE TALL HAMMERED-COPPER & BRASS ESPRESSO MACHINE (z = 0.89 .. 2.04 m!)
     z0 = 0.89
-    # Stepped molded brass plinth base with 4 ball feet + circular perforated drip tray
+    # Stepped molded antique-bronze plinth base with 4 brass claw/ball feet + circular stainless drip tray
     for k in range(4):
         a = k * TAU / 4 + math.pi / 4
-        g.merge(sphere(0.026, 'BRASS', brass_d, 1, (1, 1, 0.75), (math.cos(a) * 0.25, math.sin(a) * 0.25, z0 + 0.014)))
-    base_p = cat([(0.005, z0 + 0.02)], [(0.28, z0 + 0.02)], [(0.29, z0 + 0.04)], [(0.27, z0 + 0.075)],
-                 [(0.28, z0 + 0.085)], [(0.265, z0 + 0.098)], [(0.24, z0 + 0.105)], [(0.005, z0 + 0.105)])
-    g.merge(revolve(base_p, 'BRASS', brass, n=28))
+        g.merge(sphere(0.028, 'BRASS', brass_d, 1, (1, 1, 0.75), (math.cos(a) * 0.25, math.sin(a) * 0.25, z0 + 0.015)))
+    base_p = cat([(0.005, z0 + 0.02)], [(0.28, z0 + 0.02)], [(0.292, z0 + 0.042)], [(0.272, z0 + 0.075)],
+                 [(0.284, z0 + 0.086)], [(0.266, z0 + 0.098)], [(0.242, z0 + 0.106)], [(0.005, z0 + 0.106)])
+    g.merge(revolve(base_p, 'METAL', copper_d, n=28))
+    g.merge(torus(0.286, 0.008, 'BRASS', brass, z0 + 0.042, 24, 6))
+    g.merge(torus(0.280, 0.007, 'BRASS', brass, z0 + 0.086, 24, 6))
     # Perforated stainless drip tray grid on top of base lip
     g.merge(revolve([(0.16, z0 + 0.107), (0.262, z0 + 0.107), (0.262, z0 + 0.114), (0.16, z0 + 0.114)], 'METAL', chrome, n=24))
     for kd in range(18):
         ad = kd * TAU / 18
         g.merge(sphere(0.009, 'IRON', black, 0, (1, 1, 0.3), (math.cos(ad) * 0.22, math.sin(ad) * 0.22, z0 + 0.114)))
 
-    # Tall vertical boiler cylinder with waisted neck, decorative brass bands, rivets & domed cupola!
-    boil_p = cat(
-        [(0.175, z0 + 0.105)], [(0.195, z0 + 0.125)], [(0.195, z0 + 0.56)],
-        [(0.212, z0 + 0.575)], [(0.212, z0 + 0.605)], [(0.192, z0 + 0.620)],  # decorative crown band
-        bez((0.192, z0 + 0.620), (0.190, z0 + 0.72), (0.145, z0 + 0.80), (0.068, z0 + 0.845), 8),  # sculpted dome!
-        [(0.076, z0 + 0.858)], [(0.044, z0 + 0.875)], [(0.022, z0 + 0.905)], [(0.004, z0 + 0.915)],
+    # Tall vertical FLUTED BURNISHED-COPPER boiler cylinder + decorative riveted brass bands & fluted cupola dome!
+    boil_cyl = [(0.176, z0 + 0.105), (0.194, z0 + 0.125), (0.194, z0 + 0.565), (0.192, z0 + 0.620)]
+    g.merge(revolve(boil_cyl, 'METAL', copper, n=32,
+                    disp=lambda A, R, Z: (R * (1.0 + 0.016 * np.cos(A * 16)), Z)))
+    dome_p = cat(
+        [(0.214, z0 + 0.575)], [(0.214, z0 + 0.608)], [(0.194, z0 + 0.622)],
+        bez((0.194, z0 + 0.622), (0.190, z0 + 0.72), (0.145, z0 + 0.80), (0.068, z0 + 0.848), 8),
+        [(0.078, z0 + 0.860)], [(0.046, z0 + 0.878)], [(0.024, z0 + 0.908)], [(0.004, z0 + 0.918)],
     )
-    g.merge(revolve(boil_p, 'BRASS', brass, n=28))
-    # Decorative mid-boiler band + rivets around upper crown!
-    g.merge(torus(0.198, 0.011, 'BRASS', brass_d, z0 + 0.36, 24, 6))
+    g.merge(revolve(dome_p, 'METAL', copper, n=32,
+                    disp=lambda A, R, Z: (R * (1.0 + 0.018 * np.cos(A * 16) * (Z > z0 + 0.625) * (Z < z0 + 0.845)), Z)))
+    # Contrasting gleaming brass waist & crown collars + brass rivets + upper cup-warmer gallery rail!
+    for zb_r, rb_r in ((z0 + 0.135, 0.199), (z0 + 0.365, 0.200), (z0 + 0.588, 0.216), (z0 + 0.858, 0.078)):
+        g.merge(torus(rb_r, 0.010, 'BRASS', brass, zb_r, 24, 6))
     for kr in range(16):
         ar = kr * TAU / 16
-        g.merge(sphere(0.008, 'BRASS', brass_d, 0, (1, 1, 1), (math.cos(ar) * 0.212, math.sin(ar) * 0.212, z0 + 0.590)))
+        g.merge(sphere(0.0085, 'BRASS', brass, 0, (1, 1, 1), (math.cos(ar) * 0.218, math.sin(ar) * 0.218, z0 + 0.592)))
+        g.merge(sphere(0.0075, 'BRASS', brass, 0, (1, 1, 1), (math.cos(ar) * 0.202, math.sin(ar) * 0.202, z0 + 0.365)))
+    # Vertical glass boiler water-level sight tube on side with brass end fittings!
+    g.merge(rod([[0.0, 0.215, z0 + 0.19], [0.0, 0.215, z0 + 0.49]], 0.011, 'GLASS', hexc('#e8f4f8', 0.24), 8))
+    for zs_f in (z0 + 0.18, z0 + 0.50):
+        g.merge(revolve([(0.005, -0.016), (0.018, -0.016), (0.018, 0.016), (0.005, 0.016)], 'BRASS', brass, n=10), T(0.0, 0.215, zs_f))
+    # 3 Porcelain espresso cups resting neatly on the stainless drip tray!
+    for a_cup in (-0.55, 0.55, 2.35):
+        g.merge(PT.espresso_cup(), T(math.cos(a_cup) * 0.225, math.sin(a_cup) * 0.225, z0 + 0.115))
 
     # Sculpted Brass Eagle Finial perched on orb atop the dome (signature Photo 3!)
     ze = z0 + 0.935
@@ -649,23 +688,23 @@ def espresso_and_trolley(rng, rects):
                 T(gx, 0.0, z0 + 0.50) @ Ry(math.pi / 2))
         sign_disc(g, (gx + sx_g * 0.018, 0.0, z0 + 0.50), ax_g, 0.060, rects['pressure_gauge'], n=18)
 
-    # 2 Protruding Sculpted Brass Brew Groups + Portafilters with Black Handles + Vertical Levers + Steam Wands!
+    # 3 Protruding Sculpted Chrome & Copper Brew Groups + Portafilters with Walnut Handles + Vertical Levers + Steam Wands!
     for ang_deg in (-145.0, 145.0, -35.0):
         ar = math.radians(ang_deg)
-        ca, sa = math.cos(ar), math.sin(ar)
         m_grp = T(0, 0, z0) @ Rz(ar)
-        # Protruding brass brew group housing + bell collar
-        g.merge(rod([[0.17, 0.0, 0.35], [0.29, 0.0, 0.35]], 0.034, 'BRASS', brass, 10), m_grp)
-        g.merge(revolve([(0.005, 0.25), (0.052, 0.26), (0.056, 0.30), (0.050, 0.38), (0.032, 0.42), (0.005, 0.43)], 'BRASS', brass, n=16),
+        # Protruding chrome & copper brew group housing + bell collar
+        g.merge(rod([[0.17, 0.0, 0.35], [0.29, 0.0, 0.35]], 0.032, 'METAL', chrome, 12), m_grp)
+        g.merge(revolve([(0.005, 0.25), (0.052, 0.26), (0.056, 0.30), (0.050, 0.38), (0.032, 0.42), (0.005, 0.43)], 'METAL', copper, n=18),
                 m_grp @ T(0.28, 0.0, 0.0))
-        # Portafilter basket + twin spouts + long ergonomic black bakelite handle (exact Photo C foreground!)
-        g.merge(revolve([(0.005, 0.21), (0.044, 0.22), (0.046, 0.26), (0.005, 0.26)], 'BRASS', brass_d, n=14), m_grp @ T(0.28, 0.0, 0.0))
-        g.merge(rod([[0.32, 0.0, 0.24], [0.46, 0.0, 0.22]], [0.011, 0.018], 'IRON', black, 8), m_grp)
-        g.merge(sphere(0.018, 'BRASS', brass, 1, (1, 1, 1), (0.465, 0.0, 0.22)), m_grp)
-        # Extraction lever / curved steam wand on alternating sides
+        g.merge(torus(0.054, 0.007, 'BRASS', brass, 0.30, 16, 5), m_grp @ T(0.28, 0.0, 0.0))
+        # Chrome portafilter basket + twin spouts + turned walnut handle
+        g.merge(revolve([(0.005, 0.21), (0.044, 0.22), (0.046, 0.26), (0.005, 0.26)], 'METAL', chrome, n=14), m_grp @ T(0.28, 0.0, 0.0))
+        g.merge(rod([[0.32, 0.0, 0.24], [0.46, 0.0, 0.22]], [0.011, 0.019], 'WOOD', oak, 8), m_grp)
+        g.merge(sphere(0.019, 'BRASS', brass, 1, (1, 1, 1), (0.465, 0.0, 0.22)), m_grp)
+        # Extraction lever / curved chrome steam wand
         if ang_deg < 0:
             g.merge(rod([[0.28, 0.0, 0.42], [0.34, 0.0, 0.56]], [0.008, 0.011], 'METAL', chrome, 6), m_grp)
-            g.merge(sphere(0.019, 'IRON', black, 1, (1, 1, 1.3), (0.345, 0.0, 0.575)), m_grp)
+            g.merge(sphere(0.019, 'WOOD', oak, 1, (1, 1, 1.3), (0.345, 0.0, 0.575)), m_grp)
         else:
             wand = catmull([[0.19, 0.0, 0.48], [0.27, 0.0, 0.46], [0.30, 0.0, 0.34], [0.26, 0.0, 0.21]], 2)
             g.merge(rod(wand, 0.0065, 'METAL', chrome, 6), m_grp)
@@ -802,24 +841,39 @@ def open_pizza_oven_station(rng, rects):
                             'WOOD', jitter(rng, hexc('#c49c6c', 0.16), 0.08), n=7), T(*p0) @ Rx(math.pi / 2))
             x_cur += r_log * 2.02 + float(rng.uniform(0.005, 0.025))
 
-    # Cream plaster chimney breast & cheeks (PLASTER with gentle patina & soot darkening near arch!)
+    # Cream plaster chimney breast & cheeks (warm luminous Roman stucco + subtle soot kiss right above oven mouth!)
     chim = Geo()
-    chim.merge(rbox(0.58, 1.26, 2.55, 0.022, 'PLASTER', plaster, (-1.38, 0.36, 2.32), sub=(2, 2, 5)))
-    chim.merge(rbox(0.58, 1.26, 2.55, 0.022, 'PLASTER', plaster, (0.18, 0.36, 2.32), sub=(2, 2, 5)))
-    chim.merge(rbox(2.14, 1.26, 1.65, 0.022, 'PLASTER', plaster, (-0.60, 0.36, 2.78), sub=(5, 2, 4)))
-    chim.map(lambda P: wobble(P, 0.009, 1.8, 404))
-    g.merge(age(chim, 404, 0.06, wl=0.35, z0=1.0, z1=1.8, dirt=0.22, dark=0.14, base=0.08))
+    chim.merge(rbox(0.58, 1.26, 2.55, 0.022, 'PLASTER', hexc('#f6ebd8', 0.0), (-1.38, 0.36, 2.32), sub=(2, 2, 5)))
+    chim.merge(rbox(0.58, 1.26, 2.55, 0.022, 'PLASTER', hexc('#f6ebd8', 0.0), (0.18, 0.36, 2.32), sub=(2, 2, 5)))
+    chim.merge(rbox(2.14, 1.26, 1.65, 0.022, 'PLASTER', hexc('#f6ebd8', 0.0), (-0.60, 0.36, 2.78), sub=(5, 2, 4)))
+    chim.map(lambda P: wobble(P, 0.007, 1.8, 404))
+    # Subtle warm wood-smoke soot kiss immediately above the arched mouth (z = 1.65..2.05, x = -0.9.. -0.3)
+    for vi in range(len(chim.V)):
+        Vc = chim.V[vi]
+        tc = np.asarray(chim.T[vi], float).copy()
+        soot = np.exp(-(((Vc[:, 0] + 0.60) / 0.46) ** 2 + ((Vc[:, 2] - 1.72) / 0.32) ** 2)) * (Vc[:, 1] < -0.15)
+        tc[:, :3] = np.clip(tc[:, :3] * (1.0 - 0.42 * soot)[:, None], 0.05, 1.0)
+        tc[:, 3] = 0.0
+        chim.T[vi] = tc
+    g.merge(chim)
     # Dark soot-lined refractory hearth floor & interior brick dome shell
-    g.merge(rbox(1.16, 1.12, 0.06, 0.01, 'BRICK', hexc('#321812', 0.28), (-0.60, 0.26, 1.07)))
-    g.merge(rbox(1.18, 0.36, 0.98, 0.02, 'BRICK', hexc('#2c1410', 0.30), (-0.60, 0.84, 1.52)))
-    # Sculpted curved molded terracotta arch surround (matching Photo 4's signature terracotta arch!)
-    th_ar = np.linspace(0, math.pi, 21)
-    r_in, r_out = 0.48, 0.63
-    arch_c = np.c_[-0.60 + np.cos(th_ar) * ((r_in + r_out) * 0.5), np.full(21, -0.26), 1.12 + np.sin(th_ar) * ((r_in + r_out) * 0.5)]
-    g.merge(along(arch_c, rect_section(0.15, 0.20, 0.028), 'TERRACOTTA', hexc('#a8542e', 0.20), up=(0, -1, 0)))
-    # Inner decorative brick arch ring & stepped outer molding
-    arch_o = np.c_[-0.60 + np.cos(th_ar) * (r_out + 0.045), np.full(21, -0.29), 1.12 + np.sin(th_ar) * (r_out + 0.045)]
-    g.merge(rod(arch_o, 0.024, 'TERRACOTTA', hexc('#b86036', 0.18), 8))
+    g.merge(rbox(1.16, 1.12, 0.06, 0.01, 'BRICK', hexc('#3c2018', 0.24), (-0.60, 0.26, 1.07)))
+    g.merge(rbox(1.18, 0.36, 0.98, 0.02, 'BRICK', hexc('#361a14', 0.26), (-0.60, 0.84, 1.52)))
+    # 17 INDIVIDUAL SCULPTED 3D BEVELED TERRACOTTA BRICK VOUSSOIRS + KEYSTONE around oven mouth (Piazza stone-arch craft!)
+    r_mid = 0.56
+    n_vous = 17
+    v_pal = [hexc('#b85d38', 0.16), hexc('#a64e2c', 0.18), hexc('#c46842', 0.14), hexc('#9c4a2b', 0.20)]
+    for kv in range(n_vous):
+        a_v = (kv + 0.5) * (math.pi / n_vous)
+        is_key = (kv == n_vous // 2)
+        vw = 0.165 if is_key else 0.142
+        vh = 0.115 if is_key else 0.090
+        vd = 0.235 if is_key else 0.205
+        vc = jitter(rng, hexc('#c97048', 0.12) if is_key else v_pal[kv % len(v_pal)], 0.06)
+        vx_v = -0.60 + math.cos(a_v) * r_mid
+        vz_v = 1.12 + math.sin(a_v) * r_mid
+        g.merge(rbox(vw, vd, vh, 0.014, 'TERRACOTTA', vc, (0, 0, 0)),
+                T(vx_v, -0.27, vz_v) @ Ry(-a_v))
     # Dark cast-iron mouth sill trim
     g.merge(rbox(1.14, 0.14, 0.032, 0.006, 'IRON', iron_d, (-0.60, -0.24, 1.095)))
 
@@ -933,12 +987,20 @@ def open_pizza_oven_station(rng, rects):
         g.merge(sphere(mr, 'FOOD', jitter(rng, hexc('#f4ede0', 0.08), 0.03), 1, (1.0, 1.0, 0.72), (0, 0, 0.014)), m_mush)
         g.merge(rod([[0, 0, -0.022], [0, 0, 0.012]], mr * 0.44, 'FOOD', hexc('#e6dcc8', 0.10), 6), m_mush)
 
-    # 3 TALL REALISTIC STACKS OF CRISP WHITE CERAMIC PIZZA PLATES (signature Photo 4 foreground!)
+    # 3 TALL REALISTIC STACKS OF CRISP WHITE CERAMIC PIZZA PLATES + flour-dusted dough prep & fresh basil pot!
     for px_st, py_st, n_pl in ((1.68, -0.95, 11), (2.16, -0.95, 12), (2.66, -0.78, 10)):
         for k in range(n_pl):
             jx = float(rng.uniform(-0.004, 0.004))
             jy = float(rng.uniform(-0.004, 0.004))
             g.merge(PT.plate(r=0.168, h=0.017, n=16), T(px_st + jx, py_st + jy, 0.992 + k * 0.0175))
+    # Stretched pizza dough round + tomato sauce stainless bowl + ladle on back granite prep counter!
+    g.merge(revolve([(0.005, 0.0), (0.155, 0.0), (0.162, 0.012), (0.140, 0.014), (0.005, 0.008)], 'FOOD', hexc('#f6efe2', 0.06), n=18), T(1.52, 0.34, 0.978))
+    g.merge(revolve([(0.005, 0.0), (0.085, 0.0), (0.105, 0.085), (0.096, 0.088), (0.080, 0.015)], 'METAL', chrome, n=14), T(1.92, 0.42, 0.978))
+    g.merge(revolve([(0.005, 0.065), (0.095, 0.065), (0.095, 0.072), (0.005, 0.072)], 'FOOD', hexc('#c4241a', 0.08), n=12), T(1.92, 0.42, 0.978))
+    g.merge(rod([[1.92, 0.42, 1.04], [2.04, 0.30, 1.24]], 0.007, 'METAL', chrome, 6))
+    # Stack of crisp cream cardboard pizza boxes on far right end of counter!
+    for kb_p in range(5):
+        g.merge(rbox(0.34, 0.34, 0.040, 0.004, 'PAPER', hexc('#ebe2cf', 0.08), (0, 0, 0)), T(1.16, 0.44, 1.00 + kb_p * 0.042) @ Rz(float(rng.uniform(-0.04, 0.04))))
 
     # Wall decor above the white tiles: 2 small framed prints + 4 sculpted copper pitchers/pots with handles + braided red chili bunch!
     g.merge(framed_art(0.36, 0.28, rects['painting_1'], frame_col='#462a18', gold_liner=False), T(1.16, 0.88, 2.50))

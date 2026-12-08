@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { fetchJson } from '../components/assets';
 import { projectOnTangent, upAt } from '../physics/planet';
 import { buildCorralejoSeats } from './corralejo';
+import { buildJuveniaSeats } from './juvenia';
 import { buildRomaSeats } from './roma';
 
 export interface Seat {
@@ -45,7 +46,7 @@ export const seats = {
   list: [] as Seat[],
   async load(): Promise<void> {
     const piazzaSeats = parseSeats(await fetchJson('/world/piazza.json'));
-    const extra = [...buildCorralejoSeats(), ...buildRomaSeats()];
+    const extra = [...buildCorralejoSeats(), ...buildRomaSeats(), ...buildJuveniaSeats()];
     extra.forEach((s, i) => {
       s.index = piazzaSeats.length + i;
     });

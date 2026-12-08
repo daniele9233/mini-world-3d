@@ -23,8 +23,8 @@ SEA = PL.SEA; WATER_Z = SEA + .035
 COPING_T = hexc('#eceae2', .08); STEP_T = hexc('#dad5cb', .18)
 SWAP = np.array([[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1.0]])
 
-SLAB_PAL = [hexc(c) for c in ('#858380', '#7c7b78', '#8d8b87', '#757471', '#82807c', '#918d86')]
-APRON_PAL = [hexc(c) for c in ('#9d8c83', '#95847b', '#a49389', '#8f8078', '#9b8b81')]
+SLAB_PAL = [hexc(c) for c in ('#b8afa0', '#aca394', '#c2b9aa', '#a49b8d', '#b4ab9c', '#c6bdb0')]
+APRON_PAL = [hexc(c) for c in ('#c4a694', '#ba9c8a', '#ccb09e', '#b29482', '#c0a290')]
 GERA_COLS = ['#c42632', '#d84558', '#f2efe8', '#e07284']
 
 def h_analytic(xy):
@@ -67,7 +67,7 @@ def put_prop(sk, res, m, kind='prop'):
     for l in ls:
         sk.lights.append(dict(pos=tuple(apply(m, [l['pos']])[0]), power=float(l['power']), color=tuple(l['color']), radius=float(l.get('radius', .06)), kind=kind))
 
-def running_slabs(x0, x1, y0, y1, rng, sx=.66, sy=.44, joint=.0075, h=.045, bev=.0075, apron_y=None):
+def running_slabs(x0, x1, y0, y1, rng, sx=.66, sy=.44, joint=.0060, h=.038, bev=.0075, apron_y=None):
     """Vectorised real-geometry bevelled running-bond granite slabs (16 verts, 24 tris per slab) with subtle
     height/tilt/colour variation and warm pinkish-stone apron near the storefront (ref 04)."""
     ny = max(1, int(round((y1 - y0) / sy))); dy = (y1 - y0) / ny
@@ -108,8 +108,8 @@ def running_slabs(x0, x1, y0, y1, rng, sx=.66, sy=.44, joint=.0075, h=.045, bev=
     # light windblown sand dusting near the sea-wall coping (y > 51.1)
     dust = smooth(50.8, 52.0, cy)[:, None] * (.45 + .55 * np.clip(pat + .5, 0, 1))[:, None]
     col_ = col_ * (1 - .18 * dust) + np.array(hexc('#d4c29e')[:3]) * (.18 * dust)
-    t = np.empty((n, 12, 4)); t[..., :3] = np.clip(col_, .04, 1)[:, None]; t[..., 3] = .16
-    t[:, :4, :3] *= .58; t[:, 4:8, :3] *= .84; t[:, :4, 3] = .65; t[:, 4:8, 3] = .34
+    t = np.empty((n, 12, 4)); t[..., :3] = np.clip(col_, .04, 1)[:, None]; t[..., 3] = .14
+    t[:, :4, :3] *= .78; t[:, 4:8, :3] *= .90; t[:, :4, 3] = .42; t[:, 4:8, 3] = .26
     # random per-slab UV offset so zero repetition is ever visible
     uo = rng.uniform(0, 6, (n, 1, 2)); uv_v = V[..., :2] + uo
     return Geo().add(V.reshape(-1, 3), FF, 'SLABS', t.reshape(-1, 4), uv_v.reshape(-1, 2)[FF])

@@ -56,17 +56,17 @@ def _clean_awning(PR, width, depth, stripes, drop=.23, seed=12, slope=21.0, stri
 
 def _wall_t(Q):
     z = Q[:, 2]; n = fbm(np.c_[Q[:, 0] * .45 + Q[:, 1] * .35, Q[:, 2] * .9, np.full(len(Q), 3.0)], 3, 5)
-    c = np.array(hexc('#eeece5')[:3])[None] * (.94 + .055 * n)[:, None]
-    wet = smooth(-.38, -1.05, z)[:, None]; c = c * (1 - .34 * wet) * (1 - wet * np.array([.0, .03, .09]))
-    return np.c_[np.clip(c, 0, 1), np.clip(.03 + .14 * wet[:, 0] + .04 * n, 0, .24)]
+    c = np.array(hexc('#ece5d6')[:3])[None] * (.93 + .075 * n)[:, None]
+    wet = smooth(-.32, -1.05, z)[:, None]; c = c * (1 - .38 * wet) * (1 - wet * np.array([.0, .035, .10]))
+    return np.c_[np.clip(c, 0, 1), np.clip(.12 + .18 * wet[:, 0] + .06 * np.abs(n), 0.06, .36)]
 
 def _seawall_seg(p0, p1, z0=-1.75, z1=.01, step=.85):
-    """Vertical whitewashed sea wall ribbon from 2D p0 to p1 (facing LEFT of travel p0->p1 = sea side)."""
+    """Vertical weathered Canarian lime-plaster sea wall ribbon from 2D p0 to p1 (facing LEFT of travel p0->p1 = sea side)."""
     p0, p1 = np.asarray(p0, float), np.asarray(p1, float); L_ = float(np.linalg.norm(p1 - p0))
     n = max(3, int(round(L_ / step)) + 1); ts = np.linspace(0, 1, n); zs = np.linspace(z0, z1, 7)
     d = unit(p1 - p0); out_n = np.array([-d[1], d[0], 0.0])
     P_ = np.stack([np.c_[np.full(len(zs), p0[0] + (p1[0] - p0[0]) * t), np.full(len(zs), p0[1] + (p1[1] - p0[1]) * t), zs] for t in ts], 0)
-    return grid(P_, 'WHITEWASH', _wall_t(P_.reshape(-1, 3)).reshape(P_.shape[:2] + (4,)), 'arc').facing(out_n)
+    return grid(P_, 'PLASTER', _wall_t(P_.reshape(-1, 3)).reshape(P_.shape[:2] + (4,)), 'arc').facing(out_n)
 
 def _coping_run(g, sk, p0, p1, rng, name_tag, step=.95, w=.56, h=.092):
     """Individual bevelled coastal concrete coping blocks (STONE) along 2D line p0->p1 (centerline offset 0.22 m inland)."""
@@ -129,7 +129,7 @@ def _slabs_poly(x0, x1, y0, y1, rng, keep_fn=None, sx=.74, sy=.50, apron_fn=None
             if keep_fn is not None and not keep_fn(cx_, cy_): continue
             rects.append((xa, xb, ya, yb))
     if not rects: return Geo()
-    R = np.array(rects, float); n = len(R); joint = .008; h = .045; bev = .008
+    R = np.array(rects, float); n = len(R); joint = .0060; h = .038; bev = .0075
     cx = (R[:, 0] + R[:, 1]) / 2; cy = (R[:, 2] + R[:, 3]) / 2
     hx = np.maximum((R[:, 1] - R[:, 0]) / 2 - joint / 2, .015); hy = np.maximum((R[:, 3] - R[:, 2]) / 2 - joint / 2, .015)
     zc = .0035 * fbm(np.c_[cx * .28, cy * .28, np.zeros(n)], 3, 21) + rng.normal(0, .0016, n)
@@ -150,8 +150,8 @@ def _slabs_poly(x0, x1, y0, y1, rng, keep_fn=None, sx=.74, sy=.50, apron_fn=None
     col_ = np.where(is_ap[:, None], ca, cs)
     pat = fbm(np.c_[cx * .22, cy * .22, np.full(n, 4.1)], 3, 25)
     col_ = col_ * (1 + rng.normal(0, .048, (n, 1)) + .075 * pat[:, None]) * (1 + rng.normal(0, .009, (n, 3)))
-    t = np.empty((n, 12, 4)); t[..., :3] = np.clip(col_, .04, 1)[:, None]; t[..., 3] = .16
-    t[:, :4, :3] *= .58; t[:, 4:8, :3] *= .84; t[:, :4, 3] = .65; t[:, 4:8, 3] = .34
+    t = np.empty((n, 12, 4)); t[..., :3] = np.clip(col_, .04, 1)[:, None]; t[..., 3] = .14
+    t[:, :4, :3] *= .78; t[:, 4:8, :3] *= .90; t[:, :4, 3] = .42; t[:, 4:8, 3] = .26
     uo = rng.uniform(0, 6, (n, 1, 2)); uv_v = V[..., :2] + uo
     return Geo().add(V.reshape(-1, 3), FF, 'SLABS', t.reshape(-1, 4), uv_v.reshape(-1, 2)[FF])
 
@@ -379,13 +379,22 @@ def build(hfn=None, seed=7):
 
     # ------------------------------------------------ 5. OLD PORT STONE BREAKWATER & 2 STEEL LATTICE HARBOUR CRANES (ref. 04)
     hb_pts = resample(np.c_[np.asarray(L.C_HARBOUR, float), np.zeros(len(L.C_HARBOUR))], step=1.4)
-    # massive chamfered concrete/masonry pier quay (top +0.85 m, walls down to -2.6 m) + smooth coping cap
+    # massive chamfered stone-block masonry pier quay (BLOCKS + coping cap + wooden quay fenders + pier-head beacon!)
     hb_prof = np.array([(-2.25, -2.6), (2.25, -2.6), (2.15, .82), (-2.15, .82)])
-    g.merge(sweep(hb_prof, hb_pts, 'STONE', hexc('#c4bfb4', .26), caps=True))
-    g.merge(sweep(np.array([(-2.22, .78), (2.22, .78), (2.22, .92), (-2.22, .92)]), hb_pts, 'STONE', hexc('#d9d4c8', .18), caps=True))
-    # low concrete safety parapet along outer NW ocean edge
+    g.merge(sweep(hb_prof, hb_pts, 'BLOCKS', hexc('#c6bfb0', .28), caps=True))
+    g.merge(sweep(np.array([(-2.24, .78), (2.24, .78), (2.24, .94), (-2.24, .94)]), hb_pts, 'STONE', hexc('#dfd8ca', .20), caps=True))
+    # low weathered stone safety parapet along outer NW ocean edge
     t_hb = unit(np.gradient(hb_pts, axis=0)); s_hb = np.cross(np.array([0, 0, 1.0]), t_hb)
-    g.merge(PC.rail_bar(hb_pts + s_hb * 1.85 + [0, 0, 1.15], .42, .52, 'STONE', hexc('#e2ded4', .16)))
+    g.merge(PC.rail_bar(hb_pts + s_hb * 1.85 + [0, 0, 1.15], .42, .52, 'PLASTER', hexc('#e8e2d4', .18)))
+    # Vertical timber harbour fenders along inner calm basin face
+    for idx_f in range(2, len(hb_pts) - 1, 2):
+        fp = hb_pts[idx_f] - s_hb[idx_f] * 2.22
+        g.merge(rbox(.18, .18, 2.25, .016, 'WOOD', hexc('#584434', .34), (fp[0], fp[1], -.30)))
+    # Harbour pier-head green/amber coastal navigation beacon at tip of breakwater!
+    tip_p = hb_pts[-1]
+    g.merge(rbox(.68, .68, .95, .022, 'PLASTER', hexc('#eee8dc', .16), (tip_p[0], tip_p[1], 1.38)))
+    g.merge(rbox(.74, .74, .12, .012, 'STONE', hexc('#d8d0c0', .20), (tip_p[0], tip_p[1], 1.88)))
+    put_prop(sk, PC.lamp_tall(seed=99, h=2.45, power=1.15), T(tip_p[0], tip_p[1], 1.92), 'street')
     # basalt rip-rap armor boulders along outer breakwater toe
     for k in range(28):
         idx_h = int(rng.integers(1, len(hb_pts) - 1))
@@ -494,18 +503,20 @@ def build(hfn=None, seed=7):
     wg = grid(P_w, 'SHALLOW', wt, P_w[..., :2].reshape(-1, 2))
     wet = Hw < WATER_Z + .10; keep_w = wet[:-1, :-1] | wet[1:, :-1] | wet[:-1, 1:] | wet[1:, 1:]; keep_faces(wg, keep_w); g.merge(wg)
 
-    # ------------------------------------------------ 7. CANARIAN WHITEWASHED SEAFRONT ARCHITECTURE (5 HERO BUILDINGS!)
-    WH = hexc('#f7f5ef', .02)
-    def can_style(bands=(3.34,)):
-        return dict(wallmat='WHITEWASH', plaster=WH, plaster2=None, h2=0, damage=.03, band=PC.BLUE, trim=hexc('#ece9e1', .03),
-                    frame=PC.BLUE_D, door=PC.BLUE_D, shutter=PC.BLUE, sur='plaster', sh='open', plinth=0, strings=(), bands=bands, string_sides=(0, 1, 2, 3))
+    # ------------------------------------------------ 7. PIAZZA-GRADE CANARIAN LIME-PLASTER SEAFRONT ARCHITECTURE (5 HERO BUILDINGS!)
+    WH = hexc('#f0e9db', .14)
+    def can_style(bands=(3.34,), plaster_c=None, dmg=.17, sh_c=None):
+        pc_ = plaster_c or WH
+        return dict(wallmat='PLASTER', plaster=pc_, plaster2=mulc(pc_, .95), h2=3.25, damage=dmg, band=PC.BLUE,
+                    trim=hexc('#dfd6c4', .18), frame=PC.BLUE_D, door=PC.BLUE_D, shutter=sh_c or PC.BLUE,
+                    sur='stone', sh='open', plinth=.52, strings=(3.32,), bands=(), string_sides=(0, 1, 2, 3))
 
     # --- 7a. APPROVED P3 HERO HOUSE: FOGALERA (x = -22.5 .. -13.0, y = 38.4 .. 46.4)
-    Hh = 7.05; roof_flat = dict(type='flat', parapet=.58, t=.25, coping=hexc('#f0eee7', .12))
+    Hh = 7.05; roof_flat = dict(type='flat', parapet=.58, t=.25, coping=hexc('#dfd7c8', .18))
     fac_fog = {
         0: [
-            dict(t='shop', x=3.45, w=4.50, h=2.66, bays=3, doorbay=1, room='cafe', name='fogalera', trim=hexc('#e9e5dc', .12)),
-            dict(t='door', x=7.35, w=1.00, h=2.26, sur='plaster', trim=PC.BLUE, name='casa_fogalera'),
+            dict(t='shop', x=3.45, w=4.50, h=2.66, bays=3, doorbay=1, room='cafe', name='fogalera', trim=hexc('#dfd6c6', .16)),
+            dict(t='door', x=7.35, w=1.00, h=2.26, arch=1, sur='stone', trim=PC.BLUE, name='casa_fogalera'),
             dict(t='small', x=8.75, w=.58, h=.78, z=1.26, sw=.12, lit=.28),
             dict(t='win', x=1.55, w=1.02, h=1.24, z=4.28, sw=.15, lit=.38, box=True),
             dict(t='win', x=4.70, w=1.02, h=1.24, z=4.28, sw=.15, lit=.78, box=True),
@@ -513,11 +524,11 @@ def build(hfn=None, seed=7):
         ],
         1: [dict(t='win', x=2.2, w=.92, h=1.12, z=4.30, sw=.14, lit=.25), dict(t='win', x=5.6, w=.92, h=1.12, z=4.30, sw=.14, lit=.42), dict(t='small', x=2.6, w=.60, h=.80, z=1.30, sw=.12, lit=.20)],
         2: [dict(t='win', x=4.7, w=.92, h=1.12, z=4.30, sw=.14)],
-        3: [dict(t='door', x=1.6, w=.95, h=2.20, sur='plaster', trim=PC.BLUE), dict(t='small', x=4.2, w=.60, h=.80, z=1.30, sw=.12, lit=.25), dict(t='win', x=5.8, w=.92, h=1.12, z=4.30, sw=.14, lit=.45)],
+        3: [dict(t='door', x=1.6, w=.95, h=2.20, sur='stone', trim=PC.BLUE), dict(t='small', x=4.2, w=.60, h=.80, z=1.30, sw=.12, lit=.25), dict(t='win', x=5.8, w=.92, h=1.12, z=4.30, sw=.14, lit=.45)],
     }
-    fr_fog = TN.building(sk, 'hull_stone_p4_casa_fogalera', [(-13.0, YH), (-22.5, YH), (-22.5, 38.4), (-13.0, 38.4)], Hh, can_style(), fac_fog, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=31, wob=.014)
+    fr_fog = TN.building(sk, 'hull_stone_p4_casa_fogalera', [(-13.0, YH), (-22.5, YH), (-22.5, 38.4), (-13.0, 38.4)], Hh, can_style(), fac_fog, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(0, 1), seed=31, wob=.016)
     M0 = fr_fog[0][0]
-    g.merge(_clean_awning(PR, 4.85, 1.42, ('#f8f6f0', '#1d56d4'), seed=12), M0 @ T(3.45, 0, 3.06))
+    g.merge(_clean_awning(PR, 4.85, 1.42, ('#f4eee2', '#2f5a8a'), seed=12), M0 @ T(3.45, 0, 3.06))
     put_prop(sk, PR.string_lights(apply(M0, [[1.15, -.88, 2.46]])[0], apply(M0, [[5.75, -.88, 2.46]])[0], sag=.11, n=9, seed=41, power=.52), np.eye(4), 'string')
     put_prop(sk, PC.sign_hanging(rects['fogalera']), M0 @ T(.62, 0, 2.74), 'sign')
     g.merge(PC.sign_fascia(rects['fogalera'], w=1.48, h=.48), M0 @ T(3.45, 0, 3.49))
@@ -549,7 +560,7 @@ def build(hfn=None, seed=7):
         ],
         3: [dict(t='win', x=2.6, w=.90, h=1.10, z=4.18, sw=.14, lit=.30), dict(t='small', x=5.5, w=.60, h=.78, z=1.32, sw=.12, lit=.22)],
     }
-    fr_w1 = TN.building(sk, 'hull_stone_p4_el_pescador', [(-24.2, YH), (-33.2, YH), (-33.2, 38.4), (-24.2, 38.4)], Hw1, can_style(bands=(3.28,)), fac_w1, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=32, wob=.014)
+    fr_w1 = TN.building(sk, 'hull_stone_p4_el_pescador', [(-24.2, YH), (-33.2, YH), (-33.2, 38.4), (-24.2, 38.4)], Hw1, can_style(bands=(3.28,), plaster_c=hexc('#ece4d4', .14), dmg=.19), fac_w1, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(0, 1), seed=32, wob=.016)
     Mw1 = fr_w1[0][0]
     g.merge(PC.sign_fascia(rects['pescador'], w=1.85, h=.54), Mw1 @ T(4.6, 0, 3.44))
     put_prop(sk, PC.sign_hanging(rects['pescador']), Mw1 @ T(8.15, 0, 2.70), 'sign')
@@ -568,9 +579,11 @@ def build(hfn=None, seed=7):
         col_box(sk, f'hull_wood_p4_w1tab_nocam_{ti}', (tx_, 47.92, .4), (.82, .82, .8))
 
     # --- 7c. NORTH COURTYARD PERGOLA TERRACE (x = -0.2 .. 9.0, y = 47.0 .. 49.4, cleanly fronting P5 Tapas Oscar block)
-    # whitewashed courtyard wall at y=47.08 with cobalt crest band & arched blind niches (zero overlap with y<=46.9!)
-    g.merge(rbox(9.2, .24, 3.65, .016, 'WHITEWASH', hexc('#f5f3ec', .02), (4.4, 47.08, 1.825)))
-    g.merge(rbox(9.3, .28, .12, .010, 'PAINTMETAL', PC.BLUE, (4.4, 47.08, 3.68)))
+    # weathered lime-plaster courtyard wall at y=47.08 with stone plinth, molded stone cornice & coastal crest band!
+    g.merge(rbox(9.2, .26, 3.65, .016, 'PLASTER', hexc('#efe8d9', .18), (4.4, 47.08, 1.825), sub=(8, 1, 4)))
+    g.merge(rbox(9.26, .32, .52, .014, 'STONE', hexc('#c4baa8', .26), (4.4, 47.08, .26), sub=(8, 1, 1)))
+    g.merge(rbox(9.34, .34, .14, .012, 'STONE', hexc('#dfd7c8', .20), (4.4, 47.08, 3.68), sub=(8, 1, 1)))
+    g.merge(rbox(9.30, .29, .09, .008, 'PAINTMETAL', PC.BLUE, (4.4, 47.08, 3.52)))
     for nx_ in (1.4, 4.4, 7.4):
         put_prop(sk, PC.coastal_sconce(10 + int(nx_), power=.72), T(nx_, 47.20, 2.28) @ Rz(math.pi), 'facade')
     put_prop(sk, PC.coastal_pergola(w=7.8, d=2.30, h=2.72, glass_front=True, lights=True, seed=22), T(4.4, 48.35, .003), 'string')
@@ -593,7 +606,7 @@ def build(hfn=None, seed=7):
         2: [],
         3: [dict(t='small', x=1.6, w=.58, h=.78, z=1.30, sw=.10, lit=.25)],
     }
-    fr_c1 = TN.building(sk, 'hull_stone_p4_la_lonja', [(19.2, 42.8), (12.2, 42.8), (12.2, 38.8), (19.2, 38.8)], Hc1, can_style(bands=(3.20,)), fac_c1, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=33, wob=.012)
+    fr_c1 = TN.building(sk, 'hull_stone_p4_la_lonja', [(19.2, 42.8), (12.2, 42.8), (12.2, 38.8), (19.2, 38.8)], Hc1, can_style(bands=(3.20,), plaster_c=hexc('#eee6d8', .15), dmg=.18), fac_c1, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(0,), seed=33, wob=.016)
     Mc1 = fr_c1[0][0]
     g.merge(PC.sign_fascia(rects['la_lonja'], w=1.82, h=.54), Mc1 @ T(3.5, 0, 3.30))
     g.merge(PC.pipe_rail(np.array([[12.35, 42.68, Hc1 + .075], [19.05, 42.68, Hc1 + .075]]), rng, h=.58))
@@ -625,9 +638,9 @@ def build(hfn=None, seed=7):
         2: [dict(t='win', x=3.0, w=.92, h=1.12, z=4.22, sw=.14, lit=.26), dict(t='win', x=6.2, w=.92, h=1.12, z=4.22, sw=.14, lit=.30)],
         3: [dict(t='win', x=3.2, w=.92, h=1.12, z=4.22, sw=.14, lit=.32)],
     }
-    fr_e2 = TN.building(sk, 'hull_stone_p4_casa_mare', [(XE_HOUSE, 11.4), (XE_HOUSE, 20.6), (16.6, 20.6), (16.6, 11.4)], He2, can_style(), fac_e2, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=35, wob=.014)
+    fr_e2 = TN.building(sk, 'hull_stone_p4_casa_mare', [(XE_HOUSE, 11.4), (XE_HOUSE, 20.6), (16.6, 20.6), (16.6, 11.4)], He2, can_style(plaster_c=hexc('#ede5d6', .15), dmg=.18, sh_c=hexc('#48685c', .20)), fac_e2, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(0, 1), seed=35, wob=.016)
     Me2 = fr_e2[0][0]
-    g.merge(_clean_awning(PR, 4.30, 1.32, ('#f8f6f0', '#2364c4'), seed=15), Me2 @ T(4.6, 0, 3.02))
+    g.merge(_clean_awning(PR, 4.30, 1.32, ('#f4eee2', '#2f5a8a'), seed=15), Me2 @ T(4.6, 0, 3.02))
     put_prop(sk, PC.coastal_sconce(6, power=.78), Me2 @ T(.95, 0, 2.25), 'facade')
     g.merge(PC.water_tank(6), T(18.8, 14.2, He2 - .58 + .015))
     g.merge(PC.pipe_rail(np.array([[XE_HOUSE - .12, 11.55, He2 + .075], [XE_HOUSE - .12, 20.45, He2 + .075]]), rng, h=.58))
@@ -641,10 +654,16 @@ def build(hfn=None, seed=7):
             col_f = [GERA_COLS[idx_a % len(GERA_COLS)], '#f2efe8'] if idx_a != 1 else ['#c42632', '#d84558']
             add_plant(sk, P.geranium_box(Lw - .06, seed=110 + idx_a, color=col_f, cascade=.7), m @ T(0, 0, .16))
 
-    # Lush climbing bougainvillea on Fogalera (approved P3) & Courtyard wall!
+    # Lush climbing bougainvillea framing Fogalera, El Pescador, Courtyard wall, La Lonja & Casa del Mare (Piazza greenery craft!)
     f0_ops = [(o['x0'] - .14, o['x1'] + .14, o['z0'] - .20 if o['z0'] > .2 else 0, o['z1'] + .22) for o in sk.fac['hull_stone_p4_casa_fogalera'][0]['ops']] + [(.35, .92, 1.95, 3.45)]
     add_plant(sk, P.climber(1.30, 5.20, seed=412, kind='bougainvillea', obstacles=f0_ops, start_points=[.20], coverage=.38, density=.95), M0 @ T(0, -.035, 0))
-    add_plant(sk, P.climber(1.60, 3.40, seed=415, kind='bougainvillea', start_points=[.35], coverage=.36, density=.85), T(8.5, 47.22, 0) @ Rz(math.pi))
+    add_plant(sk, P.climber(1.40, 4.80, seed=413, kind='bougainvillea', start_points=[.25], coverage=.34, density=.85), Mw1 @ T(.20, -.035, 0))
+    add_plant(sk, P.climber(1.80, 3.45, seed=415, kind='bougainvillea', start_points=[.35, 1.35], coverage=.40, density=.88), T(8.5, 47.22, 0) @ Rz(math.pi))
+    add_plant(sk, P.climber(1.35, 3.55, seed=416, kind='bougainvillea', start_points=[.25], coverage=.36, density=.85), Mc1 @ T(.15, -.035, 0))
+    add_plant(sk, P.climber(1.45, 5.10, seed=417, kind='bougainvillea', start_points=[.25], coverage=.34, density=.85), Me2 @ T(.20, -.035, 0))
+    # Overhead warm coastal festoon Edison string lights draping across Av. del Carmen junction & NE Cove corner!
+    put_prop(sk, PR.string_lights(np.array([-13.0, 46.5, 4.45]), np.array([-1.2, 51.3, 4.55]), sag=.42, n=13, seed=418, power=.72), np.eye(4), 'string')
+    put_prop(sk, PR.string_lights(np.array([9.0, 47.1, 3.70]), np.array([17.2, 46.0, 4.40]), sag=.35, n=10, seed=419, power=.72), np.eye(4), 'string')
 
     # 7 HERO CANARIAN DATE PALMS (Phoenix canariensis!) framing Av. Maritima & the beach street arrival (strada.mp4 f_024, f_028!)
     palms_plan = [

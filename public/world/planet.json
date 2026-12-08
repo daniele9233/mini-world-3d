@@ -183,17 +183,6 @@
     "meta": "p0_layout.json"
    },
    {
-    "name": "roma_mangiatoia",
-    "static": "roma_mangiatoia.glb",
-    "inst": "roma_mangiatoia_inst.glb",
-    "bin": "roma_mangiatoia_inst.bin",
-    "meta": "roma_mangiatoia.json"
-   },
-   {
-    "name": "roma_mangiatoia_trans",
-    "static": "roma_mangiatoia_trans.glb"
-   },
-   {
     "name": "corralejo_p2",
     "static": "corralejo_p2.glb",
     "inst": "corralejo_p2_inst.glb",
@@ -216,15 +205,15 @@
     "static": "corralejo_p4_trans.glb"
    },
    {
-    "name": "corralejo_p5",
-    "static": "corralejo_p5.glb",
-    "inst": "corralejo_p5_inst.glb",
-    "bin": "corralejo_p5_inst.bin",
-    "meta": "corralejo_p5.json"
+    "name": "roma_mangiatoia",
+    "static": "roma_mangiatoia.glb",
+    "inst": "roma_mangiatoia_inst.glb",
+    "bin": "roma_mangiatoia_inst.bin",
+    "meta": "roma_mangiatoia.json"
    },
    {
-    "name": "corralejo_p5_trans",
-    "static": "corralejo_p5_trans.glb"
+    "name": "roma_mangiatoia_trans",
+    "static": "roma_mangiatoia_trans.glb"
    },
    {
     "name": "corralejo_p6",
@@ -236,6 +225,28 @@
    {
     "name": "corralejo_p6_trans",
     "static": "corralejo_p6_trans.glb"
+   },
+   {
+    "name": "corralejo_p5",
+    "static": "corralejo_p5.glb",
+    "inst": "corralejo_p5_inst.glb",
+    "bin": "corralejo_p5_inst.bin",
+    "meta": "corralejo_p5.json"
+   },
+   {
+    "name": "corralejo_p5_trans",
+    "static": "corralejo_p5_trans.glb"
+   },
+   {
+    "name": "roma_juvenia",
+    "static": "roma_juvenia.glb",
+    "inst": "roma_juvenia_inst.glb",
+    "bin": "roma_juvenia_inst.bin",
+    "meta": "roma_juvenia.json"
+   },
+   {
+    "name": "roma_juvenia_trans",
+    "static": "roma_juvenia_trans.glb"
    }
   ]
  }

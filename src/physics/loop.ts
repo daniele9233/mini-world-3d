@@ -14,6 +14,7 @@ export const ORDER = {
   director: 10,
   simulation: 20,
   player: 30,
+  vehicle: 35,
   character: 40,
   camera: 50,
   world: 60,

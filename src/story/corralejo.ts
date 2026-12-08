@@ -6,6 +6,7 @@
 import { Matrix3, Vector3 } from 'three';
 import { R, projectOnTangent, upAt } from '../physics/planet';
 import { romaHeading, romaToPole, worldToRoma } from './roma';
+import { juveniaHeading, juveniaToPole, worldToJuvenia } from './juvenia';
 import type { Seat } from './seats';
 
 const CORR_AZ = (-75 * Math.PI) / 180;
@@ -120,6 +121,11 @@ export function zoneNameAt(pos: Vector3): string | null {
     const [rx, ry] = r;
     if (rx >= -23 && rx <= 23 && ry >= -23 && ry <= 23) return 'Pizzeria La Mangiatoia · Roma';
   }
+  const j = worldToJuvenia(pos);
+  if (j) {
+    const [jx, jy] = j;
+    if (jx >= -26 && jx <= 26 && jy >= -26 && jy <= 26) return 'Palestra Juvenia · Roma';
+  }
   const c = worldToCorr(pos);
   if (!c) return null;
   const [cx, cy] = c;
@@ -140,7 +146,7 @@ export function regionAt(pos: Vector3): WorldRegion | null {
     const poleArc = Math.acos(Math.max(-1, Math.min(1, pos.y / L))) * R;
     if (poleArc < 44) return 'piazza';
   }
-  if (worldToRoma(pos)) return 'roma';
+  if (worldToRoma(pos) || worldToJuvenia(pos)) return 'roma';
   if (worldToCorr(pos)) return 'corralejo';
   return null;
 }
@@ -209,6 +215,15 @@ export const WORLD_PLACES: PlaceTarget[] = [
     pole: romaToPole(0.0, -11.4),
     heading: romaHeading([0.0, -11.4], [0.0, -2.0]),
     z: 0.09,
+  },
+  {
+    id: 'juvenia',
+    region: 'roma',
+    label: 'Palestra Juvenia',
+    subtitle: 'Roma · Via Ischia di Castro',
+    pole: juveniaToPole(3.8, -11.6),
+    heading: juveniaHeading([3.8, -11.6], [-2.0, -11.6]),
+    z: 0.04,
   },
   {
     id: 'carmen',

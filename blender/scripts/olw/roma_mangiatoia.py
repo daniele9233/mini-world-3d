@@ -64,34 +64,59 @@ from .props_util import light, rng_, rbox, mulc, bar, rod, revolve, torus, along
 from .lungomare import col_mesh, col_box, add_plant, put_prop
 
 
-def _tiled_floor(sk, x0, x1, y0, y1, z, tw, th, rng, palette, mat='TERRACOTTA', mortar_hex='#4e3e34',
-                 angle=0.0, stagger=0.0, joint=0.0085, dome=0.0028, exclude_fn=None, margin=0.04):
-    """Piazza-grade real 3D beveled tiled/paved floor (ground.stones) over a recessed dark mortar bed."""
-    nx_m = max(6, int(round((x1 - x0) / 0.85)))
-    ny_m = max(6, int(round((y1 - y0) / 0.85)))
+def _clip_convex_rect(pts, x0, x1, y0, y1):
+    """Exact Sutherland-Hodgman clip of a 2D convex polygon to [x0, x1] x [y0, y1]."""
+    poly = [tuple(p) for p in pts]
+    for fn_in, fn_isect in (
+        (lambda p: p[0] >= x0, lambda a, b: (x0, a[1] + (b[1] - a[1]) * (x0 - a[0]) / (b[0] - a[0] + 1e-12))),
+        (lambda p: p[0] <= x1, lambda a, b: (x1, a[1] + (b[1] - a[1]) * (x1 - a[0]) / (b[0] - a[0] + 1e-12))),
+        (lambda p: p[1] >= y0, lambda a, b: (a[0] + (b[0] - a[0]) * (y0 - a[1]) / (b[1] - a[1] + 1e-12), y0)),
+        (lambda p: p[1] <= y1, lambda a, b: (a[0] + (b[0] - a[0]) * (y1 - a[1]) / (b[1] - a[1] + 1e-12), y1)),
+    ):
+        if not poly:
+            return []
+        out = []
+        s = poly[-1]
+        for e in poly:
+            if fn_in(e):
+                if not fn_in(s):
+                    out.append(fn_isect(s, e))
+                out.append(e)
+            elif fn_in(s):
+                out.append(fn_isect(s, e))
+            s = e
+        poly = out
+    return poly
+
+
+def _tiled_floor(sk, x0, x1, y0, y1, z, tw, th, rng, palette, mat='TERRACOTTA', mortar_hex='#9a8b78',
+                 angle=0.0, stagger=0.0, joint=0.0055, dome=0.0016, exclude_fn=None, margin=0.02):
+    """Artisan Roman 3D beveled tiled floor with warm shallow lime-sand grout (zero black crevices, zero inverted tiles)."""
+    nx_m = max(10, int(round((x1 - x0) / 0.55)))
+    ny_m = max(10, int(round((y1 - y0) / 0.55)))
     Xm, Ym = np.meshgrid(np.linspace(x0, x1, nx_m), np.linspace(y0, y1, ny_m), indexing='ij')
-    Pm = np.stack([Xm, Ym, np.full_like(Xm, z - 0.016)], -1)
-    sk.g.merge(grid(Pm, 'STONEFINE', hexc(mortar_hex, 0.30), Pm[..., :2].reshape(-1, 2)).facing(np.array([0, 0, 1.0])))
+    Pm = np.stack([Xm, Ym, np.full_like(Xm, z - 0.0032)], -1)
+    sk.g.merge(grid(Pm, 'STONEFINE', hexc(mortar_hex, 0.14), Pm[..., :2].reshape(-1, 2)).facing(np.array([0, 0, 1.0])))
 
     mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
     hx, hy = (x1 - x0) * 0.5, (y1 - y0) * 0.5
-    cells = []
+    polys = []
     if abs(angle) < 1e-6:
         ny_t = max(1, int(math.ceil((y1 - y0) / th)))
         for j in range(ny_t):
             vy0 = max(y0 + margin, y0 + j * th)
             vy1 = min(y1 - margin, y0 + (j + 1) * th)
-            if vy1 - vy0 < 0.06:
+            if vy1 - vy0 < 0.05:
                 continue
             off = (j % 2) * stagger * tw
             u = x0 - off
             while u < x1 - margin:
                 ux0 = max(x0 + margin, u)
                 ux1 = min(x1 - margin, u + tw)
-                if ux1 - ux0 >= 0.06:
+                if ux1 - ux0 >= 0.05:
                     cx, cy = (ux0 + ux1) * 0.5, (vy0 + vy1) * 0.5
                     if exclude_fn is None or not exclude_fn(cx, cy):
-                        cells.append([[ux0, vy0], [ux1, vy0], [ux1, vy1], [ux0, vy1]])
+                        polys.append(np.array([[ux0, vy0], [ux1, vy0], [ux1, vy1], [ux0, vy1]], float))
                 u += tw
     else:
         R_b = math.hypot(hx, hy) + max(tw, th)
@@ -105,37 +130,90 @@ def _tiled_floor(sk, x0, x1, y0, y1, z, tw, th, rng, palette, mat='TERRACOTTA', 
                 pts = np.array([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], float)
                 wx = mx + pts[:, 0] * ca - pts[:, 1] * sa
                 wy = my + pts[:, 0] * sa + pts[:, 1] * ca
-                cx, cy = float(wx.mean()), float(wy.mean())
-                if not (x0 + margin <= cx <= x1 - margin and y0 + margin <= cy <= y1 - margin):
+                clipped = _clip_convex_rect(np.c_[wx, wy], x0 + margin, x1 - margin, y0 + margin, y1 - margin)
+                if len(clipped) < 3:
                     continue
+                P_c = np.asarray(clipped, float)
+                cx, cy = float(P_c[:, 0].mean()), float(P_c[:, 1].mean())
                 if exclude_fn is not None and exclude_fn(cx, cy):
                     continue
-                wx = np.clip(wx, x0 + 0.02, x1 - 0.02)
-                wy = np.clip(wy, y0 + 0.02, y1 - 0.02)
-                area = 0.5 * abs(float(np.sum(wx * np.roll(wy, -1) - np.roll(wx, -1) * wy)))
-                if area >= 0.025:
-                    cells.append(np.c_[wx, wy])
-    if cells:
-        Q = np.asarray(cells, float)
-        sk.g.merge(GR.stones(Q, rng, palette, mat=mat, joint=joint, h=0.022, dome=dome,
-                             round_=0.055, tilt=0.0010, var=0.055,
-                             zfn=lambda P: np.zeros(len(P)), dirt=0.22, z=z))
+                area = 0.5 * abs(float(np.sum(P_c[:, 0] * np.roll(P_c[:, 1], -1) - np.roll(P_c[:, 0], -1) * P_c[:, 1])))
+                if area >= 0.014:
+                    polys.append(P_c)
+
+    if not polys:
+        return
+    pal = np.array(palette)[:, :3]
+    g_t = Geo()
+    V_all, F_all, T_all, UV_all = [], [], [], []
+    v_off = 0
+    for P_c in polys:
+        # Ensure CCW winding
+        ar = 0.5 * float(np.sum(P_c[:, 0] * np.roll(P_c[:, 1], -1) - np.roll(P_c[:, 0], -1) * P_c[:, 1]))
+        if ar < 0:
+            P_c = P_c[::-1]
+        k = len(P_c)
+        c2 = P_c.mean(0)
+        # Shrink inward by joint/2 along vectors from centroid for crisp clean grout lines
+        d2 = P_c - c2
+        lens = np.linalg.norm(d2, axis=1, keepdims=True)
+        shr = np.maximum(0.25, 1.0 - (joint * 0.72) / np.maximum(lens, 0.03))
+        P_out = c2 + d2 * shr
+        P_bev = c2 + d2 * np.maximum(0.20, shr - 0.045)
+        zt = z + float(rng.uniform(-0.0004, 0.0004))
+        V_lo = np.c_[P_out, np.full(k, zt - 0.0042)]
+        V_hi = np.c_[P_bev, np.full(k, zt)]
+        V_ctr = np.array([[c2[0], c2[1], zt + dome]])
+        V_tile = np.vstack([V_lo, V_hi, V_ctr])
+
+        # Gentle artisan terracotta variation (never black!)
+        col = pal[int(rng.integers(len(pal)))].copy()
+        pat = float(fbm(np.array([[c2[0] * 0.35, c2[1] * 0.35, 0.0]]), 3, 9)[0])
+        col = np.clip(col * (1.0 + float(rng.normal(0, 0.042)) + 0.08 * pat), 0.06, 0.98)
+        T_tile = np.empty((2 * k + 1, 4))
+        T_tile[:, :3] = col
+        T_tile[:k, :3] *= 0.86  # soft warm edge bevel shading (no black lines!)
+        T_tile[:, 3] = 0.14
+        T_tile[:k, 3] = 0.24
+
+        ang_uv = float(rng.uniform(0, TAU))
+        cu, su = math.cos(ang_uv), math.sin(ang_uv)
+        ou, ov = float(rng.uniform(0, 6)), float(rng.uniform(0, 6))
+        rel = V_tile[:, :2] - c2
+        uv_v = np.c_[rel[:, 0] * cu - rel[:, 1] * su + ou, rel[:, 0] * su + rel[:, 1] * cu + ov]
+
+        F_tile = []
+        for idx in range(k):
+            nx_i = (idx + 1) % k
+            F_tile.append([v_off + idx, v_off + nx_i, v_off + k + nx_i, v_off + k + idx])
+            F_tile.append([v_off + k + idx, v_off + k + nx_i, v_off + 2 * k, -1])
+        F_arr = np.asarray(F_tile, int)
+        UV_tile = uv_v[np.where(F_arr >= 0, F_arr - v_off, 0)]
+        V_all.append(V_tile)
+        F_all.append(F_arr)
+        T_all.append(T_tile)
+        UV_all.append(UV_tile)
+        v_off += 2 * k + 1
+
+    g_t.add(np.vstack(V_all), np.vstack(F_all), mat, np.vstack(T_all), np.vstack(UV_all))
+    sk.g.merge(g_t)
 
 
 def _plaster_wall(w, d, h, cx, cy, zc, ext_side, sub=(4, 1, 6), seed=1,
-                  in_hex='#f4ecdc', out_hex='#e6d1b3', out_dmg=0.22):
-    """Piazza-grade PLASTER wall: subtle warm-ivory hand-troweled lime plaster on interior side,
+                  in_hex='#f6ecd8', out_hex='#e6d1b3', out_dmg=0.22):
+    """Piazza-grade PLASTER wall: luminous hand-troweled Venetian cream-apricot stucco inside (zero crumbling holes!),
     sun-baked weathered Roman stucco with patina & rising damp on exterior side."""
-    g = rbox(w, d, h, 0.015, 'PLASTER', hexc(in_hex, 0.04), (cx, cy, zc), sub=sub)
+    g = rbox(w, d, h, 0.015, 'PLASTER', hexc(in_hex, 0.0), (cx, cy, zc), sub=sub)
     V = g.V[0]
     n_in = fbm(V * 0.55 + seed, 3, seed)
     n_out = fbm(V * 0.35 + seed * 3.1, 3, seed + 17)
     n_dmg = fbm(V * 0.72 + seed * 5.7, 3, seed + 31)
-    c_in = np.asarray(hexc(in_hex, 0.04), float)
+    c_in = np.asarray(hexc(in_hex, 0.0), float)
     c_out = np.asarray(hexc(out_hex, out_dmg), float)
     t = np.tile(c_in, (len(V), 1))
-    t[:, :3] = np.clip(c_in[:3] * (0.97 + 0.04 * n_in)[:, None], 0, 1)
-    t[:, 3] = np.clip(0.035 + 0.02 * np.abs(n_in), 0.01, 0.08)
+    # Soft warm sunlit venetian-plaster tonal variation indoors (alpha=0.0 -> zero dark brown plaster holes!)
+    t[:, :3] = np.clip(c_in[:3] * (0.96 + 0.06 * n_in)[:, None], 0, 1)
+    t[:, 3] = 0.0
 
     if ext_side == '-x':
         is_ext = V[:, 0] < cx - w * 0.10
@@ -153,7 +231,7 @@ def _plaster_wall(w, d, h, cx, cy, zc, ext_side, sub=(4, 1, 6), seed=1,
     if is_ext.any():
         damp = np.exp(-np.maximum(V[is_ext, 2] - 0.06, 0.0) / 0.85) * 0.18
         col_e = c_out[:3] * (0.92 + 0.12 * n_out[is_ext])[:, None] * (1.0 - damp)[:, None]
-        dmg_e = np.clip(out_dmg * (0.65 + 0.85 * np.maximum(n_dmg[is_ext] + 0.25, 0.0)) + damp * 0.75, 0.06, 0.58)
+        dmg_e = np.clip(out_dmg * (0.65 + 0.85 * np.maximum(n_dmg[is_ext] + 0.25, 0.0)) + damp * 0.75, 0.06, 0.56)
         t[is_ext, :3] = np.clip(col_e, 0, 1)
         t[is_ext, 3] = dmg_e
     g.T[0] = t
@@ -669,10 +747,10 @@ def build(seed=67):
     # ================================================================
     # 2. HERO ARCHED ENTRANCE TUNNEL (x = -1.70..1.70, y = -11.6..-3.0) — EXACT PHOTO 1!
     # ================================================================
-    # Real 3D beveled Roman brick walkway (Piazza ground.stones!) over dark mortar joints
-    tunnel_pal = [hexc(c) for c in ('#c4866e', '#b97b64', '#ce927a', '#ae725c', '#c7907a')]
+    # Real 3D beveled Roman brick walkway over warm sand-lime mortar joints
+    tunnel_pal = [hexc(c) for c in ('#ce9078', '#c4866e', '#d89b82', '#ba7c64', '#d0967e')]
     _tiled_floor(sk, -1.72, 1.72, -11.75, -2.95, 0.072, 0.38, 0.22, rng, tunnel_pal,
-                 mat='BRICK', mortar_hex='#584840', angle=0.0, stagger=0.5, joint=0.008, dome=0.0028)
+                 mat='BRICK', mortar_hex='#94867a', angle=0.0, stagger=0.5, joint=0.006, dome=0.0018)
     # Continuous terracotta curb rails + angled sawtooth edging bricks along both sides (Photo 1 & photo_2!)
     for sx in (-1, 1):
         sk.g.merge(rbox(0.08, 8.6, 0.11, 0.010, 'TERRACOTTA', hexc('#9e4e38', 0.22), (sx * 1.72, -7.3, 0.11)))
@@ -795,14 +873,15 @@ def build(seed=67):
     rw, rd = rx1 - rx0, ry1 - ry0
     wh = 3.88
     wt = 0.34
-    dado_wood = hexc('#3b2517', 0.18)
-    beam_wood = hexc('#2c1b11', 0.18)
+    dado_wood = hexc('#623e26', 0.14)
+    dado_trim = hexc('#7a4e30', 0.12)
+    beam_wood = hexc('#4c301e', 0.14)
 
-    # Real 3D beveled 45-degree DIAGONAL ROMAN TERRACOTTA COTTO TILES (Piazza ground.stones!)
+    # Real 3D beveled 45-degree DIAGONAL ROMAN TERRACOTTA COTTO TILES with warm Roman lime-sand grout!
     # Excludes closed NW kitchen/storage block (x < 0.58 and y > 3.12).
-    cotto_pal = [hexc(c) for c in ('#c47c52', '#ba7248', '#ce885c', '#b26a42', '#c8845a', '#bc784e')]
+    cotto_pal = [hexc(c) for c in ('#d28b5e', '#c88052', '#da9568', '#bf784c', '#d59064', '#cc8658')]
     _tiled_floor(sk, rx0 + 0.14, rx1 - 0.14, ry0 + 0.14, ry1 - 0.14, 0.078, 0.50, 0.50, rng, cotto_pal,
-                 mat='TERRACOTTA', mortar_hex='#48382e', angle=math.pi / 4.0, joint=0.0085, dome=0.0024,
+                 mat='TERRACOTTA', mortar_hex='#9e8e7a', angle=math.pi / 4.0, joint=0.0055, dome=0.0014,
                  exclude_fn=lambda cx, cy: (cx < 0.58) and (cy > 3.12))
 
     # ---- WEST, NORTH & EAST WALLS (Piazza PLASTER: warm Roman ivory inside, weathered stucco outside!)
@@ -828,13 +907,17 @@ def build(seed=67):
     sk.g.merge(_plaster_wall(wt, ret_d + 0.16, wh + 0.02, fw_x1, (fw_y + ry1) * 0.5, (wh + 0.02) * 0.5 + 0.07, 'none', sub=(1, 6, 6), seed=109))
     sk.g.merge(rbox(0.045, ret_d - 0.12, 1.02, 0.005, 'WOOD', dado_wood, (fw_x1 + wt * 0.5 + 0.018, (fw_y + ry1) * 0.5, 0.58), sub=(1, 4, 2)))
     sk.g.merge(rbox(0.065, ret_d - 0.10, 0.045, 0.008, 'WOOD', hexc('#523420', 0.16), (fw_x1 + wt * 0.5 + 0.024, (fw_y + ry1) * 0.5, 1.10), sub=(1, 4, 1)))
-    # Warm framed Roman oil painting, twin brass plates & wall sconce on the closed front wall greeting guests on entry!
-    sk.g.merge(RI.framed_art(1.18, 0.84, rects['painting_1'], frame_col='#4a2c18', gold_liner=True),
+    # Warm framed Roman oil painting, sculpted repoussé copper-brass wall plates & wall sconce on the closed front wall!
+    sk.g.merge(RI.framed_art(1.18, 0.84, rects['painting_1'], frame_col='#56341e', gold_liner=True),
                T(-1.10, fw_y - wt * 0.5 - 0.02, 2.08))
     for bx_fw in (-2.25, 0.02):
-        plate_fw = [(0.005, -0.010), (0.14, -0.014), (0.20, -0.026), (0.245, -0.030), (0.255, -0.020), (0.20, -0.010), (0.14, 0.004), (0.005, 0.006)]
-        sk.g.merge(revolve(plate_fw, 'BRASS', hexc('#cfa246', 0.10), n=22),
+        plate_fw = [(0.005, -0.010), (0.12, -0.016), (0.16, -0.028), (0.21, -0.032), (0.245, -0.022), (0.255, -0.012), (0.21, -0.006), (0.005, 0.006)]
+        sk.g.merge(revolve(plate_fw, 'METAL', hexc('#c8763e', 0.08), n=24,
+                           disp=lambda A, R, Z: (R * (1.0 + 0.042 * np.cos(A * 18) * (R > 0.17)), Z)),
                    T(bx_fw, fw_y - wt * 0.5 - 0.02, 2.15) @ Rx(math.pi / 2))
+        sk.g.merge(torus(0.145, 0.010, 'BRASS', hexc('#e6b64c', 0.06), 0.0, 20, 6),
+                   T(bx_fw, fw_y - wt * 0.5 - 0.046, 2.15) @ Rx(math.pi / 2))
+        sk.g.merge(sphere(0.038, 'BRASS', hexc('#e6b64c', 0.06), 1, (1, 0.45, 1), (bx_fw, fw_y - wt * 0.5 - 0.044, 2.15)))
     # Subtle warm sconce illuminating the closed entrance wall
     for sg_x in (-0.22, 0.22):
         arm_fw = catmull([[-1.10 + sg_x * 0.4, fw_y - wt * 0.5 - 0.02, 2.72],
@@ -906,6 +989,22 @@ def build(seed=67):
         sk.g.merge(PP.planter_box(length=pb_len, seed=10 + wi, depth=0.22, height=0.18), T(wcx, ry0 - 0.30, 1.06))
         add_plant(sk, PLP.geranium_box(length=pb_len * 0.92, seed=20 + wi, color=ger_cols[wi % len(ger_cols)], density=0.90, cascade=0.68),
                   T(wcx, ry0 - 0.30, 1.22) @ Rz(math.pi))
+
+    # Piazza-grade travertine plinth (split cleanly around open veranda doorway 7.40..10.60!) & lush climbing Roman ivy!
+    for pl_x0, pl_x1 in ((2.6, 7.38), (10.62, rx1)):
+        sk.g.merge(rbox(pl_x1 - pl_x0, 0.14, 0.44, 0.014, 'STONE', hexc('#cec2ae', 0.22),
+                        ((pl_x0 + pl_x1) * 0.5, ry0 - wt * 0.5 - 0.03, 0.29),
+                        sub=(max(4, int((pl_x1 - pl_x0) * 1.2)), 1, 2)))
+    add_plant(sk, PCOB.climber(2.4, 2.8, seed=94, kind='ivy', coverage=0.38, density=0.72, start_points=[0.35, 1.9]),
+              T(2.65, ry0 - wt * 0.5 - 0.02, 0.08))
+    add_plant(sk, PCOB.climber(2.2, 2.8, seed=95, kind='ivy', coverage=0.36, density=0.72, start_points=[0.35, 1.7]),
+              T(14.05, ry0 - wt * 0.5 - 0.02, 0.08))
+
+    # Cool-daylight garden sky bounce lights entering through the open veranda doorway & both south barred windows!
+    # (Creates true archviz warm-vs-cool lighting depth against the warm tungsten table lamps & pizza oven fire!)
+    sk.lights.append(light((9.0, -2.15, 1.98), 165.0, hexc('#eaf4ff')[:3], 0.55))
+    sk.lights.append(light((5.2, -2.15, 1.92), 115.0, hexc('#eef5ff')[:3], 0.48))
+    sk.lights.append(light((12.9, -2.15, 1.92), 115.0, hexc('#eef5ff')[:3], 0.48))
 
     # ---- INTERIOR CEILING (30 x 18, bright crisp warm limewash white for true Photo 3 dark-beam contrast!)
     xs_cl = np.linspace(rx0 - 0.12, rx1 + 0.12, 31)
@@ -1001,8 +1100,9 @@ def build(seed=67):
 
     # ---- PHOTO 2: IMMEDIATELY LEFT ON ENTRY (x = -3.35, y = -0.70): BAR/CASSA + 4-TAP BRASS TOWER + SWING KITCHEN DOORS!
     sk.g.merge(RI.cassa_bar_counter(rng, rects), T(-3.35, -0.70, 0.078))
-    sk.lights.append(light((-1.95, -0.70, 2.38), 140.0, hexc('#fff0d6')[:3], 0.34))
-    sk.lights.append(light((-2.35,  1.85, 2.75), 115.0, hexc('#fff6e4')[:3], 0.32))
+    sk.lights.append(light((-1.95, -0.70, 2.38), 165.0, hexc('#fff2dc')[:3], 0.42))
+    sk.lights.append(light((-2.15,  0.65, 1.92), 115.0, hexc('#fff3e0')[:3], 0.45))
+    sk.lights.append(light((-2.35,  1.85, 2.75), 145.0, hexc('#fff6e4')[:3], 0.38))
     put_prop(sk, PLG.hanging_lamp(seed=41, drop=0.82, r=0.20, kind='opal', power=1.25), T(-3.15, 1.85, wh - 0.18))
     col_box(sk, 'hull_stone_roma_nocam_cassa', (-3.35, -0.70, 1.15), (1.75, 2.85, 2.3))
     col_box(sk, 'hull_stone_roma_nocam_kdoors', (-4.10, 1.75, 1.05), (0.60, 2.10, 2.1))
@@ -1018,8 +1118,9 @@ def build(seed=67):
 
     # ---- PHOTO 4: OPEN WOOD-FIRED PIZZA OVEN + BRICK GRILL + PIZZAIOLO GRANITE COUNTER!
     sk.g.merge(RI.open_pizza_oven_station(rng, rects), T(3.45, 5.75, 0.078))
-    sk.lights.append(light((2.85, 4.95, 1.55), 175.0, hexc('#ff842e')[:3], 0.32))
-    sk.lights.append(light((4.85, 5.45, 2.45), 135.0, hexc('#fff2dc')[:3], 0.34))
+    sk.lights.append(light((2.85, 4.95, 1.55), 190.0, hexc('#ff8834')[:3], 0.34))
+    sk.lights.append(light((1.35, 4.75, 1.85), 108.0, hexc('#ffe4c0')[:3], 0.42))  # warm fill illuminating brick braciere hood!
+    sk.lights.append(light((4.85, 5.45, 2.45), 155.0, hexc('#fff4e0')[:3], 0.38))
     col_box(sk, 'hull_stone_roma_nocam_oven', (2.30, 6.05, 1.25), (3.40, 1.55, 2.5))
     col_box(sk, 'hull_stone_roma_nocam_pizzacnt', (5.35, 5.45, 0.55), (2.55, 2.15, 1.1))
 
@@ -1078,10 +1179,13 @@ def build(seed=67):
         sk.g.merge(RI.framed_art(0.92, 0.68, rects[f'painting_{ai + 1}'], frame_col='#4a2c18', gold_liner=True),
                    T(rx1 - 0.18, ay_p, 2.15) @ Rz(-math.pi / 2))
     for by_pl in (-0.25, 1.80, 3.90):
-        plate_p = [(0.005, -0.010), (0.14, -0.014), (0.20, -0.028), (0.255, -0.032), (0.265, -0.022), (0.21, -0.010), (0.15, 0.004), (0.005, 0.006)]
-        sk.g.merge(revolve(plate_p, 'BRASS', hexc('#cfa246', 0.10), n=24,
-                           disp=lambda A, R, Z: (R * (1.0 + 0.035 * np.cos(A * 16) * (R > 0.18)), Z)),
+        plate_p = [(0.005, -0.010), (0.12, -0.016), (0.16, -0.028), (0.21, -0.032), (0.255, -0.022), (0.265, -0.012), (0.21, -0.006), (0.005, 0.006)]
+        sk.g.merge(revolve(plate_p, 'METAL', hexc('#c8763e', 0.08), n=24,
+                           disp=lambda A, R, Z: (R * (1.0 + 0.042 * np.cos(A * 18) * (R > 0.17)), Z)),
                    T(rx1 - 0.19, by_pl, 2.26) @ Ry(-math.pi / 2))
+        sk.g.merge(torus(0.150, 0.010, 'BRASS', hexc('#e6b64c', 0.06), 0.0, 20, 6),
+                   T(rx1 - 0.216, by_pl, 2.26) @ Ry(-math.pi / 2))
+        sk.g.merge(sphere(0.038, 'BRASS', hexc('#e6b64c', 0.06), 1, (0.45, 1, 1), (rx1 - 0.214, by_pl, 2.26)))
     # Additional wall shelf with decorative wine bottles on North wall east of vitrines (Photo 1/3!)
     sk.g.merge(rbox(2.20, 0.24, 0.045, 0.008, 'WOOD', dado_wood, (13.4, ry1 - 0.30, 1.56)))
     for kb in range(8):
@@ -1107,12 +1211,12 @@ def build(seed=67):
     # 4. OUTDOOR GOLDEN-CANOPY VERANDA GARDEN (x = +2.6..+15.8, y = -10.4..-3.0) — EXACT PHOTO A & PHOTO 7!
     # ================================================================
     vx0, vx1, vy0, vy1 = 2.6, 15.8, -10.4, -3.0
-    # Real 3D beveled rosy-grey Roman brick pavers (Piazza ground.stones!) over warm sand-grey mortar joints!
-    veranda_pal = [hexc(c) for c in ('#cca698', '#c29b8d', '#d4b0a2', '#b99183', '#ccb2a4', '#c59e90')]
+    # Real 3D beveled sunlit dusty-rose Roman brick pavers over warm travertine-sand mortar joints!
+    veranda_pal = [hexc(c) for c in ('#dab4a4', '#cfa898', '#e2beb0', '#c8a090', '#d8baa8', '#d2ab9c')]
     _tiled_floor(sk, vx0, vx1, vy0, vy1, 0.075, 0.44, 0.26, rng, veranda_pal,
-                 mat='BRICK', mortar_hex='#72665e', angle=0.0, stagger=0.5, joint=0.0085, dome=0.0026)
+                 mat='BRICK', mortar_hex='#aca092', angle=0.0, stagger=0.5, joint=0.006, dome=0.0016)
 
-    timber = hexc('#2c1d14', 0.20)
+    timber = hexc('#523522', 0.16)
     z_eave, z_ridge, x_ridge = 2.94, 4.02, 9.0
     # Timber posts with iron base shoes + 45-degree diagonal knee braces ('saette') & iron gusset plates!
     for py_p in (vy0 + 0.22, -6.7, vy1 - 0.22):
@@ -1179,20 +1283,20 @@ def build(seed=67):
     for wx0_v, wx1_v in sw_wins:
         sk.g.merge(rod([[wx0_v, ry0 - 0.20, 2.74], [wx1_v, ry0 - 0.20, 2.74]], 0.062, 'FABRIC', val_c, 10))
 
-    # 6 Ribbed-glass wrought-iron hanging lanterns (alternating warm amber & cool aquamarine, Photo A!)
+    # 6 Ribbed-glass wrought-iron hanging lanterns (cohesive warm honey-amber & soft champagne-gold, Photo A!)
     lantern_spots = [
-        (5.4, -5.0, '#ffbe66'), (12.6, -5.0, '#7ed6ce'),
-        (9.0, -6.7, '#ffbe66'),
-        (5.4, -8.6, '#7ed6ce'), (12.6, -8.6, '#ffbe66'),
-        (9.0, -4.4, '#ffbe66'),
+        (5.4, -5.0, '#ffc46c'), (12.6, -5.0, '#f8dca2'),
+        (9.0, -6.7, '#ffc46c'),
+        (5.4, -8.6, '#f8dca2'), (12.6, -8.6, '#ffc46c'),
+        (9.0, -4.4, '#ffc46c'),
     ]
     for lx, ly, lcol in lantern_spots:
         z_top_l = z_ridge - 0.05 if abs(lx - x_ridge) < 0.8 else z_eave + 0.34
         sk.g.merge(RI.pendant_lantern(z_top_l, 2.52, lcol, 1.24), T(lx, ly, 0))
-        sk.lights.append(light((lx, ly, 2.38), 118.0 if lcol == '#ffbe66' else 92.0, hexc(lcol)[:3], 0.35))
-    # Extra soft sunlit warm-ivory bounce fill lights under the translucent ochre canopy so rosy-grey brick patio is bright & airy like Photo A!
-    for fvx, fvy in ((5.8, -6.7), (9.0, -7.8), (12.2, -6.7)):
-        sk.lights.append(light((fvx, fvy, 2.80), 96.0, hexc('#ffefd2')[:3], 0.58))
+        sk.lights.append(light((lx, ly, 2.38), 125.0, hexc(lcol)[:3], 0.38))
+    # Extra soft sunlit warm-ivory bounce fill lights under the translucent ochre canopy so rosy-sand brick patio & trusses glow warmly like Photo A!
+    for fvx, fvy in ((5.4, -6.7), (9.0, -7.8), (12.6, -6.7), (9.0, -5.2)):
+        sk.lights.append(light((fvx, fvy, 2.75), 118.0, hexc('#fff2d8')[:3], 0.65))
 
     # 6 Outdoor Granite-Top & Organically Folded Kraft-Paper Tables + 24 Curved 3-Arch Wrought-Iron Chairs!
     veranda_tables = [

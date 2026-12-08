@@ -2,15 +2,17 @@
  * Gioia in the world: model, materials, animation, foot IK, head look-at, lean, blink, hair sway, fade.
  * Plain class (no React) so that it can be stepped by the engine and by tests at any rate.
  */
-import { BufferAttribute, Group, Quaternion, Vector3, type Bone, type Object3D, type PerspectiveCamera } from 'three';
+import { BufferAttribute, Group, Matrix4, Quaternion, Vector3, type Bone, type Object3D, type PerspectiveCamera } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { player } from '../physics/player';
 import { emit } from '../store/events';
 import { runtime } from '../store/runtime';
+import { globeFlight } from '../story/globeFlight';
+import { vespa } from '../story/vespa';
 import { Animator, type Motion } from './animator';
 import { prepareClips, type AnimMeta, type ClipName } from './clips';
 import { gioiaState, makeGioiaMaterial, partOf } from './gioiaMaterial';
-import { lookChain, makeLeg, probeGround, rotateWorld, solveLeg, type Leg } from './ik';
+import { lookChain, makeLeg, probeGround, rotateWorld, solveTwoBone, type Leg, type TwoBoneChain } from './ik';
 
 const _q = new Quaternion();
 const _q2 = new Quaternion();
@@ -22,6 +24,16 @@ const _head = new Vector3();
 const _dir = new Vector3();
 const _one = new Vector3(1, 1, 1);
 const Z = new Vector3(0, 0, 1);
+const RIDER_SIDES = [['Left', 1], ['Right', -1]] as const;
+// The scooter points along -Z, while Gioia's model points along +Z.
+const RIDER_ORIENTATION = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
+const _riderUp = new Vector3();
+const _gripRight = new Vector3();
+const _handForward = new Vector3();
+const _handNormal = new Vector3();
+const _wrist = new Vector3();
+const _elbowBend = new Vector3();
+const _handBasis = new Matrix4();
 
 const towards = (v: number, t: number, rate: number, dt: number) => v + (t - v) * (1 - Math.exp(-rate * dt));
 const smooth = (a: number, b: number, x: number) => {
@@ -39,6 +51,7 @@ export class GioiaRig {
   readonly animator: Animator;
   readonly bones: Record<string, Bone> = {};
   private readonly legs: Leg[] = [];
+  private readonly arms: Partial<Record<'Left' | 'Right', TwoBoneChain>> = {};
   private readonly look: (Bone | null)[];
   private readonly hair: Object3D[] = [];
   private lean = 0;
@@ -88,11 +101,17 @@ export class GioiaRig {
     const b = this.bones;
     const clips = prepareClips(model, gltf.animations, meta, { left: b.LeftFoot ?? null, right: b.RightFoot ?? null });
     this.animator = new Animator(model, clips, meta.takeoff ?? 0.2);
-    for (const s of ['Left', 'Right']) {
+    for (const [s] of RIDER_SIDES) {
       const up = b[`${s}UpLeg`];
       const mid = b[`${s}Leg`];
       const end = b[`${s}Foot`];
       if (up && mid && end) this.legs.push(makeLeg(up, mid, end, b[`${s}ToeBase`] ?? null, model));
+      const shoulder = b[`${s}Arm`];
+      const elbow = b[`${s}ForeArm`];
+      const wrist = b[`${s}Hand`];
+      if (shoulder && elbow && wrist) {
+        this.arms[s] = { up: shoulder, mid: elbow, end: wrist, lengthA: elbow.position.length(), lengthB: wrist.position.length() };
+      }
     }
     this.look = [b.Spine1 ?? null, b.Spine2 ?? null, b.Neck ?? null, b.Head ?? null];
   }
@@ -109,17 +128,22 @@ export class GioiaRig {
     this.time += dt;
     const p = runtime.player;
     const c = player.controller;
+    const riding = vespa.riding;
+
+    // Hide walking avatar while flying inside the twin-engine aircraft!
+    this.root.visible = !globeFlight.active;
+    if (!this.root.visible) return;
 
     // ---- motion seen by the animation
-    this.speedS = towards(this.speedS, p.speed, 14, dt);
+    this.speedS = riding ? 0 : towards(this.speedS, p.speed, 14, dt);
     const motion: Motion = {
       speed: this.speedS,
-      backpedal: player.intent.backpedal,
-      grounded: p.grounded,
-      airTime: p.airTime,
-      jumped: c?.jumped ?? false,
-      landed: c?.landed ?? 0,
-      turnRate: p.turnRate,
+      backpedal: riding ? false : player.intent.backpedal,
+      grounded: riding ? true : p.grounded,
+      airTime: riding ? 0 : p.airTime,
+      jumped: riding ? false : (c?.jumped ?? false),
+      landed: riding ? 0 : (c?.landed ?? 0),
+      turnRate: riding ? 0 : p.turnRate,
     };
     if (c?.jumped) emit('jump', { surface: p.surface });
     if (c) {
@@ -134,12 +158,21 @@ export class GioiaRig {
       this.lastSpeed = this.speedS;
     }
 
-    // ---- root: interpolated feet, facing, lean into turns
-    const roll = clamp(-0.065 * this.speedS * p.turnRate, -0.18, 0.18) * smooth(0.45, 2.2, this.speedS);
-    this.lean = towards(this.lean, roll, 7.5, dt);
-    this.pitchLean = towards(this.pitchLean, clamp(this.accel * 0.018, -0.07, 0.09), 5, dt);
-    _q.copy(p.quat).multiply(_q2.setFromAxisAngle(Z, this.lean));
-    this.root.matrix.compose(p.pos, _q, _one);
+    // ---- root: interpolated feet, facing, lean into turns (or seated saddle pose on Vespa!)
+    if (riding) {
+      this.lean = 0;
+      this.pitchLean = 0;
+      // Bank with the scooter and slide slightly toward the saddle nose in tight turns.
+      _q.copy(vespa.quat).multiply(RIDER_ORIENTATION);
+      _v.set(0, 0.14, 0.105 - 0.16 * Math.abs(vespa.steer)).applyQuaternion(vespa.quat).add(vespa.pos);
+      this.root.matrix.compose(_v, _q, _one);
+    } else {
+      const roll = clamp(-0.065 * this.speedS * p.turnRate, -0.18, 0.18) * smooth(0.45, 2.2, this.speedS);
+      this.lean = towards(this.lean, roll, 7.5, dt);
+      this.pitchLean = towards(this.pitchLean, clamp(this.accel * 0.018, -0.07, 0.09), 5, dt);
+      _q.copy(p.quat).multiply(_q2.setFromAxisAngle(Z, this.lean));
+      this.root.matrix.compose(p.pos, _q, _one);
+    }
     this.root.matrixWorldNeedsUpdate = true;
 
     // ---- animation
@@ -164,6 +197,37 @@ export class GioiaRig {
 
   private procedural(dt: number, camera: PerspectiveCamera): void {
     const b = this.bones;
+    if (vespa.riding) {
+      _riderUp.set(0, 1, 0).applyQuaternion(vespa.quat);
+      _left.set(-1, 0, 0).applyQuaternion(vespa.quat);
+      const hips = b.Hips;
+      if (hips && hips.parent) {
+        _v.copy(_riderUp).multiplyScalar(-0.18);
+        hips.parent.getWorldQuaternion(_q).invert();
+        hips.position.add(_v.applyQuaternion(_q));
+        hips.updateMatrixWorld(true);
+      }
+      if (b.Spine) {
+        rotateWorld(b.Spine, _q.setFromAxisAngle(_left, 0.56 + 0.40 * Math.abs(vespa.steer)));
+        rotateWorld(b.Spine, _q.setFromAxisAngle(_riderUp, vespa.steer * 0.50));
+      }
+      if (b.Spine1) rotateWorld(b.Spine1, _q.setFromAxisAngle(_left, 0.12));
+      for (const [s, sign] of RIDER_SIDES) {
+        const up = b[`${s}UpLeg`];
+        const leg = b[`${s}Leg`];
+        const foot = b[`${s}Foot`];
+        if (up) {
+          rotateWorld(up, _q.setFromAxisAngle(_left, -1.28));
+          rotateWorld(up, _q.setFromAxisAngle(_fwd, sign * 0.12));
+        }
+        if (leg) rotateWorld(leg, _q.setFromAxisAngle(_left, 1.32));
+        if (foot) rotateWorld(foot, _q.setFromAxisAngle(_left, -0.10));
+      }
+      this.headLook(dt, camera);
+      this.gripHandlebar();
+      return;
+    }
+
     // Lean forward when speeding up, back when stopping.
     if (b.Spine && Math.abs(this.pitchLean) > 1e-3) rotateWorld(b.Spine, _q.setFromAxisAngle(_left, -this.pitchLean));
 
@@ -234,7 +298,7 @@ export class GioiaRig {
       leg.end.getWorldPosition(_a);
       // The animation already sits on the pelvis drop: move the ankle by what is left.
       _a.addScaledVector(p.up, (leg.lift - this.drop) * this.ikW);
-      solveLeg(leg, _a);
+      solveTwoBone(leg, _a);
       // Foot flat on the ground, within 25 degrees.
       const n = leg.normal;
       const angle = Math.acos(clamp(n.dot(p.up), -1, 1));
@@ -242,6 +306,26 @@ export class GioiaRig {
         _v.crossVectors(p.up, n).normalize();
         rotateWorld(leg.end, _q.setFromAxisAngle(_v, Math.min(angle, 0.44) * this.ikW));
       }
+    }
+  }
+
+  private gripHandlebar(): void {
+    for (const [side, sign] of RIDER_SIDES) {
+      const arm = this.arms[side];
+      const grip = vespa.grips[side];
+      if (!arm || !grip) continue;
+
+      // The cylinder's local Y follows the grip. Gioia's hand Y runs from wrist to fingertips.
+      _gripRight.set(0, 1, 0).applyQuaternion(grip.getWorldQuaternion(_q));
+      _handForward.crossVectors(_riderUp, _gripRight).addScaledVector(_riderUp, -0.65).normalize();
+      _handNormal.crossVectors(_gripRight, _handForward).normalize();
+      _q2.setFromRotationMatrix(_handBasis.makeBasis(_gripRight, _handForward, _handNormal));
+      // Put the palm against the rubber and solve the shoulder and elbow for the wrist behind it.
+      grip.getWorldPosition(_wrist).addScaledVector(_riderUp, 0.018).addScaledVector(_handForward, -0.065);
+      _elbowBend.copy(_riderUp).negate().addScaledVector(_left, sign * 0.55);
+      solveTwoBone(arm, _wrist, _elbowBend);
+      arm.end.quaternion.copy(arm.mid.getWorldQuaternion(_q).invert().multiply(_q2));
+      arm.end.updateMatrixWorld(true);
     }
   }
 
@@ -276,7 +360,8 @@ export class GioiaRig {
     this.yaw = towards(this.yaw, yaw, 4.5, dt);
     this.pitch = towards(this.pitch, pitch, 4.5, dt);
     if (this.lookW < 0.01) return;
-    lookChain(this.look, [0.1, 0.16, 0.3, 0.44], this.yaw * this.lookW, this.pitch * this.lookW, p.up, _left);
+    const shares = vespa.riding ? [0, 0, 0.3, 0.44] : [0.1, 0.16, 0.3, 0.44];
+    lookChain(this.look, shares, this.yaw * this.lookW, this.pitch * this.lookW, p.up, _left);
   }
 
   private blink(dt: number): void {

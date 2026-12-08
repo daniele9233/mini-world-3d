@@ -209,8 +209,9 @@ class Input {
       const a = ACTIONS[e.code];
       // A focused button already reacts to Enter and Space by itself.
       const onButton = t instanceof HTMLButtonElement && (e.code === 'Enter' || e.code === 'Space');
-      if (a && !onButton) this.trigger(a);
-      else if (!a && phase === 'flyin') this.trigger('skip');
+      // The introduction advertises any key, including keys bound to gameplay or picking.
+      if (phase === 'flyin') this.trigger('skip');
+      else if (a && !onButton) this.trigger(a);
     }
     this.down.add(e.code);
   };

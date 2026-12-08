@@ -127,7 +127,7 @@ class CameraRigController {
 
     let pose = to;
     if (globeFlight.active) {
-      pose = globeFlight.update(dt, to);
+      pose = globeFlight.update(dt, to, camera.aspect);
     } else if (this.flight.active) {
       _target.copy(runtime.player.pos).addScaledVector(runtime.player.up, 1.3);
       if (overviewOn) _target.set(0, 0, 0);

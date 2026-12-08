@@ -8,7 +8,10 @@ import { loadArea, loadStatic, type Area } from './piazza';
 import { AreaSuns, loadPlanetLayout } from './planetLayout';
 import { makeSky } from './sky';
 
-export interface WorldProps { time: () => number; focus?: () => THREE.Vector3; shadowSize?: number; onReady?: (a: Area) => void; onProgress?: (f: number) => void; onAtmo?: (a: Atmo) => void; probe?: boolean }
+/** The scooter can reflect its surroundings while parked near the fountain. */
+export const piazzaReflection: { texture: THREE.Texture | null } = { texture: null };
+
+export interface WorldProps { space?: () => number; time: () => number; focus?: () => THREE.Vector3; shadowSize?: number; onReady?: (a: Area) => void; onProgress?: (f: number) => void; onAtmo?: (a: Atmo) => void; probe?: boolean }
 
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), POLE = new THREE.Vector3(0, 90, 0), A1 = new THREE.Vector3(0, 1, 0), A2 = new THREE.Vector3(1, 0, 0), SV = new THREE.Vector3(), CU = new THREE.Vector3();
 const MOON0 = U.uMoonDir.value.clone();               // the approved moon of the piazza
@@ -28,12 +31,36 @@ class PiazzaProbe {
     gl.setRenderTarget(this.rt, this.face); gl.render(scene, cams[this.face]); gl.setRenderTarget(rt0); gl.shadowMap.autoUpdate = auto; scene.environment = env;
     if (++this.face < 6) return false;
     this.face = -1; const p = new THREE.PMREMGenerator(gl); const e = p.fromCubemap(this.rt.texture); p.dispose(); this.env?.dispose(); this.env = e;
+    piazzaReflection.texture = e.texture;
     for (const m of this.mats) { const first = !m.envMap; m.envMap = e.texture; if (first) m.needsUpdate = true; }
     return true;
   }
 }
 
-export function WorldVisual({ time, focus, shadowSize = 4096, onReady, onProgress, onAtmo, probe = true }: WorldProps) {
+const DETAIL_AREAS = new Set(['corralejo_p4', 'corralejo_p5', 'corralejo_p6', 'roma_mangiatoia', 'roma_juvenia']);
+
+async function loadDistrict(file: import('./planetLayout').StaticFile) {
+  const base = await loadStatic(file);
+  if (DETAIL_AREAS.has(file.name)) {
+    const key = file.name;
+    const details = await loadStatic({ static: key + '.glb', inst: key + '_inst.glb',
+      bin: key + '_inst.bin', meta: key + '.json' }, '/world/details/').catch(e => {
+        console.warn('Street detail unavailable', key, e);
+        return null;
+      });
+    if (details) {
+      details.name = 'detail_' + key;
+      // Cull tiny props and plants as a district before Three traverses their materials.
+      const bounds = new THREE.Box3().setFromObject(details).getBoundingSphere(new THREE.Sphere());
+      details.userData.bounds = bounds;
+      base.userData.detailLayer = details;
+      base.add(details);
+    }
+  }
+  return base;
+}
+
+export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, onProgress, onAtmo, probe = true }: WorldProps) {
   const { gl, scene, camera } = useThree();
   const [area, setArea] = useState<Area | null>(null); const [extras, setExtras] = useState<THREE.Group[]>([]);
   // planet layout (public/world/planet.json, optional): one sun and moon per area, blended at the focus; inside the piazza the approved ones as they are
@@ -42,7 +69,7 @@ export function WorldVisual({ time, focus, shadowSize = 4096, onReady, onProgres
   const env = useRef<{ t: number; rt: THREE.WebGLRenderTarget | null; sun: THREE.Vector3; up: THREE.Vector3 }>({ t: -9, rt: null, sun: new THREE.Vector3(), up: new THREE.Vector3() }); const pr = useRef<PiazzaProbe | null>(null);
   useEffect(() => {
     setAnisotropy(Math.min(12, gl.capabilities.getMaxAnisotropy())); useKTX2(gl, new URLSearchParams(location.search).get('tex') !== 'jpg'); let dead = false;
-    const layout = loadPlanetLayout().then(async L => { if (!L) return null; const g = await Promise.all((L.files?.areas ?? []).map(f => loadStatic(f).catch(() => null))); return { L, groups: g.filter((x): x is THREE.Group => x !== null) }; });
+    const layout = loadPlanetLayout().then(async L => { if (!L) return null; const g = await Promise.all((L.files?.areas ?? []).map(f => loadDistrict(f).catch(() => null))); return { L, groups: g.filter((x): x is THREE.Group => x !== null) }; });
     Promise.all([loadArea('piazza', onProgress), layout]).then(([a, lay]) => {
       if (dead) return; sunDir.current.fromArray(a.meta.sun).normalize();
       if (lay) { const s = new AreaSuns(lay.L); suns.current = { s, piazza: s.index('piazza'), sun0: sunDir.current.clone() }; setExtras(lay.groups); }
@@ -56,25 +83,49 @@ export function WorldVisual({ time, focus, shadowSize = 4096, onReady, onProgres
     });
     return () => { dead = true; };
   }, [gl, scene]);
-  useEffect(() => () => { pr.current?.env?.dispose(); pr.current?.rt.dispose(); env.current.rt?.dispose(); }, []);
+  useEffect(() => () => { piazzaReflection.texture = null; pr.current?.env?.dispose(); pr.current?.rt.dispose(); env.current.rt?.dispose(); }, []);
   useFrame(({ clock }) => {
+    for (const district of extras) {
+      const detail = district.userData.detailLayer as THREE.Group | undefined;
+      if (detail) {
+        const bounds = detail.userData.bounds as THREE.Sphere;
+        detail.visible = bounds.distanceToPoint(camera.position) < 64;
+      }
+    }
     const t = time(), f = focus?.() ?? POLE, ls = suns.current; let local = false;
     if (ls) {                                        // the sun and the moon of the area around the focus
       const i = ls.s.at(f, 'sun', SV); if (i === ls.piazza) sunDir.current.copy(ls.sun0); else { sunDir.current.copy(SV); local = true; }
       const j = ls.s.at(f, 'moon', SV); if (j === ls.piazza) U.uMoonDir.value.copy(MOON0); else { U.uMoonDir.value.copy(SV); local = true; }
     }
-    mixAtmo(t, atmo.current); applyAtmo(atmo.current, t, sunDir.current); U.uFogD.value *= THREE.MathUtils.smoothstep(camera.position.length(), 260, 112); onAtmo?.(atmo.current); U.uTime.value = clock.elapsedTime; sky.update(camera);
+    const flight = space?.() ?? -1;
+    const orbit = Math.max(0, flight);
+    U.uOrbit.value = orbit;
+    mixAtmo(t, atmo.current);
+    if (orbit > 0) {
+      // Preserve terrain colour and warm windows against the deep sky, even on the unlit hemisphere.
+      atmo.current.skyI += 1.08 * orbit;
+      atmo.current.sky[0] += .073 * orbit;
+      atmo.current.sky[1] += .075 * orbit;
+      atmo.current.lampI += 0.58 * orbit;
+      atmo.current.glow += 1.3 * orbit;
+    }
+    applyAtmo(atmo.current, t, sunDir.current);
+    // Free flight sees the entire planet. Keep the original fog response for all ground views.
+    if (flight >= 0 || camera.position.length() <= 260) U.uFogD.value = 0;
+    onAtmo?.(atmo.current);
+    U.uTime.value = clock.elapsedTime;
+    sky.update(camera, orbit);
     const l = sun.current, d = U.uSunDir.value, a = atmo.current;
     l.color.setRGB(a.sun[0], a.sun[1], a.sun[2]); l.intensity = a.sunI; l.castShadow = a.sunI > 0.02;
     // snap the shadow frustum to texels so that it does not shimmer while walking
     const step = 72 / shadowSize; X.crossVectors(Math.abs(d.y) < 0.95 ? A1 : A2, d).normalize(); Y.crossVectors(d, X); const u = Math.round(f.dot(X) / step) * step, v = Math.round(f.dot(Y) / step) * step;
     l.target.position.set(0, 0, 0).addScaledVector(X, u).addScaledVector(Y, v).addScaledVector(d, f.dot(d)); l.position.copy(l.target.position).addScaledVector(d, 60); l.target.updateMatrixWorld();
     CU.copy(camera.position).normalize(); const moved = local && (env.current.sun.dot(d) < 0.9995 || env.current.up.dot(CU) < 0.9986);     // away from the piazza: the sky follows the place
-    if (area && (Math.abs(t - env.current.t) > 0.04 || moved)) {
+    if (area && (Math.abs(t - env.current.t) > 0.04 || (moved && flight < 0))) {
       env.current.t = t; env.current.sun.copy(d); env.current.up.copy(CU); const p = new THREE.PMREMGenerator(gl), s = new THREE.Scene(); s.add(sky.mesh); const rt = p.fromScene(s, 0.01, 0.1, 1000); scene.environment = rt.texture; env.current.rt?.dispose(); env.current.rt = rt; scene.add(sky.mesh); p.dispose();
     }
     const p = pr.current;
-    if (area && p) { if (Math.abs(t - p.t) > 0.12) p.start(t); p.step(gl, scene); }
+    if (area && p && flight < 0) { if (Math.abs(t - p.t) > 0.12) p.start(t); p.step(gl, scene); }
   });
   return (<>
     <primitive object={sky.mesh} />

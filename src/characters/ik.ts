@@ -13,9 +13,9 @@ const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
 const _d = new Vector3();
-const _hip = new Vector3();
-const _knee = new Vector3();
-const _ankle = new Vector3();
+const _start = new Vector3();
+const _middle = new Vector3();
+const _end = new Vector3();
 const _pole = new Vector3();
 const _down = new Vector3();
 const _ly = new Quaternion();
@@ -35,13 +35,16 @@ export function rotateWorld(bone: Object3D, q: Quaternion): void {
   bone.updateMatrixWorld(true);
 }
 
-export interface Leg {
+export interface TwoBoneChain {
   up: Bone;
   mid: Bone;
   end: Bone;
-  toe: Bone | null;
   lengthA: number;
   lengthB: number;
+}
+
+export interface Leg extends TwoBoneChain {
+  toe: Bone | null;
   /** Ankle height above the floor in the rest pose. */
   ankle: number;
   /** Smoothed corrections. */
@@ -70,34 +73,31 @@ export function makeLeg(up: Bone, mid: Bone, end: Bone, toe: Bone | null, root: 
   };
 }
 
-/** Move the ankle of a leg to `target` (world), keeping the knee in its current plane. */
-export function solveLeg(leg: Leg, target: Vector3): void {
-  leg.up.getWorldPosition(_hip);
-  leg.mid.getWorldPosition(_knee);
-  leg.end.getWorldPosition(_ankle);
-  const a = leg.lengthA;
-  const b = leg.lengthB;
-  _d.copy(target).sub(_hip);
+/** Move the end joint to a world target with an optional world-space bend direction. */
+export function solveTwoBone(chain: TwoBoneChain, target: Vector3, bend?: Vector3): void {
+  const { up, mid, end, lengthA: a, lengthB: b } = chain;
+  up.getWorldPosition(_start);
+  mid.getWorldPosition(_middle);
+  _d.copy(target).sub(_start);
   const dist = Math.min(Math.max(_d.length(), Math.abs(a - b) + 1e-3), a + b - 1e-3);
   _d.normalize();
-  // Knee direction: the current bend, made orthogonal to the hip -> target line.
-  _pole.copy(_knee).sub(_hip);
+  // Keep the current bend by default and project it onto the plane across the target line.
+  if (bend) _pole.copy(bend);
+  else _pole.copy(_middle).sub(_start);
   _pole.addScaledVector(_d, -_pole.dot(_d));
   if (_pole.lengthSq() < 1e-8) return;
   _pole.normalize();
   const cosA = (a * a + dist * dist - b * b) / (2 * a * dist);
   const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
-  _c.copy(_hip).addScaledVector(_d, a * cosA).addScaledVector(_pole, a * sinA); // new knee
-  // Thigh: old knee direction -> new knee direction.
-  _a.copy(_knee).sub(_hip).normalize();
-  _b.copy(_c).sub(_hip).normalize();
-  rotateWorld(leg.up, _qc.setFromUnitVectors(_a, _b));
-  // Shin: old ankle direction -> target direction, from the new knee.
-  leg.mid.getWorldPosition(_knee);
-  leg.end.getWorldPosition(_ankle);
-  _a.copy(_ankle).sub(_knee).normalize();
-  _b.copy(_hip).addScaledVector(_d, dist).sub(_knee).normalize();
-  rotateWorld(leg.mid, _qc.setFromUnitVectors(_a, _b));
+  _c.copy(_start).addScaledVector(_d, a * cosA).addScaledVector(_pole, a * sinA);
+  _a.copy(_middle).sub(_start).normalize();
+  _b.copy(_c).sub(_start).normalize();
+  rotateWorld(up, _qc.setFromUnitVectors(_a, _b));
+  mid.getWorldPosition(_middle);
+  end.getWorldPosition(_end);
+  _a.copy(_end).sub(_middle).normalize();
+  _b.copy(_start).addScaledVector(_d, dist).sub(_middle).normalize();
+  rotateWorld(mid, _qc.setFromUnitVectors(_a, _b));
 }
 
 /** Ground under a point: distance below it along -up (null if nothing within reach). */

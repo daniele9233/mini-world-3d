@@ -9,14 +9,17 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { VehicleShadow, NumberPlate } from './VehicleSurface';
 import { lookQuaternion, upAt } from '../physics/planet';
 import { runtime } from '../store/runtime';
 import { romaToWorld } from '../story/roma';
 
-interface CarSpec {
+export interface CarSpec {
   id: string;
   color: string;
-  laneY: number;
+  lane: number;
   dir: 1 | -1;
   speed: number;
   phase: number;
@@ -24,9 +27,9 @@ interface CarSpec {
 }
 
 const CARS: readonly CarSpec[] = [
-  { id: 'car_alfa',  color: '#9c1c26', laneY: -16.95, dir: 1,  speed: 3.9, phase: 0.08, scale: [1.0, 1.0, 1.0] },
-  { id: 'car_pearl', color: '#edeae2', laneY: -15.35, dir: -1, speed: 3.5, phase: 0.42, scale: [0.97, 0.98, 0.95] },
-  { id: 'car_slate', color: '#2b3d52', laneY: -16.95, dir: 1,  speed: 3.9, phase: 0.62, scale: [1.04, 1.08, 1.05] },
+  { id: 'car_alfa',  color: '#9c1c26', lane: -16.93, dir: 1,  speed: 3.9, phase: 0.08, scale: [1.0, 1.0, 1.0] },
+  { id: 'car_pearl', color: '#edeae2', lane: -15.28, dir: -1, speed: 3.5, phase: 0.42, scale: [0.97, 0.98, 0.95] },
+  { id: 'car_slate', color: '#2b3d52', lane: -16.93, dir: 1,  speed: 3.9, phase: 0.62, scale: [1.04, 1.08, 1.05] },
 ];
 
 const SPAN = 38.4;
@@ -49,7 +52,7 @@ interface Station {
 }
 
 /** Lofts a smooth 20-point closed multi-station automotive shell along Z (front = -Z, up = +Y, right = +X). */
-function loftCarShell(stations: Station[]): THREE.BufferGeometry {
+function loftCarShell(stations: Station[], wheelCentres?: number[]): THREE.BufferGeometry {
   const rings: [number, number, number][][] = [];
   for (const s of stations) {
     const half: [number, number][] = [
@@ -61,7 +64,7 @@ function loftCarShell(stations: Station[]): THREE.BufferGeometry {
       [s.xBelt * 0.99 + s.bulge * 0.72, s.yBelt + (s.yTop - s.yBelt) * 0.22],
       [s.xBelt + s.bulge, s.yBelt - 0.03],
       [s.xBelt + s.bulge * 0.70, s.yBot + (s.yBelt - s.yBot) * 0.52],
-      [s.xBot * 1.02, s.yBot + 0.07],
+      [s.xBot * 1.02, Math.min(s.yBelt - .033, s.yBot + 0.07)],
       [s.xBot * 0.62, s.yBot],
       [0, s.yBot],
     ];
@@ -71,6 +74,38 @@ function loftCarShell(stations: Station[]): THREE.BufferGeometry {
     rings.push(loop);
   }
 
+  // Interpolate corresponding points along the shoulder, hood and roof for continuous highlights.
+  const sections = rings.length;
+  const curves = rings[0]!.map((_,j) => new THREE.CatmullRomCurve3(
+    rings.map(r => new THREE.Vector3(...r[j]!)), false, 'catmullrom', .40));
+  rings.length = 0;
+  const steps = (sections - 1) * (wheelCentres ? 20 : 4);
+  for (let i = 0; i <= steps; i++) {
+    const ring = curves.map(c => c.getPoint(i / steps).toArray());
+    // Cut the wheel openings after interpolation. Raising entire stations also lifted
+    // the underbody and left triangular gaps at the ends of the rocker panels.
+    if (wheelCentres) {
+      const z = ring[0]![2];
+      for (const axle of wheelCentres) {
+        const dz = Math.abs(z - axle);
+        if (dz >= .363) continue;
+        const edge = .301 + Math.sqrt(.363 ** 2 - dz ** 2);
+        for (const side of [1,-1]) {
+          const shoulder = ring[side > 0 ? 6 : 14]!;
+          const flank = ring[side > 0 ? 7 : 13]!;
+          const lip = ring[side > 0 ? 8 : 12]!;
+          lip[0] = side * .862;
+          lip[1] = edge;
+          flank[1] = (edge + shoulder[1]) * .5;
+          flank[0] = (shoulder[0] + lip[0]) * .5;
+          const inner = ring[side > 0 ? 9 : 11]!;
+          inner[0] = side * .63;
+          inner[1] = edge - .01;
+        }
+      }
+    }
+    rings.push(ring);
+  }
   const nSt = rings.length;
   const nR = rings[0]!.length;
   const pos: number[] = [];
@@ -118,21 +153,11 @@ function loftCarShell(stations: Station[]): THREE.BufferGeometry {
   return geo;
 }
 
-function buildSculptedCarGeometries() {
+export function buildSculptedCarGeometries() {
   const hw = 0.84;
   const rWh = 0.295;
   const wzF = -1.18;
   const wzR = 1.14;
-
-  const archLift = (z: number) => {
-    let lift = 0;
-    for (const wz of [wzF, wzR]) {
-      const dz = Math.abs(z - wz);
-      const ra = rWh + 0.075;
-      if (dz < ra) lift = Math.max(lift, rWh * 1.48 * Math.sqrt(Math.max(0, 1 - (dz / ra) ** 2)));
-    }
-    return lift;
-  };
 
   // Lower body stations from front bumper (-1.92) to rear bumper (+1.82)
   const rawBody: [number, number, number, number, number, number, number][] = [
@@ -154,14 +179,14 @@ function buildSculptedCarGeometries() {
     rawBody.map(([z, ps, yb, yw, yt, cr, bg]) => ({
       z,
       xBot: hw * ps * 0.90,
-      yBot: yb + archLift(z) * 0.38,
+      yBot: yb,
       xBelt: hw * ps,
       yBelt: yw,
       xTop: hw * ps * 0.88,
       yTop: yt,
       crown: cr,
       bulge: bg,
-    })),
+    })), [wzF, wzR],
   );
 
   // Curved smoked-glass greenhouse cabin (8 smooth stations for sleek roofline!)
@@ -213,7 +238,7 @@ function buildSculptedCarGeometries() {
 
   // True toroidal rounded-tread tire via LatheGeometry (axis rotated to X!)
   const rRim = rWh * 0.64;
-  const hwT = 0.11;
+  const hwT = 0.104;
   const tirePts = [
     new THREE.Vector2(rRim - 0.01, -hwT * 0.82),
     new THREE.Vector2(rRim + (rWh - rRim) * 0.35, -hwT * 1.03),
@@ -225,7 +250,7 @@ function buildSculptedCarGeometries() {
     new THREE.Vector2(rRim + (rWh - rRim) * 0.35, hwT * 1.03),
     new THREE.Vector2(rRim - 0.01, hwT * 0.82),
   ];
-  const tire = new THREE.LatheGeometry(tirePts, 24);
+  const tire = new THREE.LatheGeometry(tirePts, 36);
   tire.rotateZ(Math.PI / 2);
 
   // Deep-dish alloy rim barrel
@@ -241,21 +266,95 @@ function buildSculptedCarGeometries() {
   hub.rotateZ(Math.PI / 2);
 
   // Wheel-arch curved fender flare tube (half torus)
-  const archFlare = new THREE.TorusGeometry(rWh + 0.068, 0.022, 8, 18, Math.PI * 1.08);
+  const archFlare = new THREE.TorusGeometry(rWh + 0.068, 0.016, 8, 32, Math.PI);
   archFlare.rotateY(Math.PI / 2);
 
   // Dark inner wheel well liner
-  const wellLiner = new THREE.CylinderGeometry(rWh + 0.052, rWh + 0.052, 0.26, 16);
+  const wellLiner = new THREE.CylinderGeometry(.354, .354, .15, 36, 1, false, 0, Math.PI);
   wellLiner.rotateZ(Math.PI / 2);
 
-  return { lowerBody, glass, roofCap, tire, rimBarrel, brakeDisc, hub, archFlare, wellLiner, rRim, hwT };
+  // Each rigid finish is one draw call. Wheel hubs and spokes rotate together, calipers stay on the axle.
+  type Part = THREE.BufferGeometry;
+  const paint: Part[] = [lowerBody,roofCap], trim: Part[] = [], metal: Part[] = [], mirrors: Part[] = [glass];
+  const headlights: Part[] = [], tails: Part[] = [], rims: Part[] = [rimBarrel,hub];
+  function piece(parts: Part[], x:number,y:number,z:number, w:number,h:number,d:number,
+                 radius=.008, rx=0,ry=0,rz=0) {
+    const geo = radius > 0 ? new RoundedBoxGeometry(w,h,d,2,radius) : new THREE.BoxGeometry(w,h,d);
+    geo.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z);
+    parts.push(geo);
+  }
+  const batch = (parts: Part[]) => mergeGeometries(parts.map(g => {
+    const geo = g.index ? g.toNonIndexed() : g;
+    geo.deleteAttribute('uv');
+    return geo;
+  }));
+  for (const side of [-1,1]) {
+    const x = (n:number) => n * side;
+    piece(paint,x(.625),1.117,-.601,.058,.688,.061,.017,.818,0,x(.20));
+    piece(trim,x(.623),1.143,.235,.060,.546,.092,.011,.05,0,x(.17));
+    piece(paint,x(.622),1.135,1.335,.082,.620,.165,.027,-.642,0,x(.21));
+    piece(metal,x(.695),.91,.28,.023,.022,2.233,.006);
+    piece(trim,x(.783),.268,-.02,.119,.082,1.614,.022);
+    piece(metal,x(.843),.284,-.02,.012,.016,1.525,.004);
+    for(const z of [-.11,.82]) piece(metal,x(.858),.782,z,.045,.035,.142,.015);
+    piece(trim,x(.78),.924,-.583,.183,.047,.051,.013,0,0,x(.36));
+    piece(paint,x(.9),.969,-.546,.168,.108,.152,.048);
+    piece(mirrors,x(.9),.972,-.475,.138,.077,.019,.008);
+    piece(metal,x(.9),.958,-.622,.128,.013,.009,.004);
+    // Smoked bezels and two independent light guides per lamp follow each corner.
+    piece(trim,x(.569),.590,-1.81,.369,.147,.128,.042,0,-x(.424));
+    piece(headlights,x(.552),.616,-1.875,.308,.037,.032,.014,0,-x(.424));
+    piece(headlights,x(.524),.569,-1.886,.224,.023,.021,.009,0,-x(.424));
+    piece(trim,x(.544),.712,1.768,.414,.150,.131,.045,0,x(.244));
+    piece(tails,x(.561),.736,1.833,.358,.044,.035,.016,0,x(.244));
+    piece(tails,x(.692),.694,1.798,.092,.076,.032,.014,0,x(.244));
+    for (const z of [wzF,wzR]) {
+      trim.push(archFlare.clone().translate(x(.868),.301,z));
+      trim.push(wellLiner.clone().translate(x(.715),.311,z));
+    }
+    piece(trim,x(.218),.977,-.798,.426,.014,.014,0,.30,x(.14),x(.12));
+    // Follow the panel curvature with a narrow recessed door joint.
+    const seam = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x(.816),.303,.264),new THREE.Vector3(x(.851),.497,.252),
+      new THREE.Vector3(x(.862),.755,.235),new THREE.Vector3(x(.841),.825,.229),
+    ]);
+    trim.push(new THREE.TubeGeometry(seam,12,.004,5,false));
+    for(let i=0;i<5;i++) {
+      const a=i*Math.PI*2/5;
+      for(const offset of [-.12,.12]) {
+        const inner=new THREE.BoxGeometry(.025,.155,.019);
+        inner.rotateX(offset*1.9).translate(x(.086),.111,offset*.089).rotateX(a);
+        rims.push(inner);
+      }
+    }
+    const lip = new THREE.TorusGeometry(rRim,.011,6,32);
+    rims.push(lip.rotateY(Math.PI/2).translate(x(.088),0,0));
+  }
+  piece(trim,0,.51,-1.916,.846,.201,.076,.034);
+  for (const y of [.461,.502,.543,.584]) piece(metal,0,y,-1.956,.765,.011,.013,0);
+  metal.push(new THREE.CylinderGeometry(.046,.046,.019,20).rotateX(Math.PI/2).translate(0,.536,-1.966));
+  piece(trim,0,.312,-1.869,1.095,.117,.098,.037);
+  piece(trim,0,.306,1.787,1.342,.134,.121,.047);
+  metal.push(new THREE.CylinderGeometry(.043,.043,.154,16,1,true).rotateX(Math.PI/2).translate(.49,.258,1.822));
+  piece(trim,0,1.458,.78,.041,.082,.172,.018,-.33);
+  piece(trim,.12,1.013,1.50,.314,.017,.016,0,-.35,0,.18);
+  piece(tails,0,1.335,1.291,.38,.021,.038,.009);
+  return {paint:batch(paint),trim:batch(trim),metal:batch(metal), glass:batch(mirrors),
+          head:batch(headlights), tail:batch(tails),rim:batch(rims), tire, brakeDisc};
 }
 
+type Road = (along:number,lane:number,height:number,out:THREE.Vector3)=>THREE.Vector3;
 export function RomaTraffic() {
+  return <StreetTraffic name="roma_street_traffic" cars={CARS} road={romaToWorld} span={SPAN} height={.045} />;
+}
+
+export function StreetTraffic({cars,road,span,height,name}:{
+  cars:readonly CarSpec[];road:Road;span:number;height:number;name:string;
+}) {
   const carRefs = useRef<(THREE.Group | null)[]>([]);
   const wheelRefs = useRef<THREE.Group[]>([]);
-  const headMats = useRef<THREE.MeshStandardMaterial[]>([]);
-  const tailMats = useRef<THREE.MeshStandardMaterial[]>([]);
+
+
 
   const { geos, shared } = useMemo(() => {
     const g = buildSculptedCarGeometries();
@@ -276,10 +375,9 @@ export function RomaTraffic() {
         disc: new THREE.MeshStandardMaterial({ color: '#9ca2aa', roughness: 0.34, metalness: 0.85 }),
         caliper: new THREE.MeshStandardMaterial({ color: '#b82824', roughness: 0.35, metalness: 0.35 }),
         trim: new THREE.MeshStandardMaterial({ color: '#191c20', roughness: 0.48, metalness: 0.22 }),
-        well: new THREE.MeshStandardMaterial({ color: '#0d0f12', roughness: 0.92, metalness: 0.05 }),
-        plate: new THREE.MeshStandardMaterial({ color: '#f4f3ee', roughness: 0.38, metalness: 0.05 }),
-        plateBlue: new THREE.MeshStandardMaterial({ color: '#1a4a9e', roughness: 0.38, metalness: 0.08 }),
-        bodies: CARS.map(
+        head: new THREE.MeshStandardMaterial({color:'#f6f0dd',emissive:'#ffe3b1',roughness:.14}),
+        tail: new THREE.MeshStandardMaterial({color:'#950617',emissive:'#f01521',roughness:.18}),
+        bodies: cars.map(
           (c) =>
             new THREE.MeshPhysicalMaterial({
               color: c.color,
@@ -291,24 +389,19 @@ export function RomaTraffic() {
         ),
       },
     };
-  }, []);
+  }, [cars]);
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     const night = Math.min(1, runtime.timeOfDay * 0.9);
-    const headGlow = 0.40 + night * 2.4;
-    const tailGlow = 0.50 + night * 2.1;
-    for (let i = 0; i < headMats.current.length; i++) {
-      if (headMats.current[i]) headMats.current[i]!.emissiveIntensity = headGlow;
-      if (tailMats.current[i]) tailMats.current[i]!.emissiveIntensity = tailGlow;
-    }
-
-    for (let i = 0; i < CARS.length; i++) {
+    shared.head.emissiveIntensity = .46 + night*2.55;
+    shared.tail.emissiveIntensity = .44 + night*1.38;
+    for (let i = 0; i < cars.length; i++) {
       const grp = carRefs.current[i];
       if (!grp) continue;
-      const c = CARS[i]!;
-      const u = ((t * c.speed) / SPAN + c.phase) % 1;
-      const x = c.dir > 0 ? -SPAN * 0.5 + u * SPAN : SPAN * 0.5 - u * SPAN;
+      const c = cars[i]!;
+      const u = ((t * c.speed) / span + c.phase) % 1;
+      const x = c.dir > 0 ? -span * 0.5 + u * span : span * 0.5 - u * span;
 
       const edge = Math.min(u, 1 - u);
       const env = Math.min(1, edge / 0.09);
@@ -316,15 +409,17 @@ export function RomaTraffic() {
       grp.visible = s > 0.02;
       if (!grp.visible) continue;
 
-      romaToWorld(x, c.laneY, 0.045, _p0);
-      romaToWorld(x + c.dir * 0.45, c.laneY, 0.045, _p1);
+      road(x, c.lane, height, _p0);
+      road(x + c.dir * 0.45, c.lane, height, _p1);
       upAt(_p0, _up);
       _fwd.copy(_p1).sub(_p0).normalize();
       lookQuaternion(_fwd, _up, _q);
 
       grp.position.copy(_p0);
       grp.quaternion.copy(_q);
-      grp.scale.set(c.scale[0] * s, c.scale[1] * s, c.scale[2] * s);
+      // The narrow Roman lanes also have parked vehicles on both sides.
+      const width = name === 'roma_street_traffic' ? .805 : .975;
+      grp.scale.set(width * c.scale[0] * s, c.scale[1] * s, c.scale[2] * s);
 
       // Spin all 4 wheels smoothly
       for (let w = 0; w < 4; w++) {
@@ -334,197 +429,30 @@ export function RomaTraffic() {
     }
   });
 
-  const spokes = [0, 1, 2, 3, 4];
-
-  return (
-    <group name="roma_street_traffic">
-      {CARS.map((c, i) => (
-        <group
-          key={c.id}
-          ref={(el) => {
-            carRefs.current[i] = el;
-          }}
-        >
-          {/* Multi-section lofted bodywork, curved smoked-glass greenhouse & arched roof */}
-          <mesh geometry={geos.lowerBody} material={shared.bodies[i]} castShadow receiveShadow />
-          <mesh geometry={geos.glass} material={shared.glass} />
-          <mesh geometry={geos.roofCap} material={shared.bodies[i]} castShadow />
-
-          {/* Real sloped A-pillars, B-pillars, C-pillars, chrome window beltline, door handles & stalked mirrors */}
-          {([-1, 1] as const).map((sx) => (
-            <group key={`side_${sx}`}>
-              {/* A-pillar */}
-              <mesh position={[sx * 0.62, 1.11, -0.60]} rotation={[0.84, 0, sx * 0.22]} material={shared.bodies[i]}>
-                <boxGeometry args={[0.048, 0.64, 0.048]} />
-              </mesh>
-              {/* Gloss-black B-pillar */}
-              <mesh position={[sx * 0.62, 1.13, 0.21]} rotation={[0.08, 0, sx * 0.22]} material={shared.trim}>
-                <boxGeometry args={[0.045, 0.54, 0.085]} />
-              </mesh>
-              {/* Wide C-pillar */}
-              <mesh position={[sx * 0.62, 1.12, 1.36]} rotation={[-0.64, 0, sx * 0.22]} material={shared.bodies[i]}>
-                <boxGeometry args={[0.055, 0.58, 0.14]} />
-              </mesh>
-              {/* Chrome window beltline trim */}
-              <mesh position={[sx * 0.72, 0.89, 0.30]} material={shared.chrome}>
-                <boxGeometry args={[0.02, 0.02, 2.26]} />
-              </mesh>
-              {/* Sculpted door handles (front + rear) */}
-              {([-0.14, 0.68] as const).map((hz) => (
-                <mesh key={`dh_${hz}`} position={[sx * 0.86, 0.78, hz]} material={shared.bodies[i]}>
-                  <boxGeometry args={[0.036, 0.032, 0.14]} />
-                </mesh>
-              ))}
-              {/* Aerodynamic side mirror on angled stalk */}
-              <mesh position={[sx * 0.80, 0.91, -0.56]} rotation={[0, 0, -sx * 0.55]} material={shared.trim}>
-                <cylinderGeometry args={[0.015, 0.018, 0.13, 6]} />
-              </mesh>
-              <mesh position={[sx * 0.93, 0.95, -0.54]} material={shared.bodies[i]}>
-                <boxGeometry args={[0.15, 0.095, 0.14]} />
-              </mesh>
-              {/* Side sill rocker skirt */}
-              <mesh position={[sx * 0.78, 0.24, -0.02]} material={shared.trim}>
-                <boxGeometry args={[0.10, 0.11, 1.56]} />
-              </mesh>
-            </group>
-          ))}
-
-          {/* Chrome-framed slatted front radiator grille + oval badge + lower intake */}
-          <mesh position={[0, 0.54, -1.89]} material={shared.trim}>
-            <boxGeometry args={[0.84, 0.22, 0.09]} />
-          </mesh>
-          <mesh position={[0, 0.54, -1.87]} material={shared.chrome}>
-            <boxGeometry args={[0.88, 0.25, 0.06]} />
-          </mesh>
-          {([0.47, 0.52, 0.57, 0.61] as const).map((sy) => (
-            <mesh key={`slat_${sy}`} position={[0, sy, -1.94]} material={shared.chrome}>
-              <boxGeometry args={[0.78, 0.014, 0.02]} />
+  return <group name={name}>
+    {cars.map((c,i) => (
+      <group key={c.id} name={c.id} ref={el=>{carRefs.current[i]=el;}}>
+        <VehicleShadow width={2.05} length={4.15} />
+        <mesh geometry={geos.paint} material={shared.bodies[i]} castShadow receiveShadow />
+        <mesh geometry={geos.glass} material={shared.glass} />
+        <mesh geometry={geos.trim} material={shared.trim} />
+        <mesh geometry={geos.metal} material={shared.chrome} />
+        <mesh geometry={geos.head} material={shared.head} />
+        <mesh geometry={geos.tail} material={shared.tail} />
+        <NumberPlate text={['RM 321 GI','FV 018 DJ','RM 723 OL'][i]!} />
+        {[-1,1].map((sx,xi)=>[-1.18,1.14].map((wz,zi)=>(
+          <group key={sx+'_'+wz} position={[sx*.78,.295,wz]}>
+            <mesh geometry={geos.brakeDisc} material={shared.disc} position={[sx*.048,0,0]} />
+            <mesh position={[sx*.057,.045,-.097]} material={shared.caliper}>
+              <boxGeometry args={[.038,.114,.051]} />
             </mesh>
-          ))}
-          <mesh position={[0, 0.55, -1.95]} rotation={[Math.PI / 2, 0, 0]} material={shared.chrome}>
-            <cylinderGeometry args={[0.048, 0.048, 0.02, 14]} />
-          </mesh>
-          <mesh position={[0, 0.32, -1.88]} material={shared.trim}>
-            <boxGeometry args={[1.10, 0.12, 0.08]} />
-          </mesh>
-
-          {/* Rear diffuser + chrome exhaust tailpipe */}
-          <mesh position={[0, 0.30, 1.79]} material={shared.trim}>
-            <boxGeometry args={[1.38, 0.16, 0.10]} />
-          </mesh>
-          <mesh position={[0.48, 0.25, 1.83]} rotation={[Math.PI / 2, 0, 0]} material={shared.chrome}>
-            <cylinderGeometry args={[0.034, 0.034, 0.16, 12]} />
-          </mesh>
-
-          {/* Italian EU license plates (front & rear with blue side bands!) */}
-          {([[-1.93, 0.36], [1.84, 0.52]] as const).map(([pz, py], pi) => (
-            <group key={`pl_${pi}`} position={[0, py, pz]}>
-              <mesh material={shared.plate}>
-                <boxGeometry args={[0.46, 0.105, 0.02]} />
-              </mesh>
-              <mesh position={[-0.205, 0, pi === 0 ? -0.002 : 0.002]} material={shared.plateBlue}>
-                <boxGeometry args={[0.052, 0.102, 0.022]} />
-              </mesh>
-              <mesh position={[0.205, 0, pi === 0 ? -0.002 : 0.002]} material={shared.plateBlue}>
-                <boxGeometry args={[0.052, 0.102, 0.022]} />
-              </mesh>
+            <group ref={el=>{if(el) wheelRefs.current[i*4+xi*2+zi]=el;}}>
+              <mesh geometry={geos.tire} material={shared.tire} />
+              <mesh geometry={geos.rim} material={shared.rim} />
             </group>
-          ))}
-
-          {/* Windshield wipers (front pair + rear wiper) & shark-fin roof antenna */}
-          <mesh position={[-0.20, 0.96, -0.78]} rotation={[0.48, 0.22, 0.42]} material={shared.trim}>
-            <boxGeometry args={[0.40, 0.015, 0.015]} />
-          </mesh>
-          <mesh position={[0.26, 0.96, -0.78]} rotation={[0.48, 0.22, 0.42]} material={shared.trim}>
-            <boxGeometry args={[0.40, 0.015, 0.015]} />
-          </mesh>
-          <mesh position={[0.12, 0.96, 1.50]} rotation={[-0.35, 0, 0.25]} material={shared.trim}>
-            <boxGeometry args={[0.26, 0.014, 0.014]} />
-          </mesh>
-          <mesh position={[0, 1.44, 0.78]} rotation={[-0.35, 0, 0]} material={shared.trim}>
-            <boxGeometry args={[0.036, 0.09, 0.18]} />
-          </mesh>
-
-          {/* 4 Recessed Wheel Wells + Curved Arch Flares + Spinning Toroidal Tires with 5-Spoke Alloy Rims & Brake Discs */}
-          {([-1, 1] as const).map((sx, xi) =>
-            ([-1.18, 1.14] as const).map((wz, zi) => (
-              <group key={`wh_${sx}_${wz}`}>
-                <mesh position={[sx * 0.72, 0.31, wz]} geometry={geos.wellLiner} material={shared.well} />
-                <mesh position={[sx * 0.855, 0.31, wz]} rotation={[0, 0, 0]} geometry={geos.archFlare} material={shared.trim} />
-                <group
-                  position={[sx * 0.775, 0.295, wz]}
-                  ref={(el) => {
-                    if (el) wheelRefs.current[i * 4 + xi * 2 + zi] = el;
-                  }}
-                >
-                  <mesh geometry={geos.tire} material={shared.tire} />
-                  <mesh geometry={geos.rimBarrel} material={shared.rim} />
-                  <mesh geometry={geos.brakeDisc} material={shared.disc} />
-                  <mesh position={[sx * 0.02, 0.03, -0.09]} material={shared.caliper}>
-                    <boxGeometry args={[0.04, 0.08, 0.06]} />
-                  </mesh>
-                  <mesh geometry={geos.hub} material={shared.rim} />
-                  {spokes.map((k) => {
-                    const ang = (k * Math.PI * 2) / 5;
-                    return (
-                      <mesh
-                        key={`sp_${k}`}
-                        position={[sx * 0.082, Math.cos(ang) * geos.rRim * 0.50, Math.sin(ang) * geos.rRim * 0.50]}
-                        rotation={[ang, 0, 0]}
-                        material={shared.rim}
-                      >
-                        <boxGeometry args={[0.024, geos.rRim * 0.86, 0.032]} />
-                      </mesh>
-                    );
-                  })}
-                </group>
-              </group>
-            )),
-          )}
-
-          {/* Sculpted Swept LED Headlights (-Z) */}
-          {([-0.58, 0.58] as const).map((hx, hi) => (
-            <group key={`h_${hx}`} position={[hx, 0.61, -1.82]} rotation={[0, hx > 0 ? -0.26 : 0.26, 0]}>
-              <mesh material={shared.trim}>
-                <boxGeometry args={[0.35, 0.13, 0.12]} />
-              </mesh>
-              <mesh position={[0, 0, -0.04]}>
-                <boxGeometry args={[0.31, 0.095, 0.06]} />
-                <meshStandardMaterial
-                  ref={(m) => {
-                    if (m) headMats.current[i * 2 + hi] = m;
-                  }}
-                  color="#fff8e6"
-                  emissive="#ffe7b0"
-                  emissiveIntensity={0.55}
-                  roughness={0.12}
-                />
-              </mesh>
-            </group>
-          ))}
-
-          {/* Sculpted Wraparound Ruby-Red Taillights (+Z) */}
-          {([-0.55, 0.55] as const).map((tx, ti) => (
-            <group key={`t_${tx}`} position={[tx, 0.72, 1.75]} rotation={[0, tx > 0 ? 0.22 : -0.22, 0]}>
-              <mesh material={shared.trim}>
-                <boxGeometry args={[0.39, 0.135, 0.10]} />
-              </mesh>
-              <mesh position={[0, 0, 0.035]}>
-                <boxGeometry args={[0.35, 0.10, 0.06]} />
-                <meshStandardMaterial
-                  ref={(m) => {
-                    if (m) tailMats.current[i * 2 + ti] = m;
-                  }}
-                  color="#c81822"
-                  emissive="#ff2424"
-                  emissiveIntensity={0.65}
-                  roughness={0.18}
-                />
-              </mesh>
-            </group>
-          ))}
-        </group>
-      ))}
-    </group>
-  );
+          </group>
+        )))}
+      </group>
+    ))}
+  </group>;
 }

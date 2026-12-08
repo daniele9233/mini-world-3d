@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U } from './atmosphere';
 
 const VS = /* glsl */ `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`;
-const FS = /* glsl */ `precision highp float; varying vec3 vD; uniform vec3 uZenith,uMid,uHorizon,uSunGlow,uSunDir,uCloud,uCloudSh,uUp,uMoonDir; uniform float uSunDisc,uStars,uTime,uNightK,uDip;
+const FS = /* glsl */ `precision highp float; varying vec3 vD; uniform vec3 uZenith,uMid,uHorizon,uSunGlow,uSunDir,uCloud,uCloudSh,uUp,uMoonDir; uniform float uSpace,uSunDisc,uStars,uTime,uNightK,uDip;
 float h3(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p += dot(p, p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*n3(p); p=p*2.03+vec3(7.1,3.3,1.7); a*=.5; } return s; }
@@ -16,11 +16,34 @@ void main(){ vec3 d = normalize(vD); float e = dot(d, uUp) + uDip; float sd = do
     float ci = smoothstep(.52,.80, fbm(vec3(q.x*.35+uTime*.0011, q.y*1.6, 5.))); c = mix(c, mix(uMid, uCloud, .6), ci*.22*far*(1.-cov)); }
   if(uStars > .01){ vec3 g = d*170.; vec3 id = floor(g); float r = h3(id); if(r > .985){ vec3 o = fract(g)-.5; float s = smoothstep(.34, .0, length(o)); c += vec3(.9,.95,1.1)*s*(r-.985)*66.*uStars*(.65+.35*sin(uTime*(1.+r*3.)+r*90.))*smoothstep(-.05,.25,e); }
     float md = dot(d, uMoonDir); float disc = smoothstep(.99925,.9994,md); c += vec3(.75,.82,1.)*(disc*(.75+.25*n3(d*90.)) + pow(max(md,0.),300.)*.18 + pow(max(md,0.),24.)*.05)*uNightK*1.6; }
+  if (uSpace > 0.) {
+    // World-fixed stars on two depth layers. They remain visible even looking straight down.
+    float rCam = max(91., length(cameraPosition));
+    float limb = sqrt(max(0., 1. - 8100. / (rCam*rCam)));
+    float edge = max(0., limb + dot(d, cameraPosition/rCam));
+    vec3 night = vec3(.0016,.0035,.011) + vec3(.014,.065,.17)*exp(-edge*83.);
+    float belt = dot(d, normalize(vec3(.37,.86,-.28)));
+    night += vec3(.016,.016,.035)*exp(-belt*belt*38.)*n3(d*7. + 13.);
+    for(int i=0;i<2;i++){
+      vec3 grid = d*(i==0 ? 103. : 184.);
+      vec3 id = floor(grid);
+      float lum = h3(id);
+      if(lum > .978){
+        vec3 q = fract(grid)-.5;
+        float dist2 = dot(q,q);
+        float size = i==0 ? 119. : 81.;
+        float star = exp(-size*dist2) + .065*exp(-size*.16*dist2);
+        vec3 tint = mix(vec3(.52,.74,1.),vec3(1.,.77,.53),h3(id+5.));
+        night += tint*star*(i==0 ? 2.05 : .78)*(.87+.13*sin(lum*500. + uTime*1.6));
+      }
+    }
+    c = mix(c, night, uSpace);
+  }
   gl_FragColor = vec4(c, 1.); }`;
 
-export function makeSky(): { mesh: THREE.Mesh; update: (cam: THREE.Camera) => void } {
-  const up = { value: new THREE.Vector3(0, 1, 0) }, dip = { value: 0.12 };
-  const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, uniforms: { ...U, uUp: up, uDip: dip } });
+export function makeSky(): { mesh: THREE.Mesh; update: (cam: THREE.Camera, space?: number) => void } {
+  const flight = { value: 0 }, up = { value: new THREE.Vector3(0, 1, 0) }, dip = { value: 0.12 };
+  const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, uniforms: { ...U, uSpace: flight, uUp: up, uDip: dip } });
   const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 5), mat); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.name = 'sky';
-  const cu = new THREE.Vector3(); return { mesh, update: cam => { const r = cam.position.length(), far = THREE.MathUtils.smoothstep(r, 115, 170); up.value.copy(cam.position).normalize(); cu.set(0, 1, 0).applyQuaternion(cam.quaternion); up.value.lerp(cu, far).normalize(); dip.value = 0.13 + far * 0.55; } };
+  const cu = new THREE.Vector3(); return { mesh, update: (cam, space = 0) => { flight.value = space; const r = cam.position.length(), far = THREE.MathUtils.smoothstep(r, 115, 170); up.value.copy(cam.position).normalize(); cu.set(0, 1, 0).applyQuaternion(cam.quaternion); up.value.lerp(cu, far).normalize(); dip.value = 0.13 + far * 0.55; } };
 }

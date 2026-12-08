@@ -16,33 +16,35 @@ Authored flat in Corralejo's local frame (planet_layout.CORR), bent onto the pla
 import math
 import numpy as np
 from .core import *
-from . import town as TN, arch as A, planet as PL, planet_layout as L, props_canarie as PC, signs
-from .props_util import light, rng_, smooth, rbox, mulc, bar, revolve, torus, rod
+from . import town as TN, arch as A, ground as GR, planet as PL, planet_layout as L, props_canarie as PC, signs
+from .props_util import light, rng_, smooth, rbox, mulc, bar, revolve, torus, rod, age
 from .lungomare import (
     h_analytic, keep_faces, tris_of, col_mesh, col_box, add_plant, put_prop, GERA_COLS,
 )
 
-def _slabs_alley(x0, x1, y0, y1, rng, sx=1.15, sy=.42):
-    """Wide horizontal light-grey pedestrian street slabs matching Calle Iglesia (ref. 08)."""
+def _slabs_alley(x0, x1, y0, y1, rng, sx=.96, sy=.42):
+    """Piazza-grade organic weathered Mediterranean limestone flagstones (GR.stones) along Calle Iglesia!"""
     ny = max(1, int(round((y1 - y0) / sy))); dy = (y1 - y0) / ny
-    rects = []
+    quads = []
     for row in range(ny):
         ry0 = y0 + row * dy; ry1 = ry0 + dy
         x = x0 - (sx * .5 if (row % 2) else 0.0)
         while x < x1 - 1e-4:
             rx0 = max(x0, x); rx1 = min(x1, x + sx)
-            if rx1 - rx0 > .18: rects.append((rx0, ry0, rx1, ry1))
+            if rx1 - rx0 > .18:
+                quads.append([[rx0, ry0], [rx1, ry0], [rx1, ry1], [rx0, ry1]])
             x += sx
-    pal = [hexc(c, .16) for c in ('#909296', '#9b9da0', '#878a8f', '#a2a3a6', '#8d9094')]
+    pal = [hexc(c) for c in ('#b8afa0', '#aca394', '#c2b9aa', '#a49b8d', '#b4ab9c', '#bfb6a8')]
     g = Geo()
-    # dark mortar bedding slab underneath so zero pinhole seams show between bevelled stones
-    g.merge(box(x1 - x0, y1 - y0, .24, 'STONE', hexc('#525458', .32), 0.0), T((x0 + x1) * .5, (y0 + y1) * .5, -.132))
-    gap = .008
-    for rx0, ry0, rx1, ry1 in rects:
-        cx, cy = (rx0 + rx1) * .5, (ry0 + ry1) * .5
-        w, d = (rx1 - rx0) - gap, (ry1 - ry0) - gap
-        tc = jitter(rng, pal[int(rng.integers(len(pal)))], .035, .008)
-        g.merge(rbox(w, d, .036, .006, 'STONE', tc, (cx, cy, -.016)))
+    # Warm sunlit sand-lime mortar bed cleanly under the rounded stone flagstones (zero dark crevices!)
+    nx_m = max(6, int(round((x1 - x0) / 1.2))); ny_m = max(4, int(round((y1 - y0) / 1.2)))
+    Xm, Ym = np.meshgrid(np.linspace(x0, x1, nx_m), np.linspace(y0, y1, ny_m), indexing='ij')
+    Pm = np.stack([Xm, Ym, np.full_like(Xm, -.009)], -1)
+    g.merge(grid(Pm, 'STONEFINE', hexc('#8c8376', .22), Pm[..., :2].reshape(-1, 2)).facing(np.array([0, 0, 1.0])))
+    if quads:
+        Q = np.asarray(quads, float)
+        g.merge(GR.stones(Q, rng, pal, mat='STONE', joint=.0065, h=.028, dome=.0042, round_=.11, tilt=.0035, var=.065,
+                          zfn=lambda P: np.zeros(len(P)), dirt=.28, z=.002))
     return g
 
 def _cream_awning_bay(w, d, z_front, z_back, rect, rng):
@@ -109,21 +111,29 @@ def build(hfn=None, seed=55):
     YF = 40.30; YB = 46.82                                 # south face = 40.30, backs cleanly against P4 wall at 47.08
     Z_ST = 3.06; Z_PAR = 4.62; Z_GAB = 5.10
 
-    # 2a. Ground-floor exposed warm golden-ochre Canarian stone wall (RUBBLE, refs 08, 09!)
-    st_warm = hexc('#b68b58', .26)
-    st_dark = hexc('#8e673e', .28)
-    # Rear enclosing shell strictly BEHIND the open tapas bar interior (y = 43.35 .. 46.82 -> leaves y = 40.50 .. 43.30 100% OPEN!)
-    g.merge(rbox(8.16, 3.45, 3.05, .01, 'WHITEWASH', hexc('#d8a66e', .10), (XM, 45.08, 1.525)))
-    # Side enclosing interior walls + ceiling slab framing the open bar & arch room
-    g.merge(rbox(.24, 3.00, 3.05, .01, 'WHITEWASH', hexc('#d29a5e', .10), (4.35, 41.95, 1.525)))
-    g.merge(rbox(.24, 3.00, 3.05, .01, 'WHITEWASH', hexc('#d29a5e', .10), (8.46, 41.95, 1.525)))
-    g.merge(rbox(4.20, 3.00, .14, .01, 'WOOD', hexc('#4a301e', .22), (6.40, 41.95, 2.98)))
+    # 2a. Ground-floor exposed warm sunlit golden-ochre Canarian stone wall (RUBBLE + 3D sandstone quoins, refs 08, 09!)
+    st_warm = hexc('#d2b282', .18)
+    st_dark = hexc('#bc9a6c', .22)
+    quoin_c = hexc('#dfd0b4', .20)
+    # Rear enclosing shell strictly BEHIND the open tapas bar & right stone-arch alcove (y = 43.35 .. 46.82)
+    g.merge(rbox(8.16, 3.45, 3.05, .01, 'PLASTER', hexc('#ecd6b4', .06), (XM, 45.08, 1.525)))
+    # Side enclosing interior walls + warm timber ceiling (subdivided & trimmed strictly inside room so zero buried-corner black vertices!)
+    g.merge(rbox(.16, 2.26, 2.84, .008, 'PLASTER', hexc('#f2e2c6', .0), (4.38, 41.82, 1.48), sub=(1, 6, 5)))
+    g.merge(rbox(.16, 2.26, 2.84, .008, 'PLASTER', hexc('#f2e2c6', .0), (8.36, 41.82, 1.48), sub=(1, 6, 5)))
+    g.merge(rbox(4.10, 2.34, .12, .008, 'WOOD', hexc('#68442a', .14), (6.38, 41.84, 2.94), sub=(6, 5, 1)))
+    for bx_in in (4.85, 5.75, 6.65, 7.55):
+        g.merge(rbox(.16, 2.30, .16, .008, 'WOOD', hexc('#583822', .16), (bx_in, 41.84, 2.84), sub=(1, 5, 1)))
     # Left stone facade wall (x = 0.40 .. 4.45, z = 0 .. 3.06)
     g.merge(rbox(4.06, .34, Z_ST, .014, 'RUBBLE', st_warm, (2.43, YF + .17, Z_ST * .5), sub=(8, 1, 6)))
     # Mid pier between double door & right stone arch (x = 6.20 .. 6.90)
     g.merge(rbox(.70, .36, Z_ST, .014, 'RUBBLE', st_dark, (6.55, YF + .18, Z_ST * .5), sub=(2, 1, 6)))
     # Right end stone pier (x = 8.25 .. 8.60)
     g.merge(rbox(.36, .36, Z_ST, .014, 'RUBBLE', st_warm, (8.42, YF + .18, Z_ST * .5), sub=(1, 1, 6)))
+    # Individual sculpted 3D beveled sandstone corner quoins framing Tapas Oscar (Piazza arch.py craft!)
+    for q_idx, qz in enumerate(np.linspace(.22, Z_ST - .24, 7)):
+        qw_ = .34 if q_idx % 2 == 0 else .22
+        g.merge(rbox(qw_, .39, .36, .016, 'STONE', jitter(rng, quoin_c, .05), (X_T0 + qw_ * .5 - .02, YF + .16, qz)))
+        g.merge(rbox(qw_, .39, .36, .016, 'STONE', jitter(rng, quoin_c, .05), (X_T1 - qw_ * .5 + .02, YF + .16, qz)))
     # Stone lintel band above doorway & arch (x = 4.42 .. 8.30, z = 2.48 .. 3.06)
     g.merge(rbox(3.90, .36, .58, .012, 'RUBBLE', st_warm, (6.36, YF + .18, 2.77), sub=(6, 1, 2)))
     # Sculpted stone arch framing the right dining alcove (x = 6.90 .. 8.25, ref. 09!)
@@ -165,46 +175,67 @@ def build(hfn=None, seed=55):
     for sx, ang_d in ((4.50, math.radians(-115)), (6.15, math.radians(115))):
         off_x = .36 if sx < 5 else -.36
         g.merge(_paneled_door(.72, 2.38, off_x, 0.0, 1.19, panels=2), T(sx, YF + .06, 0) @ Rz(ang_d))
-    # Cosy warmly lit tapas bar interior visible inside doorway & right arch (x = 4.45..8.30, y = 40.55..43.3)
-    g.merge(rbox(3.90, .14, 2.85, .006, 'PLASTER', hexc('#f0e2c8', .08), (6.38, 43.28, 1.42), sub=(6, 1, 4)))  # warm ivory-cream plaster back wall
-    g.merge(rbox(3.90, .16, 1.05, .006, 'WOOD', dk_wood, (6.38, 43.22, .52)))                                   # timber bar wainscot
+    # Cosy warmly lit tapas bar interior visible inside doorway & right arch (x = 4.45..8.30, y = 40.55..43.15)
+    g.merge(rbox(3.90, .14, 2.85, .006, 'PLASTER', hexc('#f4e6cc', .0), (6.38, 43.02, 1.42), sub=(6, 1, 4)))   # clean warm ivory plaster back wall (zero dark blotches!)
+    g.merge(rbox(3.90, .16, 1.05, .006, 'WOOD', dk_wood, (6.38, 42.96, .52)))                                   # timber bar wainscot
     g.merge(rbox(3.90, 2.75, .06, .004, 'TERRACOTTA', hexc('#b4744e', .18), (6.38, 41.92, .01)))                # warm terracotta tile floor
     # dark wooden tapas bar counter with stone top, backlit liquor bottle cabinet & 3 HANGING JAMÓN IBÉRICO LEGS!
-    g.merge(rbox(2.35, .64, 1.04, .012, 'WOOD', dk_wood, (5.55, 42.35, .52)))
-    g.merge(rbox(2.44, .72, .055, .010, 'STONE', hexc('#d8cbb6', .16), (5.55, 42.35, 1.06)))
-    g.merge(rbox(2.32, .08, 1.48, .008, 'WOOD', mulc(dk_wood, .85), (5.55, 43.16, 1.88)))
+    g.merge(rbox(2.35, .64, 1.04, .012, 'WOOD', dk_wood, (5.55, 42.20, .52)))
+    g.merge(rbox(2.44, .72, .055, .010, 'STONE', hexc('#d8cbb6', .16), (5.55, 42.20, 1.06)))
+    g.merge(rbox(2.32, .08, 1.48, .008, 'WOOD', mulc(dk_wood, .85), (5.55, 42.90, 1.88)))
     for sz_ in (1.42, 1.85, 2.25):
-        g.merge(rbox(2.20, .24, .045, .005, 'WOOD', lt_wood, (5.55, 43.05, sz_)))
+        g.merge(rbox(2.20, .24, .045, .005, 'WOOD', lt_wood, (5.55, 42.79, sz_)))
         for bi_k, bx_ in enumerate(np.linspace(4.70, 6.40, 8)):
             g.merge(PR.bottle(.24 + ((bi_k + int(sz_ * 5)) % 3) * .035,
                               glass=('#244020', '#5a3218', '#384a22', '#703420')[bi_k % 4],
-                              seed=int(bx_ * 100 + sz_ * 10)), T(bx_, 43.00, sz_ + .024))
-    # Overhead forged-iron rail with 3 iconic hanging Jamón Ibérico legs above the tapas counter!
-    g.merge(rod([[4.65, 42.35, 2.72], [6.45, 42.35, 2.72]], .012, 'IRON', iron_c, 6))
-    ham_p = [(.002, .0), (.028, .02), (.052, .12), (.092, .28), (.102, .42), (.072, .56), (.024, .68), (.014, .76), (.002, .78)]
-    for hx_ in (4.95, 5.55, 6.15):
-        g.merge(revolve(ham_p, 'FOOD', hexc('#8e462c', .22), 12), T(hx_, 42.35, 1.94))
-        g.merge(revolve([(.002, .72), (.024, .72), (.022, .80), (.002, .80)], 'IRON', hexc('#221c18', .25), 8), T(hx_, 42.35, 1.94))
-        g.merge(rod([[hx_, 42.35, 2.72], [hx_, 42.35, 2.68]], .005, 'IRON', iron_c, 5))
-    # wine barrel + potted plant tucked inside the right arched alcove (just like ref. 09!)
-    g.merge(PC.wine_barrel(seed=91), T(7.55, 41.75, .04))
-    g.merge(PR.terracotta_pot('classic', size=.40, seed=92), T(7.15, 42.35, .04))
-    # Natural warm-incandescent interior lights pouring out of the open doorway and right stone arch!
-    sk.lights.append(light((5.35, 41.75, 2.38), 148.0, (1.0, .86, .64), .28))
-    sk.lights.append(light((7.55, 41.65, 2.25), 118.0, (1.0, .86, .64), .25))
+                              seed=int(bx_ * 100 + sz_ * 10)), T(bx_, 42.74, sz_ + .024))
+    # Overhead forged-iron rail with 3 realistic dark-cured Jamón Ibérico legs + silver grease drip cups!
+    g.merge(rod([[4.65, 42.20, 2.72], [6.45, 42.20, 2.72]], .012, 'IRON', iron_c, 6))
+    ham_p = [(.002, .0), (.024, .02), (.046, .12), (.082, .28), (.088, .42), (.062, .56), (.022, .68), (.012, .75), (.002, .77)]
+    for hx_ in (4.98, 5.56, 6.14):
+        g.merge(revolve(ham_p, 'WOOD', hexc('#582b18', .22), 14), T(hx_, 42.20, 1.96))
+        g.merge(revolve([(.002, .69), (.022, .69), (.018, .77), (.002, .77)], 'IRON', hexc('#1c1816', .24), 8), T(hx_, 42.20, 1.96))
+        g.merge(revolve([(.002, -.04), (.042, -.04), (.048, .01), (.042, .01)], 'METAL', PC.STEEL, 12), T(hx_, 42.20, 1.94))
+        g.merge(rod([[hx_, 42.20, 2.72], [hx_, 42.20, 2.68]], .005, 'IRON', iron_c, 5))
+    # Warmly lit right arched dining alcove (NO black void!): oak barrel table + rustic wine shelves + glowing lantern + terracotta pots!
+    g.merge(PC.wine_barrel(seed=91), T(7.55, 41.65, .04))
+    g.merge(PR.candle_jar(.85), T(7.55, 41.65, .89))
+    g.merge(PR.bottle(.30, seed=94), T(7.44, 41.72, .89))
+    g.merge(PR.terracotta_pot('classic', size=.40, seed=92), T(7.08, 42.38, .04))
+    g.merge(PR.terracotta_pot('orcio', size=.44, seed=93), T(8.02, 42.42, .04))
+    # Rustic oak wine shelves & bottles on the sunlit-warm right-arch back wall!
+    for sz_r in (1.42, 1.88):
+        g.merge(rbox(1.18, .22, .042, .005, 'WOOD', lt_wood, (7.58, 42.82, sz_r)))
+        for bi_r, bx_r in enumerate(np.linspace(7.14, 8.02, 5)):
+            g.merge(PR.bottle(.25 + (bi_r % 2) * .04, glass=('#2a4622', '#64341c')[bi_r % 2], seed=300 + bi_r + int(sz_r * 10)),
+                    T(bx_r, 42.78, sz_r + .022))
+    # Hanging warm wrought-iron tavern lantern clearly visible right inside the right stone arch!
+    g.merge(rod([[7.58, 41.48, 2.95], [7.58, 41.48, 2.26]], .007, 'IRON', iron_c, 6))
+    g.merge(sphere(.10, 'LAMP', hexc('#ffd688', 1.35), 1, (1, 1, 1.15), (7.58, 41.48, 2.16)))
+    # Natural warm-incandescent interior lights positioned CLEANLY CLEAR of the opaque lantern sphere!
+    sk.lights.append(light((5.35, 41.68, 2.38), 190.0, (1.0, .86, .64), .32))
+    sk.lights.append(light((7.58, 42.18, 2.28), 220.0, (1.0, .87, .64), .28))
+    sk.lights.append(light((7.58, 42.12, 1.18), 105.0, (1.0, .85, .60), .24))
 
-    # 2b. Upper smooth warm crema/ochre Canarian stucco parapet & raised sign pediment (WHITEWASH -> crisp smooth stucco, refs 08, 09!)
-    ochre_t = hexc('#ecc892', .05)
-    ochre_d = hexc('#d8ae74', .10)
-    # main smooth ochre front parapet band (x = 0.40 .. 8.60, y = 40.28 .. 40.76, z = 3.06 .. 4.62)
-    g.merge(rbox(8.22, .48, Z_PAR - Z_ST, .016, 'WHITEWASH', ochre_t, (XM, YF + .22, (Z_ST + Z_PAR) * .5), sub=(12, 1, 4)))
-    # raised central gable sign panel (x = 2.02 .. 6.98, z = 4.56 .. 5.10)
-    g.merge(rbox(4.96, .48, .56, .016, 'WHITEWASH', ochre_t, (XM, YF + .22, 4.83), sub=(8, 1, 2)))
-    # slim ochre stone cornice cap along the top of the raised sign gable
-    g.merge(rbox(5.06, .54, .065, .010, 'STONE', ochre_d, (XM, YF + .22, 5.12)))
+    # 2b. Upper weathered Canarian ochre PLASTER parapet & raised sign pediment with molded Piazza stone cornice & corbels!
+    ochre_t = hexc('#ebc68c', .10)
+    ochre_d = hexc('#d6ad72', .16)
+    # Textured ochre PLASTER parapet band + molded travertine cornice & string course (replaces flat sharp CG box!)
+    par_g = Geo()
+    par_g.merge(rbox(8.22, .48, Z_PAR - Z_ST, .016, 'PLASTER', ochre_t, (XM, YF + .22, (Z_ST + Z_PAR) * .5), sub=(12, 1, 4)))
+    par_g.merge(rbox(4.96, .48, .56, .016, 'PLASTER', ochre_t, (XM, YF + .22, 4.83), sub=(8, 1, 2)))
+    par_g.map(lambda P: wobble(P, .010, 2.2, 505))
+    g.merge(age(par_g, 505, .05, wl=.28, z0=Z_ST, z1=Z_ST + .55, dirt=.20, dark=.08, base=.08))
+    # Piazza molded stone cornice along top of raised pediment & string-course ledge at z = Z_ST!
+    g.merge(A.run_moulding(X_T0 - .04, X_T1 + .04, Z_ST + .04, 'string', 'STONE', hexc('#dfd2ba', .18), s=.90), T(0, YF, 0))
+    g.merge(A.run_moulding(2.00, 7.00, 5.06, 'cornice', 'STONE', hexc('#dfd2ba', .18), s=.82), T(0, YF, 0))
+    g.merge(rbox(8.30, .54, .075, .010, 'STONE', ochre_d, (XM, YF + .22, Z_PAR + .02)))
+    # Traditional Spanish terracotta roof tiles edging the raised pediment cap!
+    q_ped = np.array([[1.96, YF - .10, 5.18], [7.04, YF - .10, 5.18], [7.04, YF + .50, 5.34], [1.96, YF + .50, 5.34]])
+    A.roof_tiles(q_ped, sk.instances('roof_tile', A.tile_template), rng, mossy=.06)
     # warm sunlit flat rooftop deck + set-back rear service stucco parapet (visible behind X-railings, refs 08, 09!)
     g.merge(rbox(8.16, 6.20, .20, .010, 'STONE', hexc('#c4b49a', .22), (XM, 43.70, 4.10)))
-    g.merge(rbox(8.16, 2.60, 2.05, .014, 'WHITEWASH', hexc('#d4c6b2', .10), (XM, 45.45, 5.12), sub=(8, 2, 3)))
+    g.merge(rbox(8.16, 2.60, 2.05, .014, 'PLASTER', hexc('#dccdb4', .16), (XM, 45.45, 5.12), sub=(8, 2, 3)))
 
     # HERO 3D DARK-IRON "TAPAS / OSCAR" LETTERS + 2 WOODEN WAGON WHEELS (cleanly above the awning at z = 4.24!, refs 08, 09!)
     g.merge(PC.tapas_oscar_letters(w=2.95, h_line=.48, depth=.075), T(XM, YF - .09, 4.24))
@@ -282,8 +313,9 @@ def build(hfn=None, seed=55):
 
     # ------------------------------------------------ 4. RIGHT NEIGHBOR: WHITE CANARIAN BALCONY HOUSE (x = 8.60 .. 12.12, y = 40.15 .. 46.82)
     X_R0, X_R1 = 8.60, 12.12; XR = (X_R0 + X_R1) * .5; HR = 7.65
-    # Crisp whitewashed 2.5-story Canarian townhouse stepping above Tapas Oscar (ref. 08!)
-    g.merge(rbox(3.52, 6.66, HR, .016, 'WHITEWASH', hexc('#f3f1eb', .03), (XR, 43.48, HR * .5), sub=(6, 4, 8)))
+    # Piazza-grade weathered lime-plaster 2.5-story Canarian townhouse stepping above Tapas Oscar (ref. 08!)
+    g.merge(rbox(3.52, 6.66, HR, .016, 'PLASTER', hexc('#efe8da', .16), (XR, 43.48, HR * .5), sub=(6, 4, 8)))
+    g.merge(rbox(3.58, 6.72, .52, .014, 'STONE', hexc('#c4baa8', .24), (XR, 43.48, .26)))
     # Top terracotta-trimmed parapet cornice & REAL 3D INSTANCED COPPI ROOF TILES on the front eave!
     g.merge(rbox(3.60, 6.74, .16, .012, 'STONE', hexc('#d8cfc0', .14), (XR, 43.48, HR + .04)))
     q_rf_p5 = np.array([[X_R0 - .04, 40.02, HR + .12], [X_R1 + .04, 40.02, HR + .12], [X_R1 + .04, 42.45, HR + .62], [X_R0 - .04, 42.45, HR + .62]])
@@ -312,10 +344,11 @@ def build(hfn=None, seed=55):
     col_box(sk, 'hull_stone_p5_casa_balcone', (XR, 43.48, HR * .5), (3.56, 6.72, HR + .2))
 
     # ------------------------------------------------ 4b. CLEAN CANARIAN STREET FACADE SCREEN FRONTING P4 LA LONJA BACK (x = 12.15..19.30, y = 38.72)
-    # Seals the south rear wall of P4's La Lonja pavilion seamlessly with crisp whitewash, coastal cobalt band, shuttered windows & sconce!
-    g.merge(rbox(7.16, .24, 3.96, .014, 'WHITEWASH', hexc('#f4f2eb', .03), (15.72, 38.72, 1.98), sub=(10, 1, 5)))
+    # Seals the south rear wall of P4's La Lonja pavilion seamlessly with weathered lime plaster, stone plinth, shuttered windows & sconce!
+    g.merge(rbox(7.16, .24, 3.96, .014, 'PLASTER', hexc('#efe8da', .16), (15.72, 38.72, 1.98), sub=(10, 1, 5)))
+    g.merge(rbox(7.22, .30, .48, .012, 'STONE', hexc('#c4baa8', .24), (15.72, 38.72, .24)))
     g.merge(rbox(7.20, .28, .12, .010, 'PAINTMETAL', PC.BLUE, (15.72, 38.72, 3.24)))
-    g.merge(rbox(7.22, .30, .09, .010, 'STONE', hexc('#eae7df', .12), (15.72, 38.72, 3.98)))
+    g.merge(rbox(7.22, .30, .09, .010, 'STONE', hexc('#dfd7c8', .18), (15.72, 38.72, 3.98)))
     for wx_ in (14.10, 17.35):
         g.merge(rbox(1.06, .10, 1.22, .008, 'PAINTMETAL', PC.BLUE, (wx_, 38.58, 1.65)))
         g.merge(rbox(.86, .03, 1.02, .004, 'GLASS', hexc('#f2bc6e', .18), (wx_, 38.522, 1.65)))
@@ -324,28 +357,30 @@ def build(hfn=None, seed=55):
         g.merge(rbox(1.16, .16, .07, .008, 'STONE', hexc('#eae6dd', .12), (wx_, 38.55, 1.02)))
     put_prop(sk, PC.coastal_sconce(28, power=.88), T(15.72, 38.58, 2.38), 'facade')
 
-    # ------------------------------------------------ 5. SOUTH SIDE OF CALLE IGLESIA (2 Canarian Alley Houses, x = 1.85 .. 16.3, y = 28.65 .. 32.3)
+    # ------------------------------------------------ 5. SOUTH SIDE OF CALLE IGLESIA (2 Piazza-Grade Canarian Alley Houses, x = 1.85 .. 16.3, y = 28.65 .. 32.3)
     # Cleanly clears the downhill beach street (y = 21.4..28.6) between ALE-HOP and SUPERMARKET!
-    def alley_style(plaster_col='#f2eee6', accent=PC.BLUE, shutter_col='#4c3422'):
+    def alley_style(plaster_col='#efe7d8', accent=PC.BLUE, shutter_col='#355e8c'):
+        pc_ = hexc(plaster_col, .16)
         return dict(
-            plaster=hexc(plaster_col, .03), base=hexc('#dad5cb', .16), trim=accent,
-            shutter=hexc(shutter_col, .20), door=hexc('#482e1c', .22), iron=hexc('#282b30', .26),
-            sill=hexc('#e5e1d8', .14), tile=hexc('#b86042', .22), glass=hexc('#d6e0e8', .08),
-            bands=(3.28,), trim_tint=accent, wall='WHITEWASH', wallmat='WHITEWASH', sh='open', damage=0.04,
+            plaster=pc_, plaster2=mulc(pc_, .94), h2=3.25, base=hexc('#cec5b4', .22), trim=hexc('#dfd6c6', .18),
+            shutter=hexc(shutter_col, .20), door=hexc('#4f3320', .20), iron=hexc('#282b30', .24),
+            sill=hexc('#dfd7c8', .18), tile=hexc('#b86042', .22), glass=hexc('#d6e0e8', .08),
+            plinth=.54, sur='stone', strings=(3.28,), bands=(), string_sides=(0, 1, 2, 3),
+            wallmat='PLASTER', sh='open', damage=.18,
         )
-    roof_flat = dict(kind='flat', parapet=.58, coping=hexc('#eae7df', .10))
+    roof_flat = dict(type='flat', parapet=.58, t=.25, coping=hexc('#dfd7c8', .18))
 
     south_specs = [
         # (name, x0, x1, H, plaster, accent, shutter, seed)
-        ('hull_stone_p5_sud1',  1.85,  9.80, 6.55, '#f7f6f2', PC.BLUE,           '#1f4e9c', 71),
-        ('hull_stone_p5_sud2',  9.80, 16.30, 6.85, '#f4f2ec', PC.BLUE,           '#2358b0', 73),
+        ('hull_stone_p5_sud1',  1.85,  9.80, 6.55, '#f0e8d8', PC.BLUE,           '#355e8c', 71),
+        ('hull_stone_p5_sud2',  9.80, 16.30, 6.85, '#eae0ce', PC.BLUE,           '#4a6d5a', 73),
     ]
     for si, (cname, sx0, sx1, sH, pcol, acc, shc, ssd) in enumerate(south_specs):
         sw = sx1 - sx0
         # face 0 = North (+Y) facing Tapas Oscar across Calle Iglesia! (polygon CCW: (x1, 32.3) -> (x0, 32.3) -> (x0, 28.65) -> (x1, 28.65))
         fac_s = {
             0: [
-                dict(t='door', x=sw * .26, w=1.02, h=2.24, sur='plaster', trim=acc),
+                dict(t='door', x=sw * .26, w=1.02, h=2.24, arch=1, sur='stone', trim=acc),
                 dict(t='win',  x=sw * .68, w=1.08, h=1.24, z=1.32, sw=.14, lit=.42, box=True),
                 dict(t='win',  x=sw * .28, w=1.02, h=1.22, z=4.22, sw=.14, lit=.65, box=True),
                 dict(t='win',  x=sw * .70, w=1.02, h=1.22, z=4.22, sw=.14, lit=.48, box=True),
@@ -354,7 +389,7 @@ def build(hfn=None, seed=55):
             2: [],
             3: [dict(t='win', x=1.8, w=.92, h=1.12, z=4.22, sw=.14, lit=.32)] if si == 1 else [],
         }
-        fr_s = TN.building(sk, cname, [(sx1, 32.30), (sx0, 32.30), (sx0, 28.65), (sx1, 28.65)], sH, alley_style(pcol, acc, shc), fac_s, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=ssd, wob=.010)
+        fr_s = TN.building(sk, cname, [(sx1, 32.30), (sx0, 32.30), (sx0, 28.65), (sx1, 28.65)], sH, alley_style(pcol, acc, shc), fac_s, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(0, 1), seed=ssd, wob=.015)
         Ms = fr_s[0][0]
         # Warm wall lantern beside each door illuminating Calle Iglesia at blue hour
         put_prop(sk, PC.coastal_sconce(20 + si, power=.92), Ms @ T(sw * .46, 0, 2.38), 'facade')

@@ -93,6 +93,8 @@ export default defineConfig(({ command }) => ({
       'react-dom/client',
       'three',
       'three/examples/jsm/loaders/GLTFLoader.js',
+      'three/examples/jsm/utils/BufferGeometryUtils.js',
+      'three/examples/jsm/geometries/RoundedBoxGeometry.js',
       'three/examples/jsm/libs/meshopt_decoder.module.js',
       '@react-three/fiber',
       '@react-three/rapier',

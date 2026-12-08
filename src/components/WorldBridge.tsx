@@ -14,6 +14,7 @@ import { GOLDEN, U, type Atmo } from '../world/atmosphere';
 import type { Area } from '../world/piazza';
 import { ProbeField, type ProbeColours } from '../characters/probes';
 import { PostChain } from '../world/PostChain';
+import { globeFlight } from '../story/globeFlight';
 import { WorldVisual } from '../world/WorldVisual';
 import { setDone, setProgress } from './loading';
 
@@ -112,7 +113,9 @@ export function WorldBridge() {
   // The shadow map size is chosen once: changing it means rebuilding the light.
   const shadowSize = useMemo(() => QUALITY[useGame.getState().quality].shadowMapSize, []);
 
-  const time = useCallback(() => runtime.timeOfDay, []);
+  // Keep the player's chosen time untouched. At altitude the towns take on their evening lights.
+  const time = useCallback(() => runtime.timeOfDay + Math.max(0, 1 - runtime.timeOfDay) * globeFlight.space, []);
+  const space = useCallback(() => globeFlight.active && globeFlight.mode === 'free' ? globeFlight.space : -1, []);
   const focus = useCallback(() => runtime.player.pos, []);
   const onAtmo = useCallback((a: Atmo) => {
     atmo.current = a;
@@ -138,7 +141,7 @@ export function WorldBridge() {
   void gl;
   return (
     <>
-      <WorldVisual time={time} focus={focus} shadowSize={shadowSize} onAtmo={onAtmo} onReady={onReady} onProgress={onProgress} />
+      <WorldVisual time={time} space={space} focus={focus} shadowSize={shadowSize} onAtmo={onAtmo} onReady={onReady} onProgress={onProgress} />
       <PostChain atmo={getAtmo} settings={settings} />
     </>
   );
