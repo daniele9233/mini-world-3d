@@ -8,16 +8,18 @@ import numpy as np
 import pytest
 
 OLW = os.path.join(os.path.dirname(__file__), '..', 'scripts', 'olw')
-ANZUELO = (-60.0, -22.8, 4.95, 9.35)      # asfalto (x0, x1, y0, y1), in P7; da x -22.8 alla rotonda e' della P6
-GERANEO = (-50.5, -46.5, 9.35, 31.65)
-PALANGRE = (-59.7, -24.9, 31.65, 35.25)
-ELCANO = (-24.9, -21.3, 9.35, 35.25)
-PARCHEGGIO = (-60.0, -50.85, 10.95, 30.35)
-VIETTA = (-45.0, -29.6, 20.45, 23.15)     # dal marciapiede di Geraneo al palazzo che la chiude
-CORTILE = (-37.1, -32.1, 15.6, 20.35)     # il parcheggio della vietta, a destra (linea blu della mappa dell'11/12 sera)
-PORTONI = {'primo': -39.5, 'casa': -30.6}  # portoni con 3 gradini: il primo palazzo (linea verde), il loro (linea gialla)
-INSEGNE_ANZUELO = ('jewellers', 'calle_anzuelo', 'menara', 'sucre', 'santa_ana', 'komodo', 'citrus', 'pizzeria', 'la_mamma')
-CANTIERE = (-55.0, -34.2, 36.6, 46.2)
+# 11/12 notte (segnalazioni 4 e 5 di Daniele, «isola piu' grande»): l'isola cresce di 16,5 m a ovest, dove vanno C. Geraneo e
+# il parcheggio; la vietta diventa 5,9 x 31,2 m, il suo parcheggio profondo 15 m; C. Palangre e il cantiere 8,65 m piu' a nord.
+ANZUELO = (-76.3, -22.8, 4.95, 9.35)      # asfalto (x0, x1, y0, y1), in P7; da x -22.8 alla rotonda e' della P6
+GERANEO = (-67.0, -63.0, 9.35, 40.3)
+PALANGRE = (-76.2, -24.9, 40.3, 43.9)
+ELCANO = (-24.9, -21.3, 9.35, 43.9)
+PARCHEGGIO = (-76.36, -67.35, 10.95, 39.0)
+VIETTA = (-61.5, -30.3, 26.05, 31.95)     # dal marciapiede di Geraneo al palazzo che la chiude
+CORTILE = (-53.6, -48.1, 11.05, 26.05)    # il parcheggio della vietta, a destra, fino al muro arancione in fondo
+PORTONI = {'primo': -56.1, 'casa': -31.5}  # portoni con 3 gradini: il primo palazzo (linea verde), il loro (linea gialla)
+INSEGNE_ANZUELO = ('jewellers', 'calle_anzuelo', 'menara', 'sucre', 'santa_ana', 'komodo', 'citrus', 'don_pepe', 'la_mamma')
+CANTIERE = (-55.0, -34.2, 45.3, 54.9)
 
 
 def facce(sk):
@@ -82,8 +84,8 @@ def test_retro_su_elcano_con_porte(p6):
 
 
 # ---------------------------------------------------------------- la P7: il giro giallo
-@pytest.mark.parametrize('x, y', [(-35.0, 7.2), (-56.0, 7.2), (-24.0, 7.2), (-48.5, 15.0), (-48.5, 27.0),
-                                  (-40.0, 33.4), (-29.0, 33.4), (-23.1, 15.0), (-23.1, 30.0)])
+@pytest.mark.parametrize('x, y', [(-35.0, 7.2), (-56.0, 7.2), (-24.0, 7.2), (-72.0, 7.2), (-65.0, 15.0), (-65.0, 35.0),
+                                  (-40.0, 42.1), (-29.0, 42.1), (-70.0, 42.1), (-23.1, 15.0), (-23.1, 30.0), (-23.1, 41.5)])
 def test_giro_giallo_asfaltato(f7, x, y):
     assert asfalto_in(f7, x, y) > 0
 
@@ -120,7 +122,6 @@ def test_cantiere_su_palangre(p7):
 # ---------------------------------------------------------------- la vietta di casa: lunga, con piu' palazzi
 def test_vietta_libera_e_lunga(p7):
     x0, x1, y0, y1 = VIETTA
-    assert x1 - x0 >= 12.5
     for name, lo, hi in scatole(p7, 'hull_stone_'):
         if hi[2] - lo[2] < 1.2: continue
         assert not (hi[0] > x0 + .2 and lo[0] < x1 - .2 and hi[1] > y0 + .2 and lo[1] < y1 - .2), name
@@ -199,7 +200,7 @@ def test_menara_con_la_torre_dell_orologio(p7):
     assert hi[2] > 12.5 and ELCANO[0] - 7.0 < lo[0] < ELCANO[0] and lo[1] < 14.0
 
 
-# ---------------------------------------------------------------- 12/12: la via al mare aperta tra Ale-Hop e il supermercato (foto 24, 34)
+# ---------------------------------------------------------------- 11/12: la via al mare aperta tra Ale-Hop e il supermercato (foto 24, 34)
 def test_via_al_mare_aperta_tra_ale_hop_e_supermercato(p6):
     b = {n: (lo, hi) for n, lo, hi in scatole(p6)}
     lo, hi = b['hull_stone_p6_supermercato']
@@ -230,7 +231,7 @@ def test_logo_e_scritta_del_supermercato(p6):
     assert avenida(logo) and avenida(scritta) and max(np.ptp(p[:, 1]) for p in avenida(scritta)) >= 2.0
 
 
-# ---------------------------------------------------------------- 12/12: il parchetto con le palme al posto del muro (foto 12, 37-40)
+# ---------------------------------------------------------------- 11/12: il parchetto con le palme al posto del muro (foto 12, 37-40)
 PARCO = (-59.9, -41.3, -5.6, 3.9)        # tra il marciapiede sud di C. Anzuelo e il muro bianco con la grata
 
 
@@ -267,7 +268,7 @@ def p2():
 
 
 def test_la_sabbia_delle_dune_si_ferma_al_muro_del_parchetto(p2):
-    """12/12: il foglio di sabbia delle dune (P2) arrivava fino a y 1.15, alto fino a 1.2 m, anche dove ora c'e' il parchetto
+    """11/12: il foglio di sabbia delle dune (P2) arrivava fino a y 1.15, alto fino a 1.2 m, anche dove ora c'e' il parchetto
     (prima era nascosto dal muro sul marciapiede): dentro il parchetto resta sotto il pavimento dei giochi (0.55)."""
     f = facce(p2)
     m = (f['M'] == 'DUNESAND') & dentro(f['cen'], PARCO[0], PARCO[1], -5.45, PARCO[3])
@@ -277,3 +278,91 @@ def test_la_sabbia_delle_dune_si_ferma_al_muro_del_parchetto(p2):
             P = np.asarray(c['pts'], float).reshape(-1, 3)
             v = dentro(P, PARCO[0], PARCO[1], -5.45, PARCO[3])
             assert not v.any() or P[v, 2].max() < .54
+
+
+# ---------------------------------------------------------------- 11/12 notte: le segnalazioni 1, 4 e 5 nel gioco (foto 41 e 42)
+def test_vietta_larga_6_metri_e_lunga_31(f7):
+    """Segnalazione 4: la vietta di casa 2 volte piu' larga e 2 volte piu' lunga (circa 6 x 31 m), lastricata da cima a fondo."""
+    x0, x1, y0, y1 = VIETTA
+    assert x1 - x0 >= 30.0 and y1 - y0 >= 5.8
+    for x in np.linspace(x0 + .6, x1 - .6, 9):
+        for y in (y0 + .4, (y0 + y1) / 2, y1 - .4):
+            m = (np.isin(f7['M'], ('STONE', 'SLABS')) & (f7['nrm'][:, 2] > .9) & (f7['cen'][:, 2] < .08)      # lastroni a quota strada
+                 & (np.hypot(f7['cen'][:, 0] - x, f7['cen'][:, 1] - y) < .6))
+            assert m.any(), (x, y)
+
+
+def test_parcheggio_della_vietta_profondo_15_metri(p7, f7):
+    """Segnalazione 5: dalla vietta al muro arancione in fondo almeno 15 m (prima circa 5), pavimentato fino al muro."""
+    x0, x1, y0, y1 = CORTILE
+    b = {n: (lo, hi) for n, lo, hi in scatole(p7)}
+    lo, hi = b['hull_stone_p7_cortile_muro']
+    assert VIETTA[2] - hi[1] >= 14.8 and lo[0] <= x0 + .1 and hi[0] >= x1 - .1 and hi[2] > 1.8
+    for y in np.linspace(y0 + .5, y1 - .5, 7):
+        m = (f7['M'] == 'SLABS') & (f7['nrm'][:, 2] > .9) & (np.hypot(f7['cen'][:, 0] - (x0 + x1) / 2, f7['cen'][:, 1] - y) < .5)
+        assert m.any(), y
+
+
+def test_palangre_piu_a_nord(f7):
+    """Dove passava C. Palangre ora ci sono le case a nord della vietta: niente asfalto sul vecchio asse."""
+    for x in (-50.0, -40.0, -30.0):
+        assert asfalto_in(f7, x, 33.45) == 0, x
+
+
+def test_isola_piu_grande_a_ovest():
+    """Il terreno: dove ora stanno C. Geraneo e il parcheggio c'e' il piano del paese; oltre il parapetto il mare."""
+    from olw import planet as PL
+    h, _ = PL.corralejo(np.array([(-74.0, 8.0), (-70.0, 25.0), (-65.0, 40.0), (-74.0, 44.0)], float))
+    assert (np.abs(h + .05) < .02).all(), h
+    h, _ = PL.corralejo(np.array([(-82.0, 20.0), (-70.0, -1.2), (-70.0, 50.5)], float))
+    assert (h < PL.SEA).all(), h
+
+
+def test_parapetto_sul_mare_intorno_all_isola_nuova(p7):
+    """Il parcheggio e le vie finiscono su un parapetto sopra il mare: a ovest, a sud lungo C. Anzuelo, a nord oltre Palangre."""
+    b = {n: (lo, hi) for n, lo, hi in scatole(p7)}
+    lo, hi = b['hull_stone_p7_muro_costa_w']
+    assert hi[0] < PARCHEGGIO[0] + .1 and lo[1] < 4.5 and hi[1] > 44.5    # il collider (0,42 m) sporge 7 cm dal muro (0,28 m)
+    lo, hi = b['hull_stone_p7_muro_costa_s']
+    assert hi[1] < ANZUELO[2] - .9 and lo[0] < -76.0 and hi[0] > -61.0
+    lo, hi = b['hull_stone_p7_muro_costa_n']
+    assert lo[1] > PALANGRE[3] + 1.2 and lo[0] < -76.0 and hi[0] > -56.0
+
+
+@pytest.fixture(scope='module')
+def p8():
+    from olw import nord_p8
+    return nord_p8.build()
+
+
+def test_p8_lascia_posto_a_palangre_e_a_elcano(p8):
+    """Le case della P8 a nord di Palangre si accorciano: niente su Palangre, su Elcano e sul marciapiede nord di Palangre."""
+    for n, lo, hi in scatole(p8, 'hull_stone_p8_'):
+        if hi[2] - lo[2] < 1.2: continue
+        for x0, x1, y0, y1 in (PALANGRE, ELCANO, (-34.4, -20.16, 43.9, 45.4)):
+            assert not (hi[0] > x0 + .1 and lo[0] < x1 - .1 and hi[1] > y0 + .1 and lo[1] < y1 - .1), n
+    f = facce(p8)
+    lastre = (f['M'] == 'SLABS') & (f['nrm'][:, 2] > .9) & dentro(f['cen'], -24.8, -21.4, 35.3, 43.8)
+    assert lastre.sum() == 0                                                  # il vicolo della P8 non copre piu' Elcano
+
+
+def test_don_pepe_al_posto_della_pizzeria(p7):
+    """Segnalazione 1: l'insegna all'angolo sud di C. Anzuelo, accanto al cartello Citrus, e' Don Pepe (foto 35, 36, 42)."""
+    from olw import signs_carmen as SC
+    R = SC.rects()
+    assert dentro(insegne(p7, R['don_pepe']), -20.6, -13.2, -2.0, 4.7).sum() >= 1
+    assert len(insegne(p7, R['pizzeria'])) == 0
+
+
+def test_lato_sud_di_anzuelo_tutto_chiuso(p7):
+    """Foto 41 e 42: tra il parchetto, La Mamma, Komodo e Don Pepe non c'e' nessuna via ne' palma: il fronte e' chiuso."""
+    tratti = sorted((lo[0], hi[0]) for n, lo, hi in scatole(p7, 'hull_')
+                    if hi[2] - lo[2] > .9 and lo[1] < 4.7 and hi[1] > 0.0 and hi[1] < 4.8 and 'palma' not in n and 'nocam' not in n)
+    x = -41.3
+    for a, b_ in tratti:
+        if b_ <= x: continue
+        if a > x + .35: break
+        x = b_
+    assert x >= -13.5, x
+    palme = [n for n, lo, hi in scatole(p7) if 'palma_anzuelo' in n]
+    assert not palme, palme

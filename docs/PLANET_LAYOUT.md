@@ -138,3 +138,11 @@ Modifiche ai moduli condivisi, tutte compatibili con il comportamento di prima:
 - Comando: `cd blender/scripts && blender -b --factory-startup --python-exit-code 1 -P build_corralejo.py -- full` → `public/world/corralejo_p3.glb` + `corralejo_p3_trans.glb`, voci in `planet.json`, collisori in `colliders.glb`, camere in `tools/shots_p3.json`. Poi `node tools/compress.mjs`.
 - Sole: quello dell'ancora `corralejo_paese` (P3 è dentro il suo nucleo).
 - Foto: `node tools/shots.mjs tools/shots_p3.json --base http://127.0.0.1:5210 --out renders/corralejo/p3/gioco --size 1600x900`. Il server Vite va riavviato quando nasce un file nuovo in `public/`.
+
+## L'isola più grande a ovest (11/12/2026, notte)
+
+- Decisione di Daniele («isola più grande»): per fare la vietta di casa 5,9 × 31,2 m e il suo parcheggio profondo 15 m (segnalazioni 4 e 5 nel gioco), Corralejo cresce di 16,5 m verso ovest tra C. Anzuelo e C. Palangre. Dune, piazza, Roma e il resto del pianeta non cambiano.
+- In `olw/planet_layout.py`: `C_WEST_COAST` (la costa nuova, circa 2 m fuori dal parapetto) e `C_WEST_TOWN` (il piano del paese fino al parapetto: x −76,5, y 3,9 e 45,6) entrano in `C_COAST` e `C_TOWN`; la voce P7 di `C_BUILT` va da x −79; `C_ROADS` segue le vie nuove (Anzuelo y 7,15, Geraneo x −65, Palangre y 42,1, Elcano x −23,1).
+- C. Geraneo e il parcheggio stanno 16,5 m più a ovest; C. Palangre e il cantiere 8,65 m più a nord (la fila di case a nord della vietta è profonda 7 m: la palazzina gialla col muro curvo della bozza ne chiede 7,05). Il parapetto sul mare gira intorno alla terra nuova (`hull_stone_p7_muro_costa_s`, `_w`, `_n`).
+- Le case della P8 a nord di Palangre si accorciano (vicolo_a, vicolo_b, w4) e il loro vicolo parte dal marciapiede nord di Palangre.
+- Dopo `build_planet.py -- full` vanno ricotte tutte le porzioni: `build_corralejo.py -- p2 p4 p5 p6 p7 p8`.

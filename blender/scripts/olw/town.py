@@ -142,7 +142,7 @@ def shopfront(o, e, st, rng, dep, sk, M):
             for i in range(n): g.merge(box(iw / n - .10, .04, .52, 'WOODPAINT', j(), .02), T(xc - iw / 2 + (i + .5) * iw / n, dep - .035, z0 + .40))
             g.merge(box(iw + .02, .14, .05, 'WOODPAINT', j(), .01), T(xc, dep - .02, z0 + .76))
             for s in (-1, 1): g.merge(box(.035, .05, h * .78 - .8, 'WOODPAINT', j(), .006), T(xc + s * (iw / 2 - .018), dep, z0 + .78 + (h * .78 - .8) / 2))
-    g.merge(room(w + .5, 3.0, h + .25, rng, e.get('room', 'cafe'), sk, M @ T(cx, dep + .08, z0), e.get('roommat', st.get('roommat', 'PLASTER'))), T(cx, dep + .08, z0)); return g
+    g.merge(room(w + .5, e.get('room_d', 3.0), h + .25, rng, e.get('room', 'cafe'), sk, M @ T(cx, dep + .08, z0), e.get('roommat', st.get('roommat', 'PLASTER'))), T(cx, dep + .08, z0)); return g
 
 def room(w, d, h, rng, kind, sk, M, mat='PLASTER'):
     """Small furnished interior, origin at floor centre of the front opening, extends to +Y."""

@@ -4,46 +4,58 @@ vie_casa/): the loop C. Anzuelo (from the roundabout) - C. J. S. Elcano - C. Pal
 in front of the house, west of C. Geraneo, on a platform with a retaining wall over the coast; the building site on C. Palangre
 (olw/cantiere_p7.py); the house's alley made longer and closed by more buildings. The house group (house, curved wall, yellow
 corner building) is the 6/12 draft (olw/geranio_p7.py) turned onto C. Geraneo. No house numbers.
+11/12 night (Daniele's in-game reports): the island grew 16.5 m west, the alley is 5.9 x 31.2 m, its parking court 15 m deep;
+C. Palangre and the building site moved 8.65 m north.
 Authored flat in the new layout (the town plateau is at z = -0.05); sidewalks flush with the street, granite kerbs between."""
 import math
 import numpy as np
 from .core import *
 from . import sposta as SP, props_canarie as PC, plants_canarie as PLC, geranio_p7 as GP7, carmen_p6 as CP6, tapas_p5 as TP5
-from . import roma_vehicles as RV, cantiere_p7 as CN, anzuelo_p7 as AN, parco_p7 as PK
+from . import roma_vehicles as RV, cantiere_p7 as CN, anzuelo_p7 as AN, parco_p7 as PK, town as TN
 from .props_util import rng_, rbox, rod, revolve, light
 from .lungomare import h_analytic, col_box, add_plant, put_prop
-from .nord_p8 import casa, stile, win, porta, bottega, lati, WH, SAND, BROWN
+from .nord_p8 import casa, stile, win, porta, bottega, lati, WH, SAND, BROWN, CREAM, OCHRE
 
 DRAFT = (90.0, -29.0, 52.95)            # the draft turned by +90 deg about z, then shifted: its street becomes C. Geraneo
-XW = -59.86                             # inner face of the parapet over the coast: the platform's west edge
+# 11/12/2026 night (Daniele's in-game reports 4 and 5, «isola più grande»): the island grew 16.5 m west (planet_layout
+# C_WEST_*); C. Geraneo, its parking and the parapet over the coast moved there, so that the alley is 5.9 x 31.2 m (twice as wide
+# and twice as long) and its parking court 15 m deep. The draft group is cut in two: the first building moves with the alley's
+# south side, the curved wall and the yellow building with its north side; C. Palangre and the building site move north with it.
+DX = -16.5                              # C. Geraneo, the parking, the parapet and the draft group move west
+DY_S, DY_N = 5.7, 8.65                  # the alley's south side (first building) and north side (yellow building, C. Palangre)
+XW = -76.36                             # inner face of the parapet over the coast: the platform's west edge
+XG0, XG1 = -67.0, -63.0                 # C. Geraneo's asphalt
+YP0, YP1 = 40.3, 43.9                   # C. Palangre's asphalt (before 31.65..35.25)
 ASF = [(XW, -22.8, 4.95, 9.35),         # C. Anzuelo (P6 carries it on to the roundabout)
-       (-50.5, -46.5, 9.35, 31.65),     # C. Geraneo
-       (-24.9, -21.3, 9.35, 35.25),     # C. J. S. Elcano
-       (XW, -24.9, 31.65, 35.25),       # C. Palangre
-       (-58.4, -55.4, 9.35, 10.95)]     # the parking's driveway across the sidewalk
-SIDE = [(XW, -40.6, 3.95, 4.95),        # C. Anzuelo south, in front of the little park (12/12, photos 37-40): beige squares
-        (-40.6, -22.8, 4.69, 4.95),     # C. Anzuelo south, in front of La Mamma, Komodo and the pizzeria
-        (XW, -50.5, 9.35, 10.95),       # C. Anzuelo north, along the parking wall (the driveway cuts it)
-        (-46.5, -24.9, 9.35, 10.75), (-46.5, -45.0, 10.75, 30.35), (-26.3, -24.9, 10.75, 30.35), (-46.5, -24.9, 30.35, 31.65),
-        (-21.3, -20.16, 9.35, 35.25),   # C. J. S. Elcano east, behind the avenida buildings
-        (XW, -50.5, 30.35, 31.65),      # C. Palangre south, along the parking wall
-        (XW, -34.4, 35.25, 36.75), (-34.4, -20.16, 35.25, 36.4), (-22.2, -20.16, 36.4, 38.35),   # C. Palangre north, behind w3
-        (-52.5, -46.6, 46.2, 58.0)]     # the palm garden north of the building site
-KERB = [('y', 4.95, XW, -22.8), ('y', 9.35, XW, -58.4), ('y', 9.35, -55.4, -50.5), ('y', 9.35, -46.5, -24.9),
-        ('x', -50.5, 9.35, 31.65), ('x', -46.5, 9.35, 31.65), ('x', -24.9, 9.35, 31.65), ('x', -21.3, 9.35, 35.25),
-        ('y', 31.65, XW, -50.5), ('y', 31.65, -46.5, -24.9), ('y', 35.25, XW, -21.3)]
-PARK = (XW, -50.5, 10.95, 30.35)        # dirt parking; the fence at x = -51.5, the bollards on its street edge
-X_FENCE = -51.5
-VIETTA = (-45.0, -29.4, 20.35, 23.3)    # the house's alley, from C. Geraneo to the building that closes it
-CORTILE = (-37.1, -32.1, 15.6, 20.35)   # the parking court off the alley (blue line of Daniele's map, 11/12 evening)
-CASA = (-31.9, -26.3)                   # x of their own building, at the end of the alley on the right (yellow line)
-PORTONE_PRIMO, PORTONE_CASA = -39.6, -30.6   # x of the two doors up three steps (green and yellow lines)
+       (XG0, XG1, 9.35, YP0),           # C. Geraneo
+       (-24.9, -21.3, 9.35, YP1),       # C. J. S. Elcano
+       (XW, -24.9, YP0, YP1),           # C. Palangre
+       (-74.9, -71.9, 9.35, 10.95)]     # the parking's driveway across the sidewalk
+SIDE = [(XW, -40.6, 3.95, 4.95),        # C. Anzuelo south, along the parapet and in front of the little park: beige squares
+        (-40.6, -22.8, 4.69, 4.95),     # C. Anzuelo south, in front of La Mamma, Komodo, the white block and Don Pepe
+        (XW, XG0, 9.35, 10.95),         # C. Anzuelo north, along the parking wall (the driveway cuts it)
+        (XG1, -24.9, 9.35, 10.75), (XG1, -61.5, 10.75, 39.0), (-26.3, -24.9, 10.75, 39.0), (XG1, -24.9, 39.0, YP0),
+        (-21.3, -20.16, 9.35, YP1),     # C. J. S. Elcano east, behind the avenida buildings
+        (XW, XG0, 39.0, YP0),           # C. Palangre south, along the parking wall
+        (XW, -20.16, YP1, 45.4),        # C. Palangre north, in front of the building site and of P8's houses
+        (-52.5, -46.6, 54.85, 60.25)]   # the palm garden north of the building site
+KERB = [('y', 4.95, XW, -22.8), ('y', 9.35, XW, -74.9), ('y', 9.35, -71.9, XG0), ('y', 9.35, XG1, -24.9),
+        ('x', XG0, 9.35, YP0), ('x', XG1, 9.35, YP0), ('x', -24.9, 9.35, YP0), ('x', -21.3, 9.35, YP1),
+        ('y', YP0, XW, XG0), ('y', YP0, XG1, -24.9), ('y', YP1, XW, -21.3)]
+PARK = (XW, XG0, 10.95, 39.0)           # dirt parking; the fence at X_FENCE, the bollards on its street edge
+X_FENCE = -68.0
+VIETTA = (-61.5, -30.3, 26.05, 31.95)   # the house's alley, from C. Geraneo to the building that closes it (5.9 x 31.2 m)
+CORTILE = (-53.6, -48.1, 11.05, 26.05)  # the parking court off the alley, from the alley to the orange wall (15 m)
+CASA = (-37.0, -26.3)                   # x of their own building, at the end of the alley on the right (yellow line)
+PORTONE_PRIMO, PORTONE_CASA = -39.6 + DX, -31.5   # x of the two doors up three steps (green and yellow lines)
 GRADINI_Z = .51                         # their threshold: three steps of 0.17 m
 GREY_PAL = [hexc(c) for c in ('#bdb8ae', '#b3aea4', '#c5c0b6', '#aaa59b', '#c1bcb2')]
 BEIGE_PAL = [hexc(c) for c in ('#d9cbb0', '#d2c3a6', '#ddd0b6', '#cdbd9f', '#d6c8ac')]
 WALL_C = hexc('#f2efe8', .04); COP_C = hexc('#d8d2c8', .14); LAVA_C = hexc('#55504b', .20); TERRA_C = hexc('#c8693a', .12)
 CARS = [('#e9e9e5', 'suv'), ('#babdc0', 'hatch'), ('#2a2d31', 'sedan'), ('#8e2b26', 'hatch'), ('#d8d6d0', 'suv'),
-        ('#3b4d63', 'hatch'), ('#5d6166', 'suv'), ('#f0efea', 'hatch'), ('#1c3b2c', 'sedan'), ('#a7a39a', 'suv')]
+        ('#3b4d63', 'hatch'), ('#5d6166', 'suv'), ('#f0efea', 'hatch'), ('#1c3b2c', 'sedan'), ('#a7a39a', 'suv'),
+        ('#c4c6c8', 'sedan'), ('#6b2a2a', 'hatch'), ('#e6e2d6', 'suv'), ('#33373c', 'hatch')]
+ORANGE_W = hexc('#d9894c', .10)        # the orange wall at the end of the alley's parking court
 
 
 def _inside(rects, x, y):
@@ -52,8 +64,21 @@ def _inside(rects, x, y):
     return m
 
 
+def _unisci(sk, part):
+    """Adds every piece of the Sink `part` to the Sink `sk`."""
+    sk.g.merge(part.g)
+    for k, s_ in part.inst.items():
+        if k in sk.inst:
+            for m, t in zip(s_.m, s_.t): sk.inst[k].put(m, t)
+        else: sk.inst[k] = s_
+    sk.lights += part.lights; sk.anchors += part.anchors; sk.col += part.col; sk.emit += getattr(part, 'emit', [])
+    sk.fac.update(getattr(part, 'fac', {}))
+    for k, v in getattr(part, 'spots', {}).items(): sk.spots[k] = v
+
+
 def _house_group(hfn):
-    """The draft around the house without its street surfaces and its far buildings, turned onto C. Geraneo."""
+    """The draft around the house without its street surfaces and its far buildings, turned onto C. Geraneo; -> (south part:
+    the first building, north part: the curved wall and the yellow building), each moved to its side of the longer alley."""
     d = GP7.build(hfn)
     yaw, dx, dy = DRAFT; SP.transform(d, T(dx, dy, 0.0) @ Rz(math.radians(yaw)))
     d, _ = SP.split(d, lambda x, y: (x >= -46.6) & (x <= -35.6) & (y >= 10.9) & (y <= 31.0), small=12.0)
@@ -67,7 +92,9 @@ def _house_group(hfn):
     d.col = [dict(c, name='hull_stone_p7_primo' if c['name'].startswith('hull_stone_p7_casa') else c['name'])
              for c in d.col if not c['name'].startswith('col_') and 'muretto_sud' not in c['name']]
     d.spots = {}
-    return d
+    nord, sud = SP.split(d, lambda x, y: np.asarray(y) >= 22.8, small=12.0)     # the alley ran at y 20.35..23.3 in the draft
+    SP.transform(sud, T(DX, DY_S, 0.0)); SP.transform(nord, T(DX, DY_N, 0.0))
+    return sud, nord
 
 
 def _sterrato(x0, x1, y0, y1, z=.012, step=.5):
@@ -181,60 +208,110 @@ def _divieto(g, sk, x, y, h=2.35):
 
 
 def _case_isolato(sk, rng):
-    """The block between the house's alley and C. Palangre / C. J. S. Elcano (Daniele's map, 11/12 evening): their own building
-    at the end of the alley on the right (door up three steps), the narrow corner building that closes the alley, the yellow
-    building on its north side. La Menara and the beige arcade building on C. Anzuelo are in anzuelo_p7."""
+    """The block around the house's alley (Daniele's map, 11/12 evening; 11/12 night twice as long and wide). South of the alley:
+    a small building on the corner of C. Geraneo and C. Anzuelo, the parking court, two narrow buildings with shops on
+    C. Anzuelo and doors on the alley, their own building at the end on the right (door up three steps). North of it, after the
+    curved wall and the yellow corner building of the draft: two buildings and the yellow building on C. Palangre. The white
+    corner building closes the alley on C. J. S. Elcano. La Menara and the beige arcade building on C. Anzuelo are in anzuelo_p7."""
     BLU, BLU_D = PC.BLUE, PC.BLUE_D; VERDE, VERDE_D = hexc('#2f6a4f', .12), hexc('#24513d', .10)
     W = lambda x, z, w=1.0, h=1.2, lit=.3, **k: dict(t='win', x=x, w=w, h=h, z=z, sw=.14, lit=lit, **k)
-    # theirs (yellow line of the map): white with green woodwork; on the alley only its last 2.5 m show, door up three steps
-    P_ = [(CASA[0], CORTILE[2]), (CASA[1], CORTILE[2]), (CASA[1], VIETTA[2]), (CASA[0], VIETTA[2])]; S = lati(P_)
+    yv0, yv1 = VIETTA[2], VIETTA[3]; yn0 = yv1 + .1                    # the alley's two building lines
+    # corner of C. Geraneo and C. Anzuelo, under the first building: shops on C. Anzuelo, two floors
+    P_ = [(-61.5, 10.9), (-53.9, 10.9), (-53.9, 16.4), (-61.5, 16.4)]; S = lati(P_)
+    fac = {0: [bottega(S[0], 'p7_bottega_geraneo', bays=3, w=4.4, x=2.9), porta(6.35, BLU_D)] + win(S[0], (4.30,), every=2.5, box=True),
+           1: win(S[1], (4.30,), every=2.6, w=.92, h=1.12),
+           2: [],
+           3: [W(1.5, 1.05, grate=True, lit=.24), W(3.9, 1.05, grate=True)] + win(S[3], (4.30,), every=2.6)}
+    casa(sk, rng, 'angolo_geraneo', P_, 2, stile(SAND, BLU, BLU_D, rollo=True), fac, 87, tag='p7')
+    # two narrow buildings between the court and the arcade building: shops on C. Anzuelo, doors on the alley
+    P_ = [(-47.8, 10.9), (-42.6, 10.9), (-42.6, yv0 - .1), (-47.8, yv0 - .1)]; S = lati(P_)
+    fac = {0: [bottega(S[0], 'p7_bottega_vietta_1', bays=2, w=3.5, x=2.6)] + win(S[0], (4.38, 7.42), every=2.4, box=True),
+           1: [],
+           2: [porta(2.7, BLU_D), W(1.0, 1.05, w=.8, grate=True, lit=.26), W(4.3, 1.05, w=.8, grate=True)]
+              + win(S[2], (4.38, 7.42), every=2.4),
+           3: win(S[3], (1.25, 4.38, 7.42), every=3.0, w=.92, h=1.12)}
+    casa(sk, rng, 'vietta_s1', P_, 3, stile(WH, BLU, BLU_D), fac, 88, tag='p7')
+    P_ = [(-42.4, 10.9), (-37.3, 10.9), (-37.3, yv0 - .1), (-42.4, yv0 - .1)]; S = lati(P_)
+    fac = {0: [bottega(S[0], 'p7_bottega_vietta_2', bays=2, w=3.4, x=2.55)] + win(S[0], (4.38, 7.42), every=2.4, box=True),
+           1: [],
+           2: [porta(1.4, BROWN), W(3.7, 1.05, grate=True, lit=.22), dict(t='bal', x=2.55, z=3.36, w=1.06, h=2.2)]
+              + win(S[2], (7.42,), every=2.4),
+           3: []}
+    casa(sk, rng, 'vietta_s2', P_, 3, stile(OCHRE, BROWN, BROWN, render=True, zocalo='lava'), fac, 89, tag='p7')
+    # theirs (yellow line of the map): white with green woodwork, at the end of the alley on the right, door up three steps;
+    # its last 4 m are behind the corner building, the rest shows on the alley
+    P_ = [(-37.25, 15.8), (-26.3, 15.8), (-26.3, yv0), (-37.25, yv0)]; S = lati(P_); xd = -26.3 - PORTONE_CASA
     fac = {0: [],
-           1: [W(1.3, 1.05, grate=True, lit=.26), W(3.45, 1.05, grate=True), dict(t='bal', x=S[1] / 2, z=3.36, w=1.06, h=2.2)]
-              + win(S[1], (7.42,), every=2.2),
-           2: [dict(t='door', x=CASA[1] - PORTONE_CASA, w=1.1, h=2.24, z=GRADINI_Z, sur='plaster', trim=VERDE_D),
-               W(CASA[1] - PORTONE_CASA, 4.38, w=.9, lit=.42), W(CASA[1] - PORTONE_CASA, 7.42, w=.9)],
-           3: [W(1.3, 1.05, grate=True), W(3.5, 1.05, grate=True, lit=.24)] + win(S[3], (4.38, 7.42), every=2.2)}
+           1: [W(1.4, 1.05, grate=True, lit=.26), W(3.7, 1.05, grate=True), W(6.5, 1.05, grate=True, lit=.24), W(8.8, 1.05, grate=True),
+               dict(t='bal', x=2.55, z=3.36, w=1.06, h=2.2), dict(t='bal', x=7.65, z=3.36, w=1.06, h=2.2),
+               W(5.1, 4.38, w=.9, lit=.4), W(9.5, 4.38, w=.9)] + win(S[1], (7.42,), every=2.4),
+           2: [dict(t='door', x=xd, w=1.1, h=2.24, z=GRADINI_Z, sur='plaster', trim=VERDE_D),
+               W(xd, 4.38, w=.9, lit=.42), W(xd, 7.42, w=.9), W(7.5, 1.05, grate=True, lit=.28), W(9.7, 1.05, grate=True),
+               dict(t='bal', x=7.5, z=3.36, w=1.06, h=2.2), W(9.7, 4.38, w=.9), W(7.5, 7.42, w=.9), W(9.7, 7.42, w=.9, lit=.45)],
+           3: []}
     casa(sk, rng, 'casa', P_, 3, stile(WH, VERDE, VERDE_D), fac, 84, tag='p7')
-    # north: yellow, roller blinds on C. Palangre, small windows on the alley
-    P_ = [(-35.0, 23.55), (-29.6, 23.55), (-29.6, 30.35), (-35.0, 30.35)]; S = lati(P_)
-    fac = {0: [W(1.6, 1.3, w=.8, h=1.0, lit=.2, grate=True), W(4.0, 1.3, w=.8, h=1.0, lit=.26, grate=True)]
-              + [dict(t='small', x=x, w=.62, h=.8, z=z, sw=.12, lit=.3) for x in (1.6, 4.0) for z in (4.6, 7.65)], 1: [], 3: [],
-           2: [porta(1.0, BROWN), W(3.1, 1.05, w=1.1), W(4.6, 1.05, w=.9)] + win(S[2], (4.38, 7.42), every=2.2, box=True)}
+    # north side, after the draft's curved wall and yellow corner building
+    P_ = [(-51.4, yn0), (-44.6, yn0), (-44.6, 39.0), (-51.4, 39.0)]; S = lati(P_)
+    fac = {0: [porta(1.6, BLU_D), W(4.3, 1.05, grate=True, lit=.24)] + win(S[0], (4.38, 7.42), every=2.3),
+           1: [],
+           2: [bottega(S[2], 'p7_bottega_palangre_2', bays=2, w=3.3, x=2.35), porta(5.35, BLU_D)] + win(S[2], (4.38, 7.42), every=2.3, box=True),
+           3: []}
+    casa(sk, rng, 'vietta_n1', P_, 3, stile(WH, BLU, BLU_D, rollo=True), fac, 90, tag='p7')
+    P_ = [(-44.4, yn0), (-37.7, yn0), (-37.7, 39.0), (-44.4, 39.0)]; S = lati(P_)
+    fac = {0: [W(1.3, 1.05, grate=True, lit=.26), porta(3.35, VERDE_D), W(5.4, 1.05, grate=True)] + win(S[0], (4.30,), every=2.25),
+           1: [],
+           2: [W(1.4, 1.05, lit=.3), W(3.35, 1.05, lit=.22), W(5.3, 1.05, lit=.34)] + win(S[2], (4.30,), every=2.25, box=True),
+           3: []}
+    casa(sk, rng, 'vietta_n2', P_, 2, stile(CREAM, VERDE, VERDE_D, render=True), fac, 91, tag='p7')
+    # yellow, on C. Palangre: roller blinds, small windows on the alley
+    P_ = [(-37.5, yn0), (-30.5, yn0), (-30.5, 39.0), (-37.5, 39.0)]; S = lati(P_)
+    fac = {0: [W(x, 1.3, w=.8, h=1.0, lit=.2 + .03 * i, grate=True) for i, x in enumerate((1.6, 3.9, 6.0))]
+              + [dict(t='small', x=x, w=.62, h=.8, z=z, sw=.12, lit=.3) for x in (1.6, 3.9, 6.0) for z in (4.6, 7.65)], 1: [], 3: [],
+           2: [porta(1.0, BROWN), W(3.1, 1.05, w=1.1), W(4.6, 1.05, w=.9), W(6.1, 1.05, w=.8)] + win(S[2], (4.38, 7.42), every=2.2, box=True)}
     casa(sk, rng, 'palangre_gialla', P_, 3, stile(hexc('#e9cf78', .12), BROWN, BROWN, rollo=True), fac, 85, tag='p7')
-    # east: the narrow white corner building that closes the alley (door and windows at its end), glass shops on both streets
-    P_ = [(VIETTA[1], 20.55), (-26.3, 20.55), (-26.3, 30.35), (VIETTA[1], 30.35)]; S = lati(P_)
-    yd = S[3] - (21.85 - 20.55)                          # side 3 runs south from y = 30.35: the door faces the alley's axis
+    # east: the narrow white corner building that closes the alley (door on the alley's axis), glass shops on both streets
+    P_ = [(VIETTA[1], yv0 + .2), (-26.3, yv0 + .2), (-26.3, 39.0), (VIETTA[1], 39.0)]; S = lati(P_)
+    yd = S[3] - ((yv0 + yv1) / 2 - (yv0 + .2))          # side 3 runs south from y = 39.0: the door faces the alley's axis
     fac = {0: [],
-           1: [W(1.5, 1.05, lit=.28), porta(3.95, BLU_D), bottega(S[1], 'p7_bottega_elcano', bays=3, w=4.4, x=7.35)] + win(S[1], (4.38, 7.42), every=2.4),
+           1: [W(1.5, 1.05, lit=.28), porta(3.95, BLU_D), bottega(S[1], 'p7_bottega_elcano', bays=3, w=4.4, x=7.35), W(11.1, 1.05, lit=.3)]
+              + win(S[1], (4.38, 7.42), every=2.4),
            2: [bottega(S[2], 'p7_bottega_palangre', bays=2, w=2.2, x=S[2] / 2)] + win(S[2], (4.38, 7.42), every=2.2),
            3: [porta(yd, BLU_D), dict(t='small', x=yd + .85, w=.6, h=.8, z=1.3, sw=.12, lit=.3), W(yd, 4.38, w=.9, lit=.4), W(yd, 7.42, w=.9)]}
     casa(sk, rng, 'angolo_elcano', P_, 3, stile(WH, BLU, BLU), fac, 86, tag='p7')
 
 
 def _cortile(g, sk, rng):
-    """The little parking court off the alley (blue line of the map): concrete tiles, a white line, wheel stops, two cars."""
-    x0, x1, y0, y1 = -37.38, CASA[0] - .02, 15.42, VIETTA[2]
+    """The parking court off the alley (blue line of the map), 15 m deep (Daniele's report 5): concrete tiles from the alley to
+    the orange wall at the end, white lines, wheel stops, two cars parked against the wall, a lantern on the wall."""
+    x0, x1, y0, y1 = -53.9, -47.8, CORTILE[2], VIETTA[2]
     pal = [hexc(c) for c in ('#b9b6af', '#b1aea7', '#c0bdb6', '#aca9a2')]
     g.merge(CP6._bevel_tiles(x0, x1, y0, y1, sx=.62, sy=.62, rng=rng, pal=pal, z_fn=lambda x, y: np.zeros_like(x, float), mat='SLABS',
                              mortar_hex='#7d7a75'))
     col_box(sk, 'col_stone_p7_cortile', ((x0 + x1) / 2, (y0 + y1) / 2, -.12), (x1 - x0, y1 - y0, .24))
-    xm = (x0 + x1) / 2; white = hexc('#eceae2', .20)
-    g.merge(rbox(.10, 4.1, .006, .002, 'STONE', white, (xm, (y0 + y1) / 2 + .2, .031)))
-    for i, (cx, hx, kind) in enumerate(((xm - 1.25, '#c9c7c0', 'hatch'), (xm + 1.25, '#24415f', 'suv'))):
+    yw0, H = 10.75, 2.65; xm = (CORTILE[0] + CORTILE[1]) / 2          # the orange wall on C. Anzuelo's sidewalk
+    g.merge(rbox(x1 - x0, y0 - yw0, H + .30, .014, 'PLASTER', ORANGE_W, ((x0 + x1) / 2, (yw0 + y0) / 2, (H - .30) / 2), sub=(8, 1, 4)))
+    g.merge(rbox(x1 - x0 + .04, y0 - yw0 + .08, .07, .010, 'STONE', COP_C, ((x0 + x1) / 2, (yw0 + y0) / 2, H + .035)))
+    col_box(sk, 'hull_stone_p7_cortile_muro', ((x0 + x1) / 2, (yw0 + y0) / 2, H / 2), (x1 - x0, y0 - yw0, H))
+    white = hexc('#eceae2', .20)
+    for lx in (xm - 2.7, xm, xm + 2.7): g.merge(rbox(.10, 4.6, .006, .002, 'STONE', white, (lx, y0 + 2.55, .031)))
+    for i, (cx, hx, kind) in enumerate(((xm - 1.35, '#c9c7c0', 'hatch'), (xm + 1.35, '#24415f', 'suv'))):
         g.merge(rbox(1.3, .16, .11, .010, 'STONE', hexc('#a9a59d', .2), (cx, y0 + .55, .055)))
-        a = math.radians(-90.0 + rng.uniform(-2.5, 2.5)); cy = (y0 + y1) / 2 + .2 + rng.uniform(-.06, .06)
+        a = math.radians(-90.0 + rng.uniform(-2.5, 2.5)); cy = y0 + 2.75 + rng.uniform(-.06, .06)
         g.merge(RV.roman_car(body_hex=hx, kind=kind, seed=880 + i), T(cx, cy, .016) @ Rz(a))
         col_box(sk, f'hull_metal_p7_auto_cortile_nocam_{i}', (cx, cy, .016 + .725), (4.15, 1.85, 1.45), a)
+    _lanterna_muro(g, sk, xm, y0, 2.25, 1)
+    AN._vaso_aloe(g, sk, 'cortile_0', x1 - .45, y1 - 1.6, .0, 891)
+    AN._vaso_aloe(g, sk, 'cortile_1', x1 - .45, y1 - 3.0, .0, 892)
 
 
 def build(hfn=None, seed=77):
     """Returns the Sink for P7 in local Corralejo coordinates (new layout)."""
     hfn = hfn or h_analytic; rng = rng_(seed)
-    sk = _house_group(hfn); g = sk.g; sk.spots = {}
+    sk, nord = _house_group(hfn); _unisci(sk, nord); g = sk.g; sk.spots = {}
     kerb_c = hexc('#cbc2ba', .18); z0f = lambda x, y: np.zeros_like(x, float)
 
     # ------------------------------------------------ 1. STREETS, SIDEWALKS, KERBS, THE ALLEY
-    g.merge(CP6._asphalt_strip(XW, -21.3, 4.95, 35.25, step=.48, z=.018, mask_fn=lambda x, y: _inside(ASF, x, y)))
+    g.merge(CP6._asphalt_strip(XW, -21.3, 4.95, YP1, step=.48, z=.018, mask_fn=lambda x, y: _inside(ASF, x, y)))
     for k, (x0, x1, y0, y1) in enumerate(SIDE):
         pal_, sx_, st_ = (BEIGE_PAL, .40, 0.0) if k == 0 else (GREY_PAL, .60, .5)
         g.merge(CP6._bevel_tiles(x0, x1, y0, y1, sx=sx_, sy=.40, rng=rng, pal=pal_, z_fn=z0f, mat='SLABS',
@@ -247,67 +324,74 @@ def build(hfn=None, seed=77):
     for k, (x0, x1, y0, y1) in enumerate(ASF + SIDE + [PARK, VIETTA]):
         col_box(sk, f'col_stone_p7_strada_{k}', ((x0 + x1) / 2, (y0 + y1) / 2, -.12), (x1 - x0, y1 - y0, .24))
 
-    # ------------------------------------------------ 2. WALLS: C. ANZUELO'S LATTICE WALL, THE PARAPET OVER THE COAST
-    # 12/12 (photos 12, 37-40): the lattice wall closes the little park at the back; east of it La Mamma, Komodo, the pizzeria
+    # ------------------------------------------------ 2. WALLS: THE LITTLE PARK'S BACK WALL, THE PARAPET ROUND THE NEW LAND
+    # 11/12 night: the parapet follows the island's new west coast: south along C. Anzuelo, west along the parking, north beyond
+    # C. Palangre; each piece runs on 0.14 m past its corner so that the corners close
     _muro_celosia(g, sk, -60.0, -41.3, -5.70, hfn, rng)
-    _contenimento(g, sk, 'costa_w', (-60.0, -5.85), (-60.0, 37.03), .95, hfn, (-1, 0))
-    _contenimento(g, sk, 'costa_n', (-60.0, 36.89), (-54.9, 36.89), .95, hfn, (0, 1))
+    yS, yN, xO = 3.81, 45.54, XW - .14
+    _contenimento(g, sk, 'costa_parco', (-60.0, -5.85), (-60.0, yS + .14), .95, hfn, (-1, 0))
+    _contenimento(g, sk, 'costa_s', (-60.0, yS), (xO - .14, yS), .95, hfn, (0, -1))
+    _contenimento(g, sk, 'costa_w', (xO, yS - .14), (xO, yN + .14), .95, hfn, (-1, 0))
+    _contenimento(g, sk, 'costa_n', (xO, yN), (-54.9, yN), .95, hfn, (0, 1))
 
     # ------------------------------------------------ 3. THE PARKING IN FRONT OF THE HOUSE: DIRT, WALLS, FENCE, BOLLARDS, CARS
     g.merge(_sterrato(*PARK))
-    _muretto(g, sk, 'park_s_w', (XW, 11.09), (-58.4, 11.09), 1.2)
-    _muretto(g, sk, 'park_s_e', (-55.4, 11.09), (X_FENCE, 11.09), 1.2)
-    _muretto(g, sk, 'park_n', (XW, 30.21), (-50.5, 30.21), 1.2)
-    for k, px in enumerate((-58.6, -55.2)):                               # gate pillars
-        g.merge(rbox(.42, .42, 1.45, .014, 'WHITEWASH', WALL_C, (px, 11.09, .705), sub=(1, 1, 4)))
-        g.merge(rbox(.5, .5, .08, .010, 'STONE', COP_C, (px, 11.09, 1.47)))
-        col_box(sk, f'hull_stone_p7_park_pilastro_{k}', (px, 11.09, .75), (.46, .46, 1.5))
-    _rete(g, (X_FENCE, 11.23, 0.0), (X_FENCE, 30.07, 0.0))
-    col_box(sk, 'hull_metal_p7_park_rete_nocam', (X_FENCE, 20.65, .95), (.12, 18.84, 1.9))
-    for k, by in enumerate(np.arange(11.7, 30.0, 1.66)):
-        g.merge(_paletto_verde(seed=750 + k), T(-50.72, by, .012))
-        col_box(sk, f'hull_metal_p7_paletto_nocam_g{k}', (-50.72, by, .44), (.2, .2, .9))
-    spots = [(-53.85, y, 0.0) for y in (12.6, 15.2, 17.8, 20.4, 23.0, 25.6, 28.2)] + [(-58.75, 15.0, 90.0), (-58.75, 20.4, -90.0), (-58.75, 25.8, 90.0)]
+    ys, yn = PARK[2] + .14, PARK[3] - .14                                  # the parking's south and north walls
+    _muretto(g, sk, 'park_s_w', (XW, ys), (-74.9, ys), 1.2)
+    _muretto(g, sk, 'park_s_e', (-71.9, ys), (X_FENCE, ys), 1.2)
+    _muretto(g, sk, 'park_n', (XW, yn), (XG0, yn), 1.2)
+    for k, px in enumerate((-75.1, -71.7)):                                # gate pillars
+        g.merge(rbox(.42, .42, 1.45, .014, 'WHITEWASH', WALL_C, (px, ys, .705), sub=(1, 1, 4)))
+        g.merge(rbox(.5, .5, .08, .010, 'STONE', COP_C, (px, ys, 1.47)))
+        col_box(sk, f'hull_stone_p7_park_pilastro_{k}', (px, ys, .75), (.46, .46, 1.5))
+    _rete(g, (X_FENCE, ys + .14, 0.0), (X_FENCE, yn - .14, 0.0))
+    col_box(sk, 'hull_metal_p7_park_rete_nocam', (X_FENCE, (ys + yn) / 2, .95), (.12, yn - ys - .28, 1.9))
+    for k, by in enumerate(np.arange(ys + .61, yn - .3, 1.66)):
+        g.merge(_paletto_verde(seed=750 + k), T(XG0 - .22, by, .012))
+        col_box(sk, f'hull_metal_p7_paletto_nocam_g{k}', (XG0 - .22, by, .44), (.2, .2, .9))
+    spots = [(-70.35, y, 0.0) for y in np.arange(12.6, 36.1, 2.6)] + [(-75.25, y, (90.0, -90.0)[i % 2]) for i, y in enumerate((15.0, 20.4, 25.8, 31.2))]
     for i, ((cx, cy, yaw), (hx, kind)) in enumerate(zip(spots, CARS)):
         a = math.radians(yaw + rng.uniform(-3.0, 3.0)); cx += rng.uniform(-.1, .1); cy += rng.uniform(-.08, .08)
         g.merge(RV.roman_car(body_hex=hx, kind=kind, seed=760 + i), T(cx, cy, .016) @ Rz(a))
         col_box(sk, f'hull_metal_p7_auto_nocam_{i}', (cx, cy, .016 + .725), (4.15, 1.85, 1.45), a)
 
-    # ------------------------------------------------ 4. THE BLOCK: FIVE BUILDINGS AROUND THE LONGER ALLEY
+    # ------------------------------------------------ 4. THE BLOCK: THE BUILDINGS ROUND THE 31 M ALLEY, THE COURT, THE DOORS
     _case_isolato(sk, rng)
     _cortile(g, sk, rng)
-    _muretto(g, sk, 'vietta_n', (-36.65, 23.4), (-35.05, 23.4), 2.45, t=.3)   # closes the gap between the curved wall and the yellow building
-    AN.scalini(g, sk, 'primo', PORTONE_PRIMO, 20.45 + .90, 1.70)              # the first building's door (green line)
+    _muretto(g, sk, 'vietta_n', (-53.15, VIETTA[3] + .1), (-51.55, VIETTA[3] + .1), 2.45, t=.3)   # curved wall - next building
+    AN.scalini(g, sk, 'primo', PORTONE_PRIMO, VIETTA[2] + .10 + .90, 1.70)    # the first building's door (green line)
     AN.scalini(g, sk, 'casa', PORTONE_CASA, VIETTA[2] + .02 + .90, 1.70)      # their door (yellow line)
-    _lanterna_muro(g, sk, -29.72, VIETTA[2], 3.05, 1)
-    _lanterna_muro(g, sk, -33.0, 23.55, 2.85, -1)
+    for x_, y_, z_, ny_ in ((-30.7, VIETTA[2], 3.05, 1), (-45.2, VIETTA[2] - .1, 3.0, 1), (-34.0, VIETTA[3] + .1, 2.85, -1),
+                            (-41.0, VIETTA[3] + .1, 2.85, -1), (-48.0, VIETTA[3] + .1, 2.85, -1)):
+        _lanterna_muro(g, sk, x_, y_, z_, ny_)
     AN.build(sk, rng_(83), farol=_farol)                                       # C. Anzuelo's shops from the photos
     PK.build(sk, rng_(85), hfn, farol=_farol)                                  # the little park with the palms and the playground
 
-    # ------------------------------------------------ 5. THE BUILDING SITE ON C. PALANGRE, THE HOUSE NORTH OF IT, THE PALM GARDEN
-    CN.build(sk, rng_(97))
-    P_ = [(-46.6, 58.0), (-46.6, 46.2), (-34.0, 46.2), (-34.0, 58.0)]; S = lati(P_)
-    fac = {0: [porta(2.4, BROWN)] + win(S[0], (1.25,), every=3.0, skip=((0, 0),)) + win(S[0], (4.30,), box=True), 1: [], 2: [],
+    # ------------------------------------------------ 5. THE BUILDING SITE ON C. PALANGRE (moved north), THE HOUSE AND GARDEN BEYOND
+    part = TN.Sink(); part.spots = {}
+    CN.build(part, rng_(97)); SP.move(part, DY_N); _unisci(sk, part)
+    P_ = [(-46.6, 60.25), (-46.6, 54.85), (-34.0, 54.85), (-34.0, 60.25)]; S = lati(P_)
+    fac = {0: [porta(1.4, BROWN)] + win(S[0], (1.25,), every=2.7, skip=((0, 0),)) + win(S[0], (4.30,), box=True), 1: [], 2: [],
            3: win(S[3], (1.25, 4.30), every=3.0)}
     casa(sk, rng, 'palangre_b', P_, 2, stile(hexc('#ecdcc0', .14), BROWN, BROWN, render=True), fac, 72, tag='p7')
-    _muretto(g, sk, 'piazza_w', (-52.6, 46.2), (-52.6, 58.1), .92)
-    _muretto(g, sk, 'piazza_n', (-52.6, 58.1), (-46.6, 58.1), .92)
-    for k, (px_, py_, ph_) in enumerate(((-50.6, 50.4, 7.3), (-50.6, 56.2, 6.5))):
-        g.merge(PC.palm_planter(r=.92, h=.40, seed=741 + k), T(px_, py_, .002))
-        add_plant(sk, PLC.canarian_palm(seed=741 + k, h=ph_, lean=.06, crown_scale=1.0), T(px_, py_, .32))
-        col_box(sk, f'hull_stone_p7_palma_q{k}', (px_, py_, 1.2), (1.75, 1.75, 2.4))
-    for k, by_ in enumerate((47.0, 53.3)):
-        g.merge(PC.seafront_bench(seed=746 + k), T(-51.9, by_, .003) @ Rz(math.radians(-90.0)))
-        col_box(sk, f'hull_wood_p7_panchina_q{k}', (-51.9, by_, .45), (1.68, .64, .90), math.radians(-90.0))
+    _muretto(g, sk, 'piazza_w', (-52.6, 54.85), (-52.6, 60.35), .92)
+    _muretto(g, sk, 'piazza_n', (-52.6, 60.35), (-46.6, 60.35), .92)
+    px_, py_, ph_ = -50.2, 58.1, 7.0
+    g.merge(PC.palm_planter(r=.92, h=.40, seed=741), T(px_, py_, .002))
+    add_plant(sk, PLC.canarian_palm(seed=741, h=ph_, lean=.06, crown_scale=1.0), T(px_, py_, .32))
+    col_box(sk, 'hull_stone_p7_palma_q0', (px_, py_, 1.2), (1.75, 1.75, 2.4))
+    g.merge(PC.seafront_bench(seed=746), T(-51.9, 56.4, .003) @ Rz(math.radians(-90.0)))
+    col_box(sk, 'hull_wood_p7_panchina_q0', (-51.9, 56.4, .45), (1.68, .64, .90), math.radians(-90.0))
 
     # ------------------------------------------------ 6. LAMPS AND SIGNS
-    for k, (lx, ly) in enumerate(((-53.0, 9.62), (-41.5, 9.62), (-26.85, 9.62), (-25.2, 14.5), (-25.2, 26.0), (-21.05, 22.6))):
+    for k, (lx, ly) in enumerate(((-69.5, 9.62), (-58.0, 9.62), (-41.5, 9.62), (-26.85, 9.62), (-25.2, 14.5), (-25.2, 26.0),
+                                  (-25.2, 36.0), (-21.05, 22.6), (-21.05, 36.0))):
         put_prop(sk, _farol(seed=770 + k), T(lx, ly, .004), 'lamp')
         col_box(sk, f'hull_iron_p7_lampione_nocam_f{k}', (lx, ly, 2.0), (.3, .3, 4.0))
-    for k, (lx, ly) in enumerate(((-57.0, 35.6), (-41.0, 35.6), (-29.0, 35.6), (-49.6, 54.0))):
+    for k, (lx, ly) in enumerate(((-71.0, YP1 + .35), (-57.0, YP1 + .35), (-41.0, YP1 + .35), (-29.0, YP1 + .35), (-49.6, 56.9))):
         put_prop(sk, GP7._classic_street_lamp(seed=730 + k, h=4.15, power=.95), T(lx, ly, .004), 'lamp')
         col_box(sk, f'hull_iron_p7_lampione_nocam_a{k}', (lx, ly, 2.0), (.32, .32, 4.0))
     _divieto(g, sk, -23.2, 4.84)
 
-    sk.spots['p7_casa'] = np.array([PORTONE_CASA, 21.9, 0.0]); sk.spots['p7_anzuelo'] = np.array([-24.5, 6.7, 0.0])
+    sk.spots['p7_casa'] = np.array([PORTONE_CASA, (VIETTA[2] + VIETTA[3]) / 2, 0.0]); sk.spots['p7_anzuelo'] = np.array([-24.5, 6.7, 0.0])
     return sk

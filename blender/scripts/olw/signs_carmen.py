@@ -6,7 +6,8 @@ fotografia, nessun logo disegnato copiato (dove il negozio vero ha un disegno, q
 I fotogrammi del video servono solo come riferimento a occhio e non entrano mai nell'atlante.
 L'atlante è A SOLA AGGIUNTA: un rettangolo già usato non si sposta mai, perché le parti già costruite puntano alle sue UV.
 Spazio libero per le parti successive: x >= 1808 per y 1760..1800, x >= 1760 per y >= 1808 (l'11/12 sera supermercato e
-C. Anzuelo hanno preso x 1600.. a y 656..896, x 1040.. a y 1280..1496, x 784..1032 a y 1376..1504, x 688..1752 a y >= 1808 e il quadrante dell'orologio x 1808.. a y 1512..1752).
+C. Anzuelo hanno preso x 1600.. a y 656..896, x 1040.. a y 1280..1496, x 784..1032 a y 1376..1504, x 688..1752 a y >= 1808 e il quadrante dell'orologio x 1808.. a y 1512..1752;
+l'11/12 notte Don Pepe x 1760.. a y 1808..1888: resta libero x >= 1760 per y >= 1896).
 Uso (senza Blender): python -c "from olw import signs_carmen; signs_carmen.build()"
   -> assets/textures/web/signs_carmen_c.png, public/textures/signs_carmen_c.png, blender/scenes/cache/signs_carmen.json;
   poi la KTX2: node tools/ktx2.mjs <cartella con il solo png> public/textures"""
@@ -500,6 +501,15 @@ def la_mamma(im, x0, y0, w, h):
 
 
 
+def don_pepe(im, x0, y0, w, h):
+    """STEAK HOUSE Don Pepe on the black band over the terrace (photos 35, 36, 42): white capitals, orange script."""
+    _bg(im, x0, y0, w, h, '#19191b', '#111113')
+    _put(im, _line([('STEAK', '#f4f1ea')], _font(SANS_B, 44), track=.12), _box(x0, y0, w, h, .03, .14, .24, .33))
+    _put(im, _line([('HOUSE', '#f4f1ea')], _font(SANS_B, 44), track=.12), _box(x0, y0, w, h, .03, .53, .24, .33))
+    _put(im, _line([('Don Pepe', '#f39221')], _font(SERIF_BI, 110), stroke=3, stroke_fill='#a3301c'), _box(x0, y0, w, h, .30, .06, .67, .88))
+    _grain(im, x0, y0, w, h, 528, 1.2)
+
+
 def menara_clock(im, x0, y0, w, h):
     """Clock dial of La Menara's tower on the tower's cream render: dark rim, white dial, ticks, hands at ten past ten."""
     from PIL import ImageDraw
@@ -553,6 +563,8 @@ SIGNS = {
     'la_mamma':       (la_mamma,       (1472, 1808, 112,  232)),
     'calle_anzuelo':  (calle_anzuelo,  (1592, 1808, 160,  104)),
     'menara_clock':   (menara_clock,   (1808, 1512, 240,  240)),
+    # 11/12 notte: Don Pepe al posto della «pizzeria» (segnalazione 1 di Daniele); il rettangolo 'pizzeria' resta, non usato
+    'don_pepe':       (don_pepe,       (1760, 1808, 288,  80)),
 }
 
 

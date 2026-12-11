@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The little park south of C. Anzuelo (12/12, Daniele's photos 12 and 37-40). Where the lattice wall stood on the sidewalk there
+"""The little park south of C. Anzuelo (11/12, Daniele's photos 12 and 37-40). Where the lattice wall stood on the sidewalk there
 is a garden of black picon with Canarian palms, round trees, agaves, aloes, columnar cacti and shrubs inside a border of rough lava
 and ochre rocks; at its east end a children's playground behind a rainbow picket fence (swings, a tower with a slide, two spring
 riders, benches, a bin). The white wall with the terracotta lattice now closes the park at the back (casa_p7).

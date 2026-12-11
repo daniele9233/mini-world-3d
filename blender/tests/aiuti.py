@@ -9,7 +9,7 @@ MAT = os.path.join(ROOT, 'blender', 'materials', 'materials.json')
 # Zone dell'esempio (x0, x1, y0, y1). Si restringono solo per escludere un edificio che non ne fa parte, annotandolo qui.
 ZONE = {'arcata': (1.5, 10.7, 10.4, 21.45), 'casa_5b': (10.5, 16.4, 10.4, 21.4),
         'via_mare': (1.5, 29.9, 20.3, 32.4), 'ovest_W1_W3': (-22.4, -12.8, 10.7, 38.5)}
-# Passaggio che deve restare libero per Gioia dalla via al mare alla spiaggia: dal 12/12 la via parte di nuovo dall'avenida,
+# Passaggio che deve restare libero per Gioia dalla via al mare alla spiaggia: dal 11/12 la via parte di nuovo dall'avenida,
 # tra Ale-Hop e il supermercato (foto 24 e 34 di Daniele: «fra ale hop e il supermarket c'è la via che porta al mare»).
 CORRIDOIO = (2.3, 29.5, 23.7, 26.6)
 

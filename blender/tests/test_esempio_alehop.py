@@ -64,7 +64,7 @@ def test_ficus_potati(p6):
 
 def test_insegne_ale_hop(geo):
     RC = signs_carmen.rects()
-    # sull'avenida e sul lato nord, lungo la via al mare (riaperta il 12/12: foto 24 e 34 di Daniele)
+    # sull'avenida e sul lato nord, lungo la via al mare (riaperta il 11/12: foto 24 e 34 di Daniele)
     assert sign_faces(geo, RC['alehop']).sum() >= 2 and sign_faces(geo, RC['alehop_blade']).sum() >= 1
     assert sign_faces(geo, RC['alehop_cow']).sum() == 2
 
@@ -86,7 +86,7 @@ def test_cartelloni_in_strada(geo):
 
 
 # ---------------------------------------------------------------- Task 5: negozi ai due lati della via
-# dal 12/12 il marchio del supermercato e' il logo col dinosauro e la scritta (foto 24 di Daniele), non la sola scritta 'hiperdino'
+# dal 11/12 il marchio del supermercato e' il logo col dinosauro e la scritta (foto 24 di Daniele), non la sola scritta 'hiperdino'
 NEGOZI = ['makhoul', 'mantra', 'mantra_lotus', 'gorilla_badge', 'gorilla_info', 'supermarket', 'hiperdino_logo',
           'fresh_cut', 'snacks_corner', 'anno2011']
 

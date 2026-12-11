@@ -4,9 +4,11 @@ North side: La Menara (brown stone, a Moorish horseshoe arch in a cream alfiz, t
 the arch) and the beige 70s building west of it, with an orange ground floor behind a lava-stone arcade on the sidewalk (sucre
 pasteleria, Santa Ana) and angular grey-stone balconies. South side, on the slope that rises to the dunes (terrain +0.1..+0.45 m,
 so the terraces sit at the slope's level, reached by steps): Grill La Mamma's terrace behind lava and white low walls with a
-white railing, a white gate and banners on poles; Komodo under its white pergola with two clothes racks; at the avenida end the
-orange pizzeria with white umbrellas and aloes in pots, and the Citrus pole sign. Real shop names drawn without copied logos
-(signs_carmen atlas); palms and black lanterns on both sides; no people."""
+white railing, a white gate and banners on poles; Komodo under its white pergola with two clothes racks; at the avenida end
+Don Pepe, the steak house (11/12 night: it was drawn as a «pizzeria»), with the Citrus pole sign in front of the white block of
+the air conditioners. The south side is closed from the little park to Don Pepe (photos 41 and 42): an openwork wall on a brick
+base, La Mamma, a low white wall, Komodo, the white block, Don Pepe; no palm and no passage between them. Real shop names drawn
+without copied logos (signs_carmen atlas); black lanterns on the sidewalks; no people."""
 import math
 import numpy as np
 from .core import *
@@ -20,6 +22,9 @@ LAVA_C = hexc('#55504b', .20); WALL_C = hexc('#f2efe8', .04); COP_C = hexc('#d8d
 CREAM = hexc('#efe3c8', .10); CREAM_D = hexc('#dccdaa', .12); ORANGE = hexc('#d9894c', .12); STEP_C = hexc('#c9c4ba', .14)
 RAIL_W = hexc('#f4f3ef', .06); TERRA = hexc('#a4613f', .14); GLAZE = hexc('#2f6650', .10); BLACK = hexc('#222426', .24)
 TILE_PAL = [hexc(c) for c in ('#c9a98a', '#c2a081', '#d0b293', '#bb9878', '#c6a586')]
+DP_ORANGE = hexc('#e07b1f', .10); DP_YELLOW = hexc('#eab52c', .10); DP_BAND = hexc('#1b1b1d', .20); DP_RED = hexc('#c3313a', .10)
+BRICK_RED = hexc('#a4473a', .16); CACTUS = hexc('#55803f', .14); WHITE_P = hexc('#f2f1ec', .05); STEEL = hexc('#b9bcbf', .08)
+AC_C = hexc('#e3e3de', .06); DARK_M = hexc('#2b2d30', .14)
 SQ = np.radians([45.0, 135.0, 225.0, 315.0]); K2 = math.sqrt(2)
 Y_WALK = 4.69            # back of the south sidewalk of C. Anzuelo (its kerb is at y = 4.95)
 
@@ -36,14 +41,6 @@ def scalini(g, sk, name, x, y_start, w, n=3, ny=-1, rise=.17, run=.30, tint=STEP
 def _ground(x, y):
     """Terrain height at a point (the slope south of C. Anzuelo)."""
     return float(h_analytic(np.array([[x, y]], float))[0])
-
-
-def _palma(g, sk, name, x, y, seed, h=6.6):
-    """Canarian palm in a round planter set on the slope."""
-    z = max(_ground(x, y), 0.0) - .06
-    g.merge(PC.palm_planter(r=.70, h=.40, seed=seed), T(x, y, z))
-    add_plant(sk, PLC.canarian_palm(seed=seed, h=h, lean=.05, crown_scale=.95), T(x, y, z + .32))
-    col_box(sk, f'hull_stone_p7_palma_{name}', (x, y, z + 1.2), (1.35, 1.35, 2.4))
 
 
 # ---------------------------------------------------------------- north side
@@ -276,9 +273,10 @@ def _la_mamma(g, sk, rng, R):
     lava-stone walls with a white parapet and railing, a white gate over the steps, vertical banners on poles."""
     x0, x1, yb, yt, zt = -39.2, -31.6, 1.45, 4.41, .51
     gx0, gx1 = -36.1, -34.7; gx = (gx0 + gx1) / 2; yn = Y_WALK - .90
-    P_ = [(x0 + .2, -2.6), (x1 - .2, -2.6), (x1 - .2, 1.40), (x0 + .2, 1.40)]; S = lati(P_)
+    xe = -30.1                                       # 11/12 night: the building reaches Komodo, nothing open between them
+    P_ = [(x0 + .2, -2.6), (xe, -2.6), (xe, 1.40), (x0 + .2, 1.40)]; S = lati(P_)
     st = stile(WH, hexc('#8e2b26', .12), hexc('#2f2f31', .10), render=True, zocalo=None)
-    fac = {2: [dict(t='door', x=(x1 - .2) - gx, w=1.1, h=2.24, z=zt, sur='plaster', trim=hexc('#2f2f31', .1)),
+    fac = {2: [dict(t='door', x=xe - gx, w=1.1, h=2.24, z=zt, sur='plaster', trim=hexc('#2f2f31', .1)),
                dict(t='win', x=1.4, w=1.4, h=1.35, z=zt + 1.0, sw=.14, lit=.55), dict(t='win', x=S[2] - 1.4, w=1.4, h=1.35, z=zt + 1.0, sw=.14, lit=.55)]
               + win(S[2], (4.30,), every=2.4),
            1: win(S[1], (4.30,), every=2.4), 3: win(S[3], (4.30,), every=2.4), 0: []}
@@ -321,33 +319,153 @@ def _komodo(g, sk, rng, R):
     sk.lights.append(light(((x0 + x1) / 2, 3.6, 2.6), 32.0, (1.0, .82, .56), .12))
 
 
-def _pizzeria(g, sk, rng, R):
-    """The orange pizzeria at the avenida end of C. Anzuelo (photo 26, left): terrace one step above the sidewalk with white
-    umbrellas and aloes in terracotta pots; the Citrus pole sign at the corner."""
+def _muro_bianco(g, sk, name, p0, p1, h, t=.28):
+    """Low white wall with a stone coping (photo 41, east of La Mamma)."""
+    p0, p1 = np.asarray(p0, float), np.asarray(p1, float); L_ = float(np.linalg.norm(p1 - p0)); a = math.atan2(*(p1 - p0)[::-1]); c = (p0 + p1) / 2
+    M = T(c[0], c[1], 0) @ Rz(a)
+    g.merge(rbox(L_, t, h + .3, .014, 'WHITEWASH', WALL_C, (0, 0, (h - .3) / 2), sub=(max(2, int(L_ / .6)), 1, 4)), M)
+    g.merge(rbox(L_ + .06, t + .06, .07, .010, 'STONE', COP_C, (0, 0, h + .025)), M)
+    col_box(sk, f'hull_stone_p7_muro_{name}', (c[0], c[1], h / 2), (L_ + .04, t + .1, h + .1), a)
+
+
+def _celosia_mattoni(g, sk, name, x0, x1, y, rng):
+    """Photo 41, west of La Mamma: a base clad in brown brick slips, two rows of white openwork blocks, a stone coping and a
+    white pier with a ball at the park's end; the trees of the little park show behind it."""
+    L_ = x1 - x0; xc = (x0 + x1) / 2; zb = 1.32; s_ = .40; n = max(1, int(round(L_ / s_))); s_ = L_ / n
+    g.merge(rbox(L_, .26, zb + .30, .008, 'BRICK', hexc('#8a5236', .18), (xc, y, (zb - .30) / 2), sub=(max(2, int(L_ / .45)), 1, 6)))
+    g.merge(rbox(L_ + .04, .30, .05, .006, 'STONE', COP_C, (xc, y, zb + .025)))
+    for j in range(2):
+        z0 = zb + .05 + j * .38
+        for i in range(n):
+            cx = x0 + (i + .5) * s_; c = jitter(rng, WHITE_P, .02, .01)
+            for dz in (.02, .36): g.merge(rbox(s_ - .02, .20, .04, .004, 'WHITEWASH', c, (cx, y, z0 + dz)))
+            for dx in (-s_ / 2 + .03, s_ / 2 - .03): g.merge(rbox(.04, .20, .34, .004, 'WHITEWASH', c, (cx + dx, y, z0 + .19)))
+            for a in (math.radians(45.0), math.radians(-45.0)):                # the diamond inside each block
+                g.merge(rbox(.30, .16, .035, .003, 'WHITEWASH', c), T(cx, y, z0 + .19) @ Ry(a))
+    zt = zb + .05 + 2 * .38
+    g.merge(rbox(L_ + .06, .30, .06, .006, 'STONE', COP_C, (xc, y, zt + .03)))
+    g.merge(rbox(.36, .36, zt + .10, .012, 'WHITEWASH', WALL_C, (x0 + .18, y, (zt + .10) / 2), sub=(1, 1, 6)))
+    g.merge(revolve([(.001, 0.0), (.10, .03), (.13, .13), (.10, .23), (.001, .26)], 'STONE', COP_C, 12), T(x0 + .18, y, zt + .10))
+    col_box(sk, f'hull_stone_p7_celosia_{name}', (xc, y, zt / 2), (L_, .34, zt))
+
+
+def _cactus(g, x, y, z, seed, h=1.9):
+    """Columnar cacti in a planter (Don Pepe, photo 35): a few green columns of different heights, rounded at the top."""
+    rng = rng_(seed)
+    for k in range(int(rng.integers(3, 6))):
+        hh = h * rng.uniform(.55, 1.0); r = rng.uniform(.065, .10); dx, dy = rng.uniform(-.42, .42), rng.uniform(-.08, .08)
+        prof = [(r * .85, 0.0), (r, .12), (r, hh - r * 1.2), (r * .72, hh - r * .35), (.001, hh)]
+        g.merge(revolve(prof, 'LEAF', jitter(rng, CACTUS, .05, .02), 10), T(x + dx, y + dy, z) @ Rx(rng.uniform(-.04, .04)))
+
+
+def _sedia_bianca(g, x, y, z, yaw):
+    """White plastic chair (Don Pepe's terrace)."""
+    M = T(x, y, z) @ Rz(yaw)
+    g.merge(rbox(.44, .42, .035, .012, 'PAINTMETAL', WHITE_P, (0, 0, .445)), M)
+    g.merge(rbox(.44, .035, .40, .012, 'PAINTMETAL', WHITE_P), M @ T(0, -.21, .66) @ Rx(math.radians(-8.0)))
+    for sx in (-.19, .19):
+        for sy in (-.18, .18): g.merge(rod(np.array([[sx, sy, 0.0], [sx * 1.04, sy * 1.04, .44]]), .017, 'PAINTMETAL', WHITE_P, 6), M)
+
+
+def _tavolo_rosso(g, sk, name, x, y, z, seed, parasol=False):
+    """Square red table with two white plastic chairs (and a white umbrella): Don Pepe's terrace (photo 35)."""
+    g.merge(rbox(.72, .72, .035, .010, 'PAINTMETAL', jitter(rng_(seed), DP_RED, .03, .01), (x, y, z + .735)))
+    g.merge(rod(np.array([[x, y, z], [x, y, z + .72]]), .03, 'METAL', STEEL, 8))
+    for a in (0.0, math.pi / 2): g.merge(rbox(.52, .05, .03, .006, 'METAL', STEEL), T(x, y, z + .015) @ Rz(a))
+    for sy, yaw in ((-.62, 0.0), (.62, math.pi)): _sedia_bianca(g, x, y + sy, z, yaw)
+    col_box(sk, f'hull_wood_p7_tavolo_{name}', (x, y, z + .38), (.8, 1.6, .76))
+    if parasol:
+        g.merge(PR.parasol(seed=seed + 5, r=1.10, color='#f2efe8'), T(x, y, z))
+        col_box(sk, f'hull_metal_p7_ombrellone_nocam_{name}', (x, y, z + 1.2), (.14, .14, 2.4))
+
+
+def _don_pepe(g, sk, rng, R):
+    """Don Pepe, the steak house at the avenida end of C. Anzuelo (photos 35, 36, 42): one storey, a glazed front in orange
+    and yellow frames under a black band (STEAK HOUSE Don Pepe), columnar cacti in red-brick planters, red tables with white
+    chairs and white umbrellas on its terrace, steel bollards at the kerb, a dark metal gate at its west end."""
     x0, x1, yb, yf, zt = -20.4, -13.4, -1.6, 1.4, .34
-    P_ = [(x0, yb), (x1, yb), (x1, yf), (x0, yf)]; S = lati(P_)
-    fr = hexc('#3a2a20', .10)
-    fac = {2: [dict(t='door', x=S[2] / 2, w=1.1, h=2.24, z=zt, sur='plaster', trim=fr),
-               dict(t='win', x=1.6, w=1.6, h=1.35, z=zt + 1.0, sw=.14, lit=.55), dict(t='win', x=S[2] - 1.6, w=1.6, h=1.35, z=zt + 1.0, sw=.14, lit=.55)]
-              + win(S[2], (4.30,), every=2.3),
-           1: [dict(t='win', x=S[1] / 2, w=1.0, h=1.3, z=1.3, sw=.14, lit=.4)] + win(S[1], (4.30,), every=2.2),
-           0: win(S[0], (4.30,), every=2.4), 3: win(S[3], (4.30,), every=2.2)}
-    casa(sk, rng, 'pizzeria', P_, 2, stile(hexc('#e0853f', .12), hexc('#7a3b1e', .12), fr, render=True, zocalo=None), fac, 93, tag='p7')
-    w_ = 3.4; h_ = CP6._sign_h(R['pizzeria'], w_)
-    g.merge(CP6._sign_panel_xy(R['pizzeria'], (x0 + x1) / 2, yf + .09, 2.98, 2.98 + h_, w_, face='+y', mat='SIGN_CARMEN'))
+    P_ = [(x0, yb), (x1, yb), (x1, yf), (x0, yf)]; S = lati(P_); H = 3.85
+    st = stile(WH, DP_ORANGE, DP_ORANGE, render=True, zocalo=None)
+    # the ground under it climbs to 0.56 m towards the dunes: the dining room's floor sits at 0.62, one step above the terrace,
+    # and the room stops inside the back wall, so the slope never shows through the glass
+    zs = .62
+    fac = {2: [dict(t='shop', x=x1 - (-16.25), w=5.1, h=2.0, z=zs, bays=3, doorbay=1, room='cafe', roommat='RENDER', room_d=2.45,
+                    name='p7_don_pepe', trim=DP_ORANGE)],
+           1: [dict(t='win', x=S[1] / 2, w=1.2, h=1.3, z=1.1, sw=.14, lit=.5)], 0: [], 3: []}
+    TN.building(sk, 'hull_stone_p7_don_pepe', P_, H, dict(st, strings=()), fac, rng, roof=ROOF, bead=(0, 1, 2, 3), quoins=(), seed=93, wob=.015)
+    yb_ = yf + .07                                                       # the front's frame, band and gate stand just proud
+    g.merge(rbox(x1 - x0 + .10, .14, .80, .010, 'PAINTMETAL', DP_BAND, ((x0 + x1) / 2, yf + .08, 2.86 + .40), sub=(6, 1, 1)))
+    w_ = 2.9; h_ = CP6._sign_h(R['don_pepe'], w_)
+    g.merge(CP6._sign_panel_xy(R['don_pepe'], -16.25, yf + .155, 2.86 + .40 - h_ / 2, 2.86 + .40 + h_ / 2, w_, face='+y', mat='SIGN_CARMEN'))
+    g.merge(rbox(x1 - x0, .12, .20, .008, 'PAINTMETAL', DP_ORANGE, ((x0 + x1) / 2, yb_, 2.76)))
+    for px in (x0 + .07, -18.80, -17.10, -15.40, x1 - .07):
+        g.merge(rbox(.13, .12, 2.42, .008, 'PAINTMETAL', DP_YELLOW, (px, yb_, zt + 1.21)))
+    g.merge(rbox(1.10, .05, 2.10, .008, 'PAINTMETAL', DARK_M, (-19.72, yf + .03, zt + 1.05)))     # the dark metal gate
+    for zz in np.arange(zt + .15, zt + 2.05, .13): g.merge(rbox(1.04, .03, .035, .003, 'PAINTMETAL', hexc('#1f2123', .1), (-19.72, yf + .065, zz)))
     yp = Y_WALK - .30
-    _piano(g, sk, 'pizzeria', x0, x1, yf, yp, zt, rng)
-    scalini(g, sk, 'pizzeria', (x0 + x1) / 2, Y_WALK, x1 - x0, n=1)
-    for k, tx in enumerate((-18.6, -15.2)): _tavolino(g, sk, f'pizzeria_{k}', tx, 2.85, zt, 860 + 10 * k, parasol=True)
-    for k, vx in enumerate((-20.0, -17.95, -13.8)): _vaso_aloe(g, sk, f'pizzeria_{k}', vx, yp - .32, zt, 880 + k)
-    sk.lights.append(light(((x0 + x1) / 2, 2.0, 2.7), 34.0, (1.0, .80, .52), .14))
-    # Citrus pole sign (comer, beber, disfrutar), readable along C. Anzuelo both ways
-    cxs, cys = -12.65, 4.25; gr = hexc('#2b4a36', .14); w_ = 1.0; h_ = CP6._sign_h(R['citrus'], w_)
+    _piano(g, sk, 'don_pepe', x0, x1, yf, yp, zt, rng)
+    g.merge(rbox(1.70, .36, zs - zt - .14, .008, 'STONE', STEP_C, (-16.25, yf + .18, zt + (zs - zt - .14) / 2)))    # step to the door
+    col_box(sk, 'col_stone_p7_gradino_don_pepe', (-16.25, yf + .18, zt + (zs - zt - .14) / 2), (1.70, .36, zs - zt - .14))
+    scalini(g, sk, 'don_pepe', (x0 + x1) / 2, Y_WALK, x1 - x0, n=1)
+    for k, px in enumerate((-17.85, -14.65)):                            # red-brick planters with columnar cacti against the front
+        g.merge(rbox(1.30, .46, .62, .010, 'BRICK', BRICK_RED, (px, yf + .32, zt + .31), sub=(3, 1, 2)))
+        g.merge(rbox(1.34, .50, .05, .006, 'STONE', COP_C, (px, yf + .32, zt + .645)))
+        _cactus(g, px, yf + .32, zt + .62, 860 + k, h=1.75 + .25 * k)
+        col_box(sk, f'hull_stone_p7_fioriera_don_pepe_{k}', (px, yf + .32, zt + .9), (1.34, .5, 1.8))
+    for k, (tx, ty, par) in enumerate(((-18.95, 3.05, True), (-16.25, 3.55, False), (-14.35, 3.05, True))):
+        _tavolo_rosso(g, sk, f'don_pepe_{k}', tx, ty, zt, 864 + 10 * k, parasol=par)
+    for k, bx in enumerate((-19.6, -16.9, -14.2)):                       # steel bollards at the kerb
+        g.merge(revolve([(.001, 0.0), (.055, 0.0), (.055, .74), (.04, .80), (.001, .82)], 'METAL', STEEL, 12), T(bx, Y_WALK + .16, 0.0))
+        col_box(sk, f'hull_metal_p7_paletto_nocam_don_pepe_{k}', (bx, Y_WALK + .16, .41), (.14, .14, .82))
+    sk.lights.append(light(((x0 + x1) / 2, 2.0, 2.6), 36.0, (1.0, .80, .52), .16))
+
+
+def _blocco_tecnico(g, sk, rng, R):
+    """Between Komodo and Don Pepe (photos 36, 42): a white block with four white meter cabinets, a dark metal door and five
+    air-conditioner units on its roof; its forecourt one step above the sidewalk like its neighbours'; the Citrus pole sign
+    at the kerb in front of it."""
+    x0, x1, yb, yf, zt = -23.6, -20.4, -.6, 2.9, .34; H = 2.80; xc = (x0 + x1) / 2
+    g.merge(rbox(x1 - x0 - .04, yf - yb, H + .30, .014, 'WHITEWASH', WALL_C, (xc, (yb + yf) / 2, (H - .30) / 2), sub=(4, 3, 5)))
+    g.merge(rbox(x1 - x0, yf - yb + .06, .07, .010, 'STONE', COP_C, (xc, (yb + yf) / 2, H + .035)))
+    for i in range(2):                                                    # four white meter cabinets
+        for j in range(2):
+            cx, cz = x0 + .55 + i * .64, zt + .62 + j * .82
+            g.merge(rbox(.58, .035, .74, .006, 'PAINTMETAL', hexc('#ecebe5', .04), (cx, yf + .018, cz)))
+            g.merge(rbox(.03, .012, .06, .002, 'METAL', DARK_M, (cx + .22, yf + .04, cz)))
+    g.merge(rbox(1.0, .05, 2.12, .008, 'PAINTMETAL', DARK_M, (-21.05, yf + .025, zt + 1.06)))   # the dark metal door
+    for zz in np.arange(zt + .14, zt + 2.05, .12): g.merge(rbox(.94, .03, .03, .003, 'PAINTMETAL', hexc('#1f2123', .1), (-21.05, yf + .06, zz)))
+    for k, (ax, ay, az) in enumerate(((-23.10, yf - .30, H + .07), (-22.10, yf - .30, H + .07), (-21.10, yf - .30, H + .07),
+                                      (-22.65, yf - 1.05, H + .62), (-21.65, yf - 1.05, H + .62))):
+        g.merge(rbox(.84, .32, .58, .012, 'PAINTMETAL', jitter(rng, AC_C, .03, .01), (ax, ay, az + .29)))
+        g.merge(rod(np.array([[ax + .12, ay + .16, az + .29], [ax + .12, ay + .175, az + .29]]), .20, 'METAL', DARK_M, 16))
+        g.merge(rbox(.04, .30, .04, .004, 'METAL', DARK_M, (ax + .12, ay + .175, az + .29)))
+    g.merge(rbox(2.0, .60, .05, .006, 'PAINTMETAL', DARK_M, (-22.15, yf - 1.05, H + .58)))       # the stand of the back row
+    for sx in (-23.1, -21.2): g.merge(rbox(.05, .05, .55, .004, 'PAINTMETAL', DARK_M, (sx, yf - 1.05, H + .30)))
+    for k, px in enumerate((-20.62, -20.52)):                             # white conduits down to the ground
+        g.merge(rod(np.array([[px, yf + .03, H + .05], [px, yf + .03, zt + .05]]), .022, 'PAINTMETAL', WHITE_P, 6))
+    col_box(sk, 'hull_stone_p7_blocco_tecnico', (xc, (yb + yf) / 2, (H + 1.3) / 2), (x1 - x0, yf - yb, H + 1.3))
+    yp = Y_WALK - .30
+    _piano(g, sk, 'tecnico', x0, x1, yf, yp, zt, rng)
+    scalini(g, sk, 'tecnico', xc, Y_WALK, x1 - x0, n=1)
+    # Citrus pole sign (comer, beber, disfrutar) at the kerb in front of the block (photo 42), readable both ways along the street
+    cxs, cys = -21.75, 4.52; gr = hexc('#2b4a36', .14); w_ = 1.0; h_ = CP6._sign_h(R['citrus'], w_)
     g.merge(rod(np.array([[cxs, cys, -.05], [cxs, cys, 3.35]]), .05, 'PAINTMETAL', gr, 10))
     g.merge(rbox(.08, w_ + .12, h_ + .12, .008, 'PAINTMETAL', gr, (cxs, cys, 2.30 + h_ / 2)))
     for fx, face in ((.045, '+x'), (-.045, '-x')):
         g.merge(CP6._sign_panel_xy(R['citrus'], cxs + fx, cys, 2.30, 2.30 + h_, w_, face=face, mat='SIGN_CARMEN'))
     col_box(sk, 'hull_metal_p7_citrus_nocam', (cxs, cys, 1.7), (.2, .2, 3.4))
+
+
+def _chiusure(g, sk, rng):
+    """No passages on the south side (Daniele, photos 41 and 42): the openwork wall between the little park and La Mamma,
+    the low white wall between La Mamma and Komodo with a small closed yard behind it."""
+    yw = (4.41 + Y_WALK) / 2
+    _celosia_mattoni(g, sk, 'parco_mamma', -41.30, -39.21, yw, rng)
+    _muro_bianco(g, sk, 'mamma_komodo', (-31.59, yw), (-30.0, yw), 1.10)
+    z = .32
+    g.merge(rbox(1.45, 2.95, z + .30, .008, 'STONE', STEP_C, (-30.82, 2.90, (z - .30) / 2 - .02)))
+    g.merge(rbox(1.43, 2.93, .03, .010, 'GRAVEL', hexc('#2e2b29', .10), (-30.82, 2.90, z + .005), sub=(2, 3, 1)))
+    _vaso_aloe(g, sk, 'cortiletto_mamma', -30.80, 2.55, z + .02, 887)
 
 
 def build(sk, rng, farol=None):
@@ -357,9 +475,9 @@ def build(sk, rng, farol=None):
     _portici(g, sk, rng, R)
     _la_mamma(g, sk, rng, R)
     _komodo(g, sk, rng, R)
-    _pizzeria(g, sk, rng, R)
-    for k, (px, py, ph) in enumerate(((-39.9, 3.75, 6.8), (-30.8, 3.0, 6.2), (-22.85, 3.05, 7.0))):
-        _palma(g, sk, f'anzuelo_{k}', px, py, 790 + k, ph)
+    _blocco_tecnico(g, sk, rng, R)
+    _don_pepe(g, sk, rng, R)
+    _chiusure(g, sk, rng)
     if farol is not None:
         for k, lx in enumerate((-40.9, -30.8)):
             put_prop(sk, farol(seed=795 + k), T(lx, Y_WALK + .13, .004), 'lamp')

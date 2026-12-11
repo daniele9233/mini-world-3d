@@ -608,7 +608,7 @@ def build(hfn=None, seed=66):
     _shop_window(g, sk, XA, 16.15, 21.10, .06, 2.66, face='-x', depth=2.05, bg_col='#f7f4ef', shelves=True, rng=rng,
                  accents=('#ef8fb1', '#8fd3c0', '#f2d35b', '#8cc4ea'))
     # ALE-HOP North Glass Side Wall along the street to the sea (x = 3.95..10.55, y = 21.35, strada.mp4 f_012..f_014; the street
-    # runs between ALE-HOP and the supermarket: Daniele's photos 24 and 34, 12/12)
+    # runs between ALE-HOP and the supermarket: Daniele's photos 24 and 34, 11/12)
     g.merge(rbox(6.60, .08, .065, .006, 'PAINTMETAL', dk_ch, (7.25, 21.32, .06)))
     g.merge(rbox(6.60, .08, .065, .006, 'PAINTMETAL', dk_ch, (7.25, 21.32, 2.64)))
     for mx_ in np.linspace(3.95, 10.55, 5):
@@ -706,7 +706,7 @@ def build(hfn=None, seed=66):
         xk_ = np.linspace(23.7, 29.6, 12)
         g.merge(PC.rail_bar(np.c_[xk_, np.full(len(xk_), ky_), _beach_z(xk_) + .02], .18, .12, 'STONE', hexc('#d8d3ca', .16)))
 
-    # 5c-2. SUPERMARKET HiperDino Express on the corner NORTH of the street to the sea (12/12, Daniele's photos 24 and 34: the street
+    # 5c-2. SUPERMARKET HiperDino Express on the corner NORTH of the street to the sea (11/12, Daniele's photos 24 and 34: the street
     # runs between ALE-HOP and the supermarket, it is not closed). It dresses the P5 house sud1 (x 1.85..9.80, y 28.65..32.30) as in
     # photo 24: white walls with no upper windows and a set-back line, the yellow band wrapping both faces; on the street the big
     # HiperDino logo on a light box and SUPERMARKET over two glass bays with the Snacks Corner and FRESH CUT posters, a plain white

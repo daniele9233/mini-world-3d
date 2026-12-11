@@ -85,11 +85,15 @@ def build(hfn=None, seed=88):
     # the two alleys: in front of the P5 houses (to the lungomare) and behind the west shops (on to El Pescador / Fogalera)
     g.merge(TP5._slabs_alley(XA, 22.5, 32.25, 35.0, rng, sx=.96, sy=.42))
     col_box(sk, 'col_stone_p8_callejon', ((XA + 22.5) / 2, 33.6, -.12), (22.5 - XA, 2.8, .24))
-    g.merge(TP5._slabs_alley(-24.6, -22.2, 36.4, Y1, rng, sx=.80, sy=.40))
-    col_box(sk, 'col_stone_p8_vicolo_w', (-23.4, (36.4 + Y1) / 2, -.12), (2.4, Y1 - 36.4, .24))
+    # 11/12 night: C. Palangre moved 8.65 m north and C. J. S. Elcano runs on to it (casa_p7): the alley starts at Palangre's
+    # north sidewalk (y 45.4), wider where w4 got shorter
+    g.merge(TP5._slabs_alley(-24.6, -20.16, 45.4, 49.4, rng, sx=.80, sy=.40))
+    g.merge(TP5._slabs_alley(-24.6, -22.2, 49.4, Y1, rng, sx=.80, sy=.40))
+    col_box(sk, 'col_stone_p8_vicolo_w', ((-24.6 - 20.16) / 2, 47.4, -.12), (4.44, 4.0, .24))
+    col_box(sk, 'col_stone_p8_vicolo_w2', (-23.4, (49.4 + Y1) / 2, -.12), (2.4, Y1 - 49.4, .24))
 
     # ------------------------------------------------ 2. WEST SIDE OF THE AVENIDA (fronts on x = -13.0, facing east)
-    P_ = [(-13.0, 38.5), (-13.0, 49.3), (-22.2, 49.3), (-22.2, 38.5)]; S = lati(P_)
+    P_ = [(-13.0, 38.5), (-13.0, 49.3), (-20.16, 49.3), (-20.16, 38.5)]; S = lati(P_)     # back on C. J. S. Elcano's sidewalk
     fac = {0: [bottega(S[0], 'p8_w4', 'cafe')] + win(S[0], (4.38, 7.42), box=True),
            1: win(S[1], (7.42,), every=3.2), 2: win(S[2], (1.25, 4.38, 7.42), every=3.0, w=.92, h=1.12), 3: []}
     fr_w4 = casa(sk, rng, 'w4', P_, 3, stile(WH, PC.BLUE, PC.BLUE_D, rollo=True), fac, 81)
@@ -112,12 +116,12 @@ def build(hfn=None, seed=88):
     sk.lights.append(light((-12.1, 52.9, 2.35), 40.0, (1.0, .78, .48), .20))
 
     # ------------------------------------------------ 3. WEST OF THE ALLEY: TWO HOUSES (front on C. Palangre and on the alley)
-    P_ = [(-33.8, 36.6), (-24.6, 36.6), (-24.6, 47.8), (-33.8, 47.8)]; S = lati(P_)
+    P_ = [(-33.8, 45.55), (-24.6, 45.55), (-24.6, 51.6), (-33.8, 51.6)]; S = lati(P_)     # front on C. Palangre (moved north)
     fac = {0: [porta(2.0, GREEN_D)] + win(S[0], (1.25,), every=3.0, skip=((0, 0),)) + win(S[0], (4.38, 7.42), box=True),
            1: win(S[1], (1.25, 4.38, 7.42), every=3.2, w=.96, h=1.16), 2: win(S[2], (7.42,), every=3.0), 3: []}
     casa(sk, rng, 'vicolo_a', P_, 3, stile(WH, GREEN, GREEN_D), fac, 83)
-    P_ = [(-24.6, 48.0), (-24.6, 60.2), (-33.8, 60.2), (-33.8, 48.0)]; S = lati(P_)
-    fac = {0: [porta(3.0, PC.BLUE_D), porta(9.2, PC.BLUE_D)] + win(S[0], (1.25,), every=3.0) + win(S[0], (4.30,), box=True), 1: [], 2: [], 3: []}
+    P_ = [(-24.6, 51.8), (-24.6, 60.2), (-33.8, 60.2), (-33.8, 51.8)]; S = lati(P_)
+    fac = {0: [porta(2.4, PC.BLUE_D), porta(6.2, PC.BLUE_D)] + win(S[0], (1.25,), every=3.0) + win(S[0], (4.30,), box=True), 1: [], 2: [], 3: []}
     fr_vb = casa(sk, rng, 'vicolo_b', P_, 2, stile(SAND, PC.BLUE, PC.BLUE_D), fac, 84)
 
     # ------------------------------------------------ 4. EAST SIDE: SIX BUILDINGS (avenida, alley, Calle la Iglesia, lungomare)
@@ -215,7 +219,7 @@ def build(hfn=None, seed=88):
     g.merge(CP6._aframe_board(RC['helados'], w=.60, h=.95, frame_tint=hexc('#1f3f8e', .2)), T(26.2, 42.7, .003) @ Rz(math.radians(8)))
 
     # wall lamps in the two alleys
-    for k, (fr_, side, x_) in enumerate(((fr_w4, 2, 2.4), (fr_w5, 2, 6.0), (fr_vb, 0, 6.1), (fr_b1, 1, 5.0), (fr_b5a, 0, 3.0), (fr_b3, 3, 3.0))):
+    for k, (fr_, side, x_) in enumerate(((fr_w4, 2, 2.4), (fr_w5, 2, 6.0), (fr_vb, 0, 4.3), (fr_b1, 1, 5.0), (fr_b5a, 0, 3.0), (fr_b3, 3, 3.0))):
         put_prop(sk, PC.coastal_sconce(940 + k, power=.8), fr_[side][0] @ T(x_, 0, 2.6), 'facade')
 
     # ------------------------------------------------ 5. AVENIDA STREET FURNITURE (as P6: ficus pits, double-arc lamps, bins)

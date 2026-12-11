@@ -53,12 +53,20 @@ Dalle foto di Daniele dell'11/12 sera (fuori dal repository).
 - **C. Anzuelo, lato sud** (sul pendio verso le dune, quindi terrazze con gradini): La Mamma con la terrazza dietro muretti di lava e bianchi con ringhiera bianca, cancello bianco e stendardi su pali; Komodo sotto la pergola bianca con gli stender di vestiti; la pizzeria arancione con ombrelloni bianchi e aloe nei vasi di cotto; il cartello Citrus su palo; palme e lampioni neri.
 - **Vietta di casa**: a destra il primo palazzo col portone su tre gradini di pietra (17 cm l'uno), poi il cortile con due auto, in fondo il loro palazzo bianco con infissi verdi, portone su tre gradini e lanterna; la vietta la chiude il palazzo bianco d'angolo. Le auto stanno solo nel parcheggio di Geraneo e nel cortile della vietta.
 
-## Via al mare e parchetto (12/12/2026)
+## Via al mare e parchetto (11/12/2026)
 
 Dalle foto 24, 34 e 37–40 di Daniele (fuori dal repository).
 
 - **Via al mare** di nuovo aperta tra Ale-Hop e il supermercato; il supermercato sta sull'angolo nord della via (casa P5 sud1): piano alto bianco liscio senza finestre con una linea di rientro, fascia gialla che gira sui due lati, sulla via il logo grande su un cassonetto giallo e SUPERMARKET sopra due vetrine (manifesti Snacks Corner e FRESH CUT) e un tratto di muro bianco in fondo; sull'avenida SUPERMARKET vicino all'angolo, il logo in fondo, la tenda grigio scuro sull'ingresso e due tavolini con la tovaglia bianca.
 - **Parchetto a sud di C. Anzuelo**: aiuola rialzata di picón nero (il terreno lì sale a mezzo metro) dentro un bordo di sassi di lava scura e ocra su un muro a secco di lava; palme canarie, alberi tondi, agavi, aloe, cardoni (euforbie colonnari), balancón, uvilla e aulaga. Parco giochi a est: steccato a sei colori con le punte tonde su traversi bianchi, pavimento di gomma verde, tre gradini di pietra, altalena verde con la trave rossa, torretta di legno col tetto rosso e lo scivolo giallo, due molle, due panchine e il cestino. In fondo il muro bianco con la grata di cotto; marciapiede di quadrotte beige; lampioni neri a piramide rovesciata.
+
+## Don Pepe, C. Anzuelo chiusa, vietta lunga (11/12/2026, notte)
+
+Dalle segnalazioni di Daniele nel gioco e dalle sue foto 35, 36, 41 e 42 (fuori dal repository).
+
+- **Don Pepe** (la steak house, non una pizzeria): un piano, pareti bianche, vetrata con telai arancioni e gialli, fascia nera con STEAK HOUSE in maiuscole bianche e «Don Pepe» corsivo arancione bordato di rosso; cactus colonnari in fioriere di mattoni rossi, tavoli quadrati rossi con sedie bianche di plastica, ombrelloni bianchi senza marchi, paletti d'acciaio sul bordo, cancello scuro all'estremità ovest. Il terreno sotto sale fino a 0,56 m verso le dune: la sala sta a 0,62 m, uno scalino sopra la terrazza, e la stanza dietro la vetrata è profonda 2,45 m (chiave facoltativa `room_d` di `town.shopfront`, 3,0 per gli altri negozi), così la pendenza non si vede attraverso il vetro.
+- **Lato sud di C. Anzuelo chiuso**: nessuna palma né passaggio tra il parchetto, La Mamma, Komodo e Don Pepe. Muro di blocchi bianchi traforati su zoccolo di mattoni marroni con pilastro bianco a palla; La Mamma arriva a Komodo e un muretto bianco chiude il cortiletto; tra Komodo e Don Pepe il blocco bianco dei contatori (quattro sportelli bianchi, porta di metallo scura, cinque condizionatori sul tetto) col palo Citrus davanti, senza il marchio della birra.
+- **Vietta di casa** 5,9 × 31,2 m lastricata di pietra: a sud l'angolo su Geraneo, il primo palazzo (bozza), il parcheggio della vietta con due auto contro il muro arancione (15 m), due palazzi stretti con negozi su Anzuelo, in fondo a destra il loro palazzo bianco con infissi verdi; a nord il muro curvo e la palazzina gialla (bozza), due palazzi e la casa gialla su Palangre; la chiude il palazzo bianco d'angolo su Elcano. Cinque lanterne nere.
 
 ## Insegne
 
