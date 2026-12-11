@@ -131,8 +131,10 @@ def build(hfn=None, seed=23):
 
     # ------------------------------------------------ 1. SCULPTED FULL-FIELD DUNE & VOLCANIC HILL SURFACE
     # Town/roundabout boundary y_north(x): 1.15 west of x=1.5 (clears roundabout at (-6,7.5), r=6.5), rising smoothly to 4.15 east of x=3.5 (meets Paseo Sur at y=4.5)
+    # 12/12: south of C. Anzuelo the sand stops at the back wall of the little park (parco_p7, y -5.84 for x -60..-41.3):
+    # before, the street's lattice wall hid it; the usual town-edge fade brings it down to the ground there.
     def y_north(X_):
-        return 1.15 + 3.00 * smooth(0.5, 4.0, X_)
+        return 1.15 + 3.00 * smooth(0.5, 4.0, X_) - 6.99 * smooth(-62.0, -60.2, X_) * smooth(-38.3, -41.3, X_)
 
     def dune_z(xy):
         xy = np.atleast_2d(np.asarray(xy, float)); X_, Y_ = xy[:, 0], xy[:, 1]

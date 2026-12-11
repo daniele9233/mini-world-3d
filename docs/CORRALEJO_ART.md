@@ -53,6 +53,13 @@ Dalle foto di Daniele dell'11/12 sera (fuori dal repository).
 - **C. Anzuelo, lato sud** (sul pendio verso le dune, quindi terrazze con gradini): La Mamma con la terrazza dietro muretti di lava e bianchi con ringhiera bianca, cancello bianco e stendardi su pali; Komodo sotto la pergola bianca con gli stender di vestiti; la pizzeria arancione con ombrelloni bianchi e aloe nei vasi di cotto; il cartello Citrus su palo; palme e lampioni neri.
 - **Vietta di casa**: a destra il primo palazzo col portone su tre gradini di pietra (17 cm l'uno), poi il cortile con due auto, in fondo il loro palazzo bianco con infissi verdi, portone su tre gradini e lanterna; la vietta la chiude il palazzo bianco d'angolo. Le auto stanno solo nel parcheggio di Geraneo e nel cortile della vietta.
 
+## Via al mare e parchetto (12/12/2026)
+
+Dalle foto 24, 34 e 37–40 di Daniele (fuori dal repository).
+
+- **Via al mare** di nuovo aperta tra Ale-Hop e il supermercato; il supermercato sta sull'angolo nord della via (casa P5 sud1): piano alto bianco liscio senza finestre con una linea di rientro, fascia gialla che gira sui due lati, sulla via il logo grande su un cassonetto giallo e SUPERMARKET sopra due vetrine (manifesti Snacks Corner e FRESH CUT) e un tratto di muro bianco in fondo; sull'avenida SUPERMARKET vicino all'angolo, il logo in fondo, la tenda grigio scuro sull'ingresso e due tavolini con la tovaglia bianca.
+- **Parchetto a sud di C. Anzuelo**: aiuola rialzata di picón nero (il terreno lì sale a mezzo metro) dentro un bordo di sassi di lava scura e ocra su un muro a secco di lava; palme canarie, alberi tondi, agavi, aloe, cardoni (euforbie colonnari), balancón, uvilla e aulaga. Parco giochi a est: steccato a sei colori con le punte tonde su traversi bianchi, pavimento di gomma verde, tre gradini di pietra, altalena verde con la trave rossa, torretta di legno col tetto rosso e lo scivolo giallo, due molle, due panchine e il cestino. In fondo il muro bianco con la grata di cotto; marciapiede di quadrotte beige; lampioni neri a piramide rovesciata.
+
 ## Insegne
 
 Le insegne vere restano (decisione di Daniele del 3/12): si rifanno da codice con un font libero (`olw/signs.py`), mai prese dalle foto. I cartelloni con foto di persone vere diventano manifesti generici.

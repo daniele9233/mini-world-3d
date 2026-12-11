@@ -9,7 +9,7 @@ import math
 import numpy as np
 from .core import *
 from . import sposta as SP, props_canarie as PC, plants_canarie as PLC, geranio_p7 as GP7, carmen_p6 as CP6, tapas_p5 as TP5
-from . import roma_vehicles as RV, cantiere_p7 as CN, anzuelo_p7 as AN
+from . import roma_vehicles as RV, cantiere_p7 as CN, anzuelo_p7 as AN, parco_p7 as PK
 from .props_util import rng_, rbox, rod, revolve, light
 from .lungomare import h_analytic, col_box, add_plant, put_prop
 from .nord_p8 import casa, stile, win, porta, bottega, lati, WH, SAND, BROWN
@@ -21,7 +21,8 @@ ASF = [(XW, -22.8, 4.95, 9.35),         # C. Anzuelo (P6 carries it on to the ro
        (-24.9, -21.3, 9.35, 35.25),     # C. J. S. Elcano
        (XW, -24.9, 31.65, 35.25),       # C. Palangre
        (-58.4, -55.4, 9.35, 10.95)]     # the parking's driveway across the sidewalk
-SIDE = [(XW, -22.8, 4.69, 4.95),        # strip under the wall south of C. Anzuelo
+SIDE = [(XW, -40.6, 3.95, 4.95),        # C. Anzuelo south, in front of the little park (12/12, photos 37-40): beige squares
+        (-40.6, -22.8, 4.69, 4.95),     # C. Anzuelo south, in front of La Mamma, Komodo and the pizzeria
         (XW, -50.5, 9.35, 10.95),       # C. Anzuelo north, along the parking wall (the driveway cuts it)
         (-46.5, -24.9, 9.35, 10.75), (-46.5, -45.0, 10.75, 30.35), (-26.3, -24.9, 10.75, 30.35), (-46.5, -24.9, 30.35, 31.65),
         (-21.3, -20.16, 9.35, 35.25),   # C. J. S. Elcano east, behind the avenida buildings
@@ -39,6 +40,7 @@ CASA = (-31.9, -26.3)                   # x of their own building, at the end of
 PORTONE_PRIMO, PORTONE_CASA = -39.6, -30.6   # x of the two doors up three steps (green and yellow lines)
 GRADINI_Z = .51                         # their threshold: three steps of 0.17 m
 GREY_PAL = [hexc(c) for c in ('#bdb8ae', '#b3aea4', '#c5c0b6', '#aaa59b', '#c1bcb2')]
+BEIGE_PAL = [hexc(c) for c in ('#d9cbb0', '#d2c3a6', '#ddd0b6', '#cdbd9f', '#d6c8ac')]
 WALL_C = hexc('#f2efe8', .04); COP_C = hexc('#d8d2c8', .14); LAVA_C = hexc('#55504b', .20); TERRA_C = hexc('#c8693a', .12)
 CARS = [('#e9e9e5', 'suv'), ('#babdc0', 'hatch'), ('#2a2d31', 'sedan'), ('#8e2b26', 'hatch'), ('#d8d6d0', 'suv'),
         ('#3b4d63', 'hatch'), ('#5d6166', 'suv'), ('#f0efea', 'hatch'), ('#1c3b2c', 'sedan'), ('#a7a39a', 'suv')]
@@ -234,8 +236,9 @@ def build(hfn=None, seed=77):
     # ------------------------------------------------ 1. STREETS, SIDEWALKS, KERBS, THE ALLEY
     g.merge(CP6._asphalt_strip(XW, -21.3, 4.95, 35.25, step=.48, z=.018, mask_fn=lambda x, y: _inside(ASF, x, y)))
     for k, (x0, x1, y0, y1) in enumerate(SIDE):
-        g.merge(CP6._bevel_tiles(x0, x1, y0, y1, sx=.60, sy=.40, rng=rng, pal=GREY_PAL, z_fn=z0f, mat='SLABS',
-                                 keep_fn=lambda x, y: ~_inside(ASF, x, y), mortar_hex='#8e8a84'))
+        pal_, sx_, st_ = (BEIGE_PAL, .40, 0.0) if k == 0 else (GREY_PAL, .60, .5)
+        g.merge(CP6._bevel_tiles(x0, x1, y0, y1, sx=sx_, sy=.40, rng=rng, pal=pal_, z_fn=z0f, mat='SLABS',
+                                 keep_fn=lambda x, y: ~_inside(ASF, x, y), mortar_hex='#8e8a84', stagger=st_))
     for ax, c, a0, a1 in KERB:
         n = max(2, int((a1 - a0) / 2.2))
         if ax == 'x': g.merge(rbox(.16, a1 - a0, .042, .008, 'STONE', kerb_c, (c, (a0 + a1) / 2, .018), sub=(1, n, 1)))
@@ -245,8 +248,9 @@ def build(hfn=None, seed=77):
         col_box(sk, f'col_stone_p7_strada_{k}', ((x0 + x1) / 2, (y0 + y1) / 2, -.12), (x1 - x0, y1 - y0, .24))
 
     # ------------------------------------------------ 2. WALLS: C. ANZUELO'S LATTICE WALL, THE PARAPET OVER THE COAST
-    _muro_celosia(g, sk, -60.0, -41.3, 4.55, hfn, rng)     # east of it: La Mamma, Komodo, the pizzeria (anzuelo_p7)
-    _contenimento(g, sk, 'costa_w', (-60.0, 4.41), (-60.0, 37.03), .95, hfn, (-1, 0))
+    # 12/12 (photos 12, 37-40): the lattice wall closes the little park at the back; east of it La Mamma, Komodo, the pizzeria
+    _muro_celosia(g, sk, -60.0, -41.3, -5.70, hfn, rng)
+    _contenimento(g, sk, 'costa_w', (-60.0, -5.85), (-60.0, 37.03), .95, hfn, (-1, 0))
     _contenimento(g, sk, 'costa_n', (-60.0, 36.89), (-54.9, 36.89), .95, hfn, (0, 1))
 
     # ------------------------------------------------ 3. THE PARKING IN FRONT OF THE HOUSE: DIRT, WALLS, FENCE, BOLLARDS, CARS
@@ -278,6 +282,7 @@ def build(hfn=None, seed=77):
     _lanterna_muro(g, sk, -29.72, VIETTA[2], 3.05, 1)
     _lanterna_muro(g, sk, -33.0, 23.55, 2.85, -1)
     AN.build(sk, rng_(83), farol=_farol)                                       # C. Anzuelo's shops from the photos
+    PK.build(sk, rng_(85), hfn, farol=_farol)                                  # the little park with the palms and the playground
 
     # ------------------------------------------------ 5. THE BUILDING SITE ON C. PALANGRE, THE HOUSE NORTH OF IT, THE PALM GARDEN
     CN.build(sk, rng_(97))

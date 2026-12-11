@@ -225,17 +225,6 @@
     "static": "roma_juvenia_trans.glb"
    },
    {
-    "name": "corralejo_p2",
-    "static": "corralejo_p2.glb",
-    "inst": "corralejo_p2_inst.glb",
-    "bin": "corralejo_p2_inst.bin",
-    "meta": "corralejo_p2.json"
-   },
-   {
-    "name": "corralejo_p2_trans",
-    "static": "corralejo_p2_trans.glb"
-   },
-   {
     "name": "corralejo_p4",
     "static": "corralejo_p4.glb",
     "inst": "corralejo_p4_inst.glb",
@@ -308,6 +297,17 @@
    {
     "name": "corralejo_p6n_trans",
     "static": "corralejo_p6n_trans.glb"
+   },
+   {
+    "name": "corralejo_p2",
+    "static": "corralejo_p2.glb",
+    "inst": "corralejo_p2_inst.glb",
+    "bin": "corralejo_p2_inst.bin",
+    "meta": "corralejo_p2.json"
+   },
+   {
+    "name": "corralejo_p2_trans",
+    "static": "corralejo_p2_trans.glb"
    },
    {
     "name": "corralejo_p7",

@@ -199,23 +199,81 @@ def test_menara_con_la_torre_dell_orologio(p7):
     assert hi[2] > 12.5 and ELCANO[0] - 7.0 < lo[0] < ELCANO[0] and lo[1] < 14.0
 
 
-# ---------------------------------------------------------------- 11/12 sera: il supermercato accanto ad Ale-Hop, piu' largo
-def test_supermercato_accanto_ad_ale_hop(p6):
+# ---------------------------------------------------------------- 12/12: la via al mare aperta tra Ale-Hop e il supermercato (foto 24, 34)
+def test_via_al_mare_aperta_tra_ale_hop_e_supermercato(p6):
     b = {n: (lo, hi) for n, lo, hi in scatole(p6)}
     lo, hi = b['hull_stone_p6_supermercato']
-    assert lo[0] < 2.0 and lo[1] < 21.8 and hi[1] > 31.5 and hi[2] > 5.0
-    via = [lo for n, lo, hi in scatole(p6, 'col_') if 'via_mare' in n] + \
-          [np.asarray(c['pts'], float).reshape(-1, 3).min(0) for c in p6.col if 'via_mare' in c['name'] and c.get('kind') != 'hull']
-    assert via and all(v[0] > 9.5 for v in via)                          # nessuna strada tra Ale-Hop e il supermercato
+    assert lo[0] < 2.0 and lo[1] > 28.3 and hi[1] > 32.0 and hi[2] > 5.0      # all'angolo nord della via, sull'avenida
+    assert b['hull_stone_p6_galleria_est'][1][1] < 21.6                       # Ale-Hop si ferma a sud della via
+    via = [np.asarray(c['pts'], float).reshape(-1, 3) for c in p6.col if 'via_mare' in c['name'] and c.get('kind') != 'hull']
+    assert via and min(v[:, 0].min() for v in via) < 2.0                      # la via parte dall'avenida
+    for n, lo_, hi_ in scatole(p6):                                           # e nella sua bocca non c'e' niente di alto
+        if lo_[0] < 9.8 and hi_[0] > 2.3 and lo_[1] < 28.0 and hi_[1] > 22.0 and 'nocam' not in n:
+            assert hi_[2] - lo_[2] < 1.6, n
 
 
-def test_logo_hiperdino_grande(p6):
+def _quadri(sk, nome):
     from olw import signs_carmen as SC
-    V, F, UV, M, Tn = p6.g.arrays(); M = np.asarray(M); uvc = np.asarray(UV).mean(1)
-    idx = np.where((F[:, 3] >= 0)[:, None], F, np.c_[F[:, :3], F[:, :1]]); u0, v0, u1, v1 = SC.rects()['hiperdino_logo']
+    V, F, UV, M, Tn = sk.g.arrays(); M = np.asarray(M); uvc = np.asarray(UV).mean(1)
+    idx = np.where((F[:, 3] >= 0)[:, None], F, np.c_[F[:, :3], F[:, :1]]); u0, v0, u1, v1 = SC.rects()[nome]
     m = (M == 'SIGN_CARMEN') & (uvc[:, 0] > u0) & (uvc[:, 0] < u1) & (uvc[:, 1] > v0) & (uvc[:, 1] < v1)
-    P = V[idx[m]]
-    avenida = [p for p in P if p[:, 0].max() < 1.8]                     # grande sull'avenida, sopra l'ingresso
-    lato = [p for p in P if p[:, 0].min() > 9.5]                         # e sul lato della via al mare
-    assert len(avenida) >= 1 and min(np.ptp(p[:, 1]) for p in avenida) >= 2.0
-    assert len(lato) >= 1 and min(np.ptp(p[:, 1]) for p in lato) >= 1.4
+    return V[idx[m]]
+
+
+def test_logo_e_scritta_del_supermercato(p6):
+    """Foto 24: sulla facciata della via al mare il logo HiperDino grande e SUPERMARKET; sull'avenida SUPERMARKET e il logo."""
+    via = lambda P: [p for p in P if p[:, 1].max() < 28.6 and 1.5 < p[:, 0].min() and p[:, 0].max() < 9.9]
+    avenida = lambda P: [p for p in P if p[:, 0].max() < 1.75 and p[:, 1].min() > 28.3]
+    logo, scritta = _quadri(p6, 'hiperdino_logo'), _quadri(p6, 'supermarket')
+    assert via(logo) and min(np.ptp(p[:, 0]) for p in via(logo)) >= 2.0
+    assert via(scritta) and max(np.ptp(p[:, 0]) for p in via(scritta)) >= 3.0
+    assert avenida(logo) and avenida(scritta) and max(np.ptp(p[:, 1]) for p in avenida(scritta)) >= 2.0
+
+
+# ---------------------------------------------------------------- 12/12: il parchetto con le palme al posto del muro (foto 12, 37-40)
+PARCO = (-59.9, -41.3, -5.6, 3.9)        # tra il marciapiede sud di C. Anzuelo e il muro bianco con la grata
+
+
+def test_parchetto_con_le_palme_al_posto_del_muro(p7):
+    b = {n: (lo, hi) for n, lo, hi in scatole(p7)}
+    lo, hi = b['hull_stone_p7_muro_anzuelo_celosia']
+    assert hi[1] < PARCO[2] + .5 and lo[0] < -58.0 and hi[0] > -42.0       # il muro sta in fondo al parchetto, non sul marciapiede
+    palme = [(lo + hi) / 2 for n, (lo, hi) in b.items() if 'palma_parco' in n]
+    assert len(palme) >= 5
+    for c in palme:
+        assert PARCO[0] < c[0] < PARCO[1] and PARCO[2] < c[1] < PARCO[3]
+
+
+def test_parco_giochi_con_lo_steccato(p7):
+    assert len([n for n, lo, hi in scatole(p7) if 'giochi' in n]) >= 3    # altalena, scivolo, panchine
+    f = facce(p7)
+    steccato = dentro(f['cen'], PARCO[0], PARCO[1], PARCO[2], PARCO[3]) & (f['M'] == 'WOODPAINT')
+    assert steccato.sum() >= 200                                              # lo steccato a colori
+
+
+def test_marciapiede_largo_davanti_al_parchetto(p7):
+    """Da C. Anzuelo si cammina fino ai sassi del parchetto: il marciapiede e' largo un metro (prima 26 cm sotto il muro).
+    Oltre y 3.95 finisce il piano del paese e il terreno sale fino a mezzo metro: li' comincia l'aiuola rialzata."""
+    cols = [(lo, hi) for n, lo, hi in scatole(p7, 'col_')]
+    for x in (-56.0, -50.0, -44.0):
+        for y in (4.05, 4.6):
+            assert any(lo[0] <= x <= hi[0] and lo[1] <= y <= hi[1] and hi[2] < .3 for lo, hi in cols), (x, y)
+
+
+@pytest.fixture(scope='module')
+def p2():
+    from olw import dune_p2
+    return dune_p2.build()
+
+
+def test_la_sabbia_delle_dune_si_ferma_al_muro_del_parchetto(p2):
+    """12/12: il foglio di sabbia delle dune (P2) arrivava fino a y 1.15, alto fino a 1.2 m, anche dove ora c'e' il parchetto
+    (prima era nascosto dal muro sul marciapiede): dentro il parchetto resta sotto il pavimento dei giochi (0.55)."""
+    f = facce(p2)
+    m = (f['M'] == 'DUNESAND') & dentro(f['cen'], PARCO[0], PARCO[1], -5.45, PARCO[3])
+    assert not m.any() or f['cen'][m, 2].max() < .54
+    for c in p2.col:
+        if c['name'] == 'col_sand_p2_dune':
+            P = np.asarray(c['pts'], float).reshape(-1, 3)
+            v = dentro(P, PARCO[0], PARCO[1], -5.45, PARCO[3])
+            assert not v.any() or P[v, 2].max() < .54
