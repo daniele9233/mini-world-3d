@@ -141,6 +141,19 @@ def _sign_panel_xy(rect, cx, cy, z0, z1, w, face='-x', mat='SIGN'):
     return g
 
 
+def _barrel_awning(w, d, zt, zv, hv, tint, seg=9, nx=4):
+    """Fabric barrel (quarter-round) awning on a wall: wall plane y = 0, it protrudes to -Y. The curve runs from the wall at zt
+    down to the front edge (y = -d, z = zv), then a straight valance hv tall hangs below it; quarter-round end caps."""
+    g = Geo(); t = np.linspace(0, math.pi / 2, seg); prof = np.c_[-d * np.sin(t), zv + (zt - zv) * np.cos(t)]
+    prof = np.r_[prof, [[-d, zv - hv]]]; xs = np.linspace(-w / 2, w / 2, nx + 1)
+    P = np.stack([np.c_[np.full(len(prof), x), prof[:, 0], prof[:, 1]] for x in xs], 0)
+    g.merge(grid(P, 'FABRIC', tint, 'arc').facing(np.array([0, -1.0, .6])))
+    cap = np.r_[prof, [[0.0, zv - hv]]]; n = len(cap); F = [[n - 1, i, i + 1] for i in range(n - 2)]
+    for sx in (-1, 1):
+        V = np.c_[np.full(n, sx * w / 2), cap]; g.add(V, [(f if sx > 0 else f[::-1]) + [-1] for f in F], 'FABRIC', tint)
+    return g
+
+
 def _sign_h(rect, w):
     """Height that keeps the atlas aspect of a sign rectangle at width w (the atlases are square)."""
     u0, v0, u1, v1 = rect; return w * (v1 - v0) / (u1 - u0)
@@ -482,7 +495,10 @@ def build(hfn=None, seed=66):
         1: [dict(t='win', x=2.4, w=1.10, h=1.28, z=4.38, sw=.14, lit=.35), dict(t='win', x=5.8, w=1.10, h=1.28, z=7.42, sw=.14, lit=.40)],
         2: [dict(t='door', x=1.4, w=.96, h=2.24, sur='plaster', trim=hexc('#4c3626', .05)), dict(t='win', x=3.6, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.22), dict(t='win', x=5.3, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.3),
             dict(t='win', x=2.0, w=1.06, h=1.24, z=4.38, sw=.14, lit=0.28), dict(t='win', x=4.6, w=1.06, h=1.24, z=4.38, sw=.14, lit=0.36), dict(t='win', x=2.0, w=1.06, h=1.24, z=7.42, sw=.14, lit=0.25), dict(t='win', x=4.6, w=1.06, h=1.24, z=7.42, sw=.14, lit=0.32)],
-        3: [dict(t='win', x=2.6, w=1.10, h=1.28, z=4.38, sw=.14, lit=.45), dict(t='win', x=5.8, w=1.10, h=1.28, z=7.42, sw=.14, lit=.30)],
+        3: [dict(t='shop', x=1.95, w=2.5, h=2.5, bays=2, doorbay=1, room='negozio', roommat='RENDER', name='p6_jewellers_a', trim=hexc('#8a5a34', .05)),
+            dict(t='shop', x=5.05, w=2.5, h=2.5, bays=2, doorbay=0, room='negozio', roommat='RENDER', name='p6_jewellers_b', trim=hexc('#8a5a34', .05)),
+            dict(t='bal', x=1.95, z=3.36, w=1.06, h=2.2), dict(t='bal', x=5.05, z=3.36, w=1.06, h=2.2),
+            dict(t='win', x=1.95, w=1.10, h=1.28, z=7.42, sw=.14, lit=.38), dict(t='win', x=5.05, w=1.10, h=1.28, z=7.42, sw=.14, lit=.30)],
     }
     fr_w1 = TN.building(sk, 'hull_stone_p6_w1_angolo', [(-13.0, 10.8), (-13.0, 17.4), (-20.16, 17.4), (-20.16, 10.8)], Hw1, st_w1, fac_w1, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(), seed=61, wob=.015)
     Mw1 = fr_w1[0][0]
@@ -495,6 +511,13 @@ def build(hfn=None, seed=66):
         g.merge(PC.pipe_rail(np.array([[-12.95, 11.15, zb + .06], [-12.34, 11.15, zb + .06], [-12.34, 13.65, zb + .06], [-12.95, 13.65, zb + .06]]), rng, h=.88, every=1.15, tint=hexc('#2e3034', .20)))
     g.merge(rbox(.96, 2.90, .18, .014, 'ROOF', hexc('#bc5e3b', .22), (-12.62, 12.4, Hw1 + .05)))
     sk.lights.append(light((-12.2, 14.1, 2.35), 42.0, (1.0, .78, .48), .20))
+    M3w1 = fr_w1[3][0]                                             # C. Anzuelo side: JEWELLERS (photo 26)
+    g.merge(rbox(7.0, .14, .56, .012, 'RENDER', hexc('#c47d3e', 0.0), (3.58, -.07, 3.04), sub=(5, 1, 1)), M3w1)
+    for jx_ in (1.95, 5.05):
+        g.merge(_barrel_awning(2.75, .80, 3.58, 2.95, .40, hexc('#e3d2ae', .30)), M3w1 @ T(jx_, 0, 0))
+        g.merge(_sign_panel_xy(RC['jewellers'], jx_, -.822, 2.555, 2.555 + _sign_h(RC['jewellers'], 2.10), 2.10, face='-y', mat='SIGN_CARMEN'), M3w1)
+        sk.lights.append(light(tuple(apply(M3w1, [[jx_, -.6, 2.2]])[0]), 34.0, (1.0, .84, .60), .18))
+    g.merge(_sign_panel_xy(RC['calle_anzuelo'], 6.62, -.035, 3.80, 3.80 + _sign_h(RC['calle_anzuelo'], .50), .50, face='-y', mat='SIGN_CARMEN'), M3w1)
 
     # 4b. Building W2: Warm Cream-Sandstone 3-Story Commercial Block — EDELWEISS (x = -20.16..-13.0, y = 17.6..27.4)
     Hw2 = 9.45
@@ -584,13 +607,8 @@ def build(hfn=None, seed=66):
     g.merge(_sign_panel_xy(RC['alehop_blade'], XA - .512, 21.105, 2.76, 4.36, .45, face='-x', mat='SIGN_CARMEN'))
     _shop_window(g, sk, XA, 16.15, 21.10, .06, 2.66, face='-x', depth=2.05, bg_col='#f7f4ef', shelves=True, rng=rng,
                  accents=('#ef8fb1', '#8fd3c0', '#f2d35b', '#8cc4ea'))
-    # ALE-HOP North Glass Side Wall along the beach street entrance (x = 3.95..10.55, y = 21.35, strada.mp4 f_012, f_013, f_014!)
-    g.merge(rbox(6.60, .08, .065, .006, 'PAINTMETAL', dk_ch, (7.25, 21.32, .06)))
-    g.merge(rbox(6.60, .08, .065, .006, 'PAINTMETAL', dk_ch, (7.25, 21.32, 2.64)))
-    for mx_ in np.linspace(3.95, 10.55, 5):
-        g.merge(rbox(.06, .08, 2.64, .006, 'PAINTMETAL', dk_ch, (mx_, 21.32, 1.35)))
-    g.merge(rbox(6.50, .024, 2.54, .002, 'GLASS', hexc('#d8e6f0', .07), (7.25, 21.30, 1.35)))
-    g.merge(_sign_panel_xy(RC['alehop'], 7.25, 21.38, 1.62, 2.08, 1.85, face='+y', mat='SIGN_CARMEN'))
+    # ALE-HOP's north side against the supermarket (11/12 evening: no street between them, Daniele's photos)
+    g.merge(rbox(6.66, .10, 2.72, .008, 'PAINTMETAL', dk_ch, (7.28, 21.30, 1.34), sub=(5, 1, 2)))   # closed: the supermarket is next door
     sk.lights.append(light((7.25, 20.4, 2.35), 48.0, (1.0, .88, .68), .22))
     # Round white planter with an olive tree on the Ale-Hop corner, as in the video (smooth render, rounded rim, soil, 3 uvilla)
     g.merge(lathe([(1.25, 0.0), (1.25, .40), (1.238, .432), (1.205, .45), (1.095, .45), (1.062, .432), (1.05, .40), (1.05, .36)],
@@ -602,8 +620,8 @@ def build(hfn=None, seed=66):
     th12 = np.linspace(0, TAU, 12, endpoint=False); r12 = np.c_[-.35 + np.cos(th12) * 1.30, 18.8 + np.sin(th12) * 1.30]   # round vase: 12-sided hull
     sk.col.append(dict(kind='hull', name='hull_stone_p6_vaso_ulivo', pts=np.r_[np.c_[r12, np.full(12, -.01)], np.c_[r12, np.full(12, .62)]]))
     # Iconic organically sculpted SDF Holstein ALE-HOP cow statue right at the NW corner of ALE-HOP! (Piazza implicit() craft!)
-    g.merge(PC.alehop_cow(seed=66, decal_rect=RC['alehop_cow']), T(1.18, 21.55, .004) @ Rz(math.radians(-135.0)))
-    col_box(sk, 'hull_stone_p6_mucca_alehop', (1.18, 21.55, .75), (2.25, .70, 1.50), yaw=math.radians(-135))
+    g.merge(PC.alehop_cow(seed=66, decal_rect=RC['alehop_cow']), T(1.0, 20.75, .004) @ Rz(math.radians(95.0)))
+    col_box(sk, 'hull_stone_p6_mucca_alehop', (1.0, 20.75, .75), (2.25, .70, 1.50), yaw=math.radians(95))
     col_box(sk, 'hull_stone_p6_galleria_est', (6.22, YM_A, HA * .5), (8.85, L_A + .10, HA + .3))
 
     # 5b. East Infill Canarian 2-Story House fronting Paseo Sur cleanly behind ALE-HOP/beach shops (x = 10.6..16.3, y = 10.5..21.35, H = 7.15 m)
@@ -662,19 +680,19 @@ def build(hfn=None, seed=66):
             g.merge(rbox(.055, .07, h_, .006, 'PAINTMETAL', fr_c, (mx_, y_face, zm)))
         g.merge(rbox(w_ - .08, .022, h_ - .08, .002, 'GLASS', hexc('#d8e6f0', .07), (xm, y_face - sgn * .015, zm)))
 
-    # 5c-1. Paving of the street to the sea (x = 1.80..29.75, y = 21.35..28.65)
+    # 5c-1. Paving of the street to the sea (x = 9.90..29.75, y = 21.35..28.65): since 11/12 evening it starts behind the supermarket
     # mauve running-bond tiles 90 x 45 cm as in the video (v_03596-v_03616) + ochre ribbed tactile strip on the row from y = 25.0
     MAUVE_PAL = [hexc(c) for c in ('#bfa39b', '#b39893', '#c8aca2', '#ab918c', '#c4a395', '#b89f99')]
     OCHRE_PAL = [hexc(c) for c in ('#c9a35b', '#c29b55', '#cfa963')]
     dy_v = (28.65 - 21.35) / max(1, int(round((28.65 - 21.35) / .45))); y_t = 21.35 + (int(round((25.0 - 21.35) / dy_v)) + .5) * dy_v
-    g.merge(_bevel_tiles(1.80, 29.75, 21.35, 28.65, sx=.90, sy=.45, rng=rng, pal=MAUVE_PAL,
+    g.merge(_bevel_tiles(9.90, 29.75, 21.35, 28.65, sx=.90, sy=.45, rng=rng, pal=MAUVE_PAL,
                          z_fn=lambda x, y: _beach_z(x), mat='SLABS', mortar_hex='#8a7b77',
                          border_fn=lambda cx_, cy_: np.abs(cy_ - y_t) < dy_v * .5, border_pal=OCHRE_PAL))
-    xs_r = np.linspace(1.86, 29.69, 40)
+    xs_r = np.linspace(9.96, 29.69, 30)
     for k_r in range(6):                                           # 6 ribs 25 x 5 mm along the strip
         g.merge(PC.rail_bar(np.c_[xs_r, np.full(len(xs_r), y_t + (k_r - 2.5) * .066), _beach_z(xs_r) + .0055], .025, .005, 'SLABS', hexc('#c9a35b', .14)))
     # Smooth sloped walkable collider for the downhill beach street
-    xs_b = np.linspace(1.80, 29.75, 24); ys_b = np.linspace(21.35, 28.65, 8)
+    xs_b = np.linspace(9.90, 29.75, 18); ys_b = np.linspace(21.35, 28.65, 8)
     Xb, Yb = np.meshgrid(xs_b, ys_b, indexing='ij')
     col_mesh(sk, 'col_stone_p6_via_mare', grid(np.stack([Xb, Yb, _beach_z(Xb)], -1), 'STONE', WHITE).facing(np.array([0, 0, 1.0])))
     # Clean flush side edge kerbs where beach street meets east granite promenade (x = 23.8..29.6)
@@ -682,57 +700,62 @@ def build(hfn=None, seed=66):
         xk_ = np.linspace(23.7, 29.6, 12)
         g.merge(PC.rail_bar(np.c_[xk_, np.full(len(xk_), ky_), _beach_z(xk_) + .02], .18, .12, 'STONE', hexc('#d8d3ca', .16)))
 
-    # 5c-2. SUPERMARKET (HiperDino Express) corner building: bright yellow band, white upper floor with aluminium windows (video)
-    yel_f = hexc('#f4c51c', .10); clean_w = hexc('#f1eadc', .11)
-    win_fr = hexc('#4a4f55', .12)                                  # aluminium window frames
-    # Upper-story textured Canarian PLASTER cladding strictly ABOVE the shopfront bays (z = 2.66..6.55) + corner & edge piers!
-    g.merge(rbox(.16, 3.80, 3.89, .012, 'RENDER', WHITE_R, (1.76, 30.44, 4.605), sub=(1, 3, 3)))
-    g.merge(rbox(8.14, .18, 3.89, .012, 'RENDER', WHITE_R, (5.82, 28.56, 4.605), sub=(6, 1, 3)))
-    # Molded stone roof cornice cap wrapping both west & south upper rooflines!
-    g.merge(rbox(.26, 3.92, .14, .012, 'RENDER', WHITE_R, (1.72, 30.44, 6.56)))
-    g.merge(rbox(8.26, .28, .14, .012, 'RENDER', WHITE_R, (5.82, 28.52, 6.56)))
-    # 2nd-floor aluminium windows (perimeter frame + central mullion) in white reveals; no shutters, no window boxes (video)
-    # West upper window facing Av. del Carmen (x = 1.66, y = 30.44, z = 4.95)
-    g.merge(rbox(.14, 1.30, 1.54, .010, 'RENDER', WHITE_R, (1.68, 30.44, 4.95)))
-    g.merge(rbox(.06, 1.02, 1.28, .005, 'WINDOW', hexc('#ffe2a8', .68), (1.62, 30.44, 4.95)))
-    for fz_ in (4.33, 5.57):
-        g.merge(rbox(.055, 1.06, .048, .005, 'PAINTMETAL', win_fr, (1.59, 30.44, fz_)))
-    for fy_ in (29.93, 30.44, 30.95):
-        g.merge(rbox(.055, .048, 1.30, .005, 'PAINTMETAL', win_fr, (1.59, fy_, 4.95)))
-    g.merge(rbox(.22, 1.36, .09, .010, 'RENDER', WHITE_R, (1.60, 30.44, 4.16)))
-    # 2 South upper windows facing the downhill beach street (x = 3.85 & 7.65, y = 28.46, z = 4.95)!
-    for k_sw, sx_w in enumerate((3.85, 7.65)):
-        g.merge(rbox(1.30, .14, 1.54, .010, 'RENDER', WHITE_R, (sx_w, 28.48, 4.95)))
-        g.merge(rbox(1.02, .06, 1.28, .005, 'WINDOW', hexc('#ffe2a8', .62), (sx_w, 28.42, 4.95)))
-        for fz_ in (4.33, 5.57):
-            g.merge(rbox(1.06, .055, .048, .005, 'PAINTMETAL', win_fr, (sx_w, 28.39, fz_)))
-        for fx_ in (sx_w - .51, sx_w, sx_w + .51):
-            g.merge(rbox(.048, .055, 1.30, .005, 'PAINTMETAL', win_fr, (fx_, 28.39, 4.95)))
-        g.merge(rbox(1.36, .22, .09, .010, 'RENDER', WHITE_R, (sx_w, 28.40, 4.16)))
-    # Lower framing piers & south stall-riser strictly AROUND the recessed windows (never blocking glass!)
-    g.merge(rbox(.18, .38, 2.68, .010, 'RENDER', WHITE_R, (1.76, 28.72, 1.34)))
-    g.merge(rbox(.18, .38, 2.68, .010, 'RENDER', WHITE_R, (1.76, 32.14, 1.34)))
-    g.merge(rbox(.72, .20, 2.68, .010, 'RENDER', WHITE_R, (2.06, 28.56, 1.34)))
-    g.merge(rbox(1.06, .20, 2.68, .010, 'RENDER', WHITE_R, (9.35, 28.56, 1.34)))
-    g.merge(rbox(6.46, .20, .76, .010, 'STONE', hexc('#cdc3b2', .22), (5.60, 28.56, .38)))
-    # Bright yellow band wrapping west & south (0.92 m so the 4.60 m SUPERMARKET keeps its proportions) + HiperDino near the corner
-    g.merge(rbox(.22, 3.84, .92, .010, 'PAINTMETAL', yel_f, (1.68, 30.44, 3.16)))
-    g.merge(rbox(8.18, .22, .92, .010, 'PAINTMETAL', yel_f, (5.82, 28.48, 3.16)))
-    hs_ = _sign_h(RC['supermarket'], 3.45) * .5
-    g.merge(_sign_panel_xy(RC['supermarket'], 1.55, 30.44, 3.16 - hs_, 3.16 + hs_, 3.45, face='-x', mat='SIGN_CARMEN'))
-    hs_ = _sign_h(RC['supermarket'], 4.60) * .5
-    g.merge(_sign_panel_xy(RC['supermarket'], 6.30, 28.35, 3.16 - hs_, 3.16 + hs_, 4.60, face='-y', mat='SIGN_CARMEN'))
-    hs_ = _sign_h(RC['hiperdino'], 1.40) * .5
-    g.merge(_sign_panel_xy(RC['hiperdino'], 2.75, 28.35, 3.16 - hs_, 3.16 + hs_, 1.40, face='-y', mat='SIGN_CARMEN'))
-    # Supermarket displays + HOPLACO A-frame board and OFERTAS poster stand in the street (video)
-    _shop_window(g, sk, 1.66, 28.90, 31.95, .06, 2.66, face='-x', depth=.55, bg_col='#f5f0e2', shelves=True, rng=rng)
-    _shop_bay_y(2.40, 8.80, 28.42, .76, 2.66, face='-y', depth=.19, bg='#f4ebd6', accent_cols=('#dfa638', '#488854', '#c8543e', '#356290'))
-    # window posters on the glass, inside the panes between the mullions (x 4.0-5.6 and 7.2-8.8)
-    g.merge(_sign_panel_xy(RC['fresh_cut'], 4.80, 28.415, 1.00, 1.00 + _sign_h(RC['fresh_cut'], 1.50), 1.50, face='-y', mat='SIGN_CARMEN'))
-    g.merge(_sign_panel_xy(RC['snacks_corner'], 8.00, 28.415, 1.00, 1.00 + _sign_h(RC['snacks_corner'], 1.50), 1.50, face='-y', mat='SIGN_CARMEN'))
-    sk.lights.append(light((5.60, 28.10, 2.25), 55.0, (1.0, .90, .72), .22))
-    g.merge(_aframe_board(RC['hoplaco_board']), T(3.40, 27.55, float(_beach_z(3.40)) + .004) @ Rz(math.radians(-15)))
-    g.merge(_poster_stand(RC['ofertas_stand']), T(8.60, 27.75, float(_beach_z(8.60)) + .004))
+    # 5c-2. SUPERMARKET HiperDino Express right next to ALE-HOP (11/12 evening, Daniele's photos: no street between them, a bit wider).
+    # It joins the P5 house sud1 (x 1.85..9.80, y 28.65..32.30), whose west face it dresses, with a new block on the old street
+    # mouth (x 1.76..9.90, y 21.45..28.55): one white supermarket 10.85 m long on the avenida, yellow band, SUPERMARKET twice and the
+    # big HiperDino logo over the entrance; its east face closes the lane to the sea with a side door, the logo and a dark awning.
+    yel_f = hexc('#f4c51c', .10); YS0, YS1, XS1, HS = 21.45, 32.30, 9.90, 7.13; YN = 28.55; ym_s = (YS0 + YS1) * .5
+    # west face: white upper wall to the parapet, coping, piers between the glass bays (glass to the floor as in the photos)
+    g.merge(rbox(.16, YS1 - YS0 + .04, HS - 2.66, .012, 'RENDER', WHITE_R, (1.76, ym_s, (2.66 + HS) * .5), sub=(1, 9, 4)))
+    g.merge(rbox(.30, YS1 - YS0 + .10, .10, .012, 'RENDER', WHITE_R, (1.75, ym_s, HS + .03)))
+    for py0, py1 in ((YS0, 21.80), (25.30, 25.55), (27.80, 28.05), (31.95, YS1 + .02)):
+        g.merge(rbox(.18, py1 - py0, 2.68, .010, 'RENDER', WHITE_R, (1.76, (py0 + py1) * .5, 1.34)))
+    _shop_window(g, sk, 1.66, 21.80, 25.30, .06, 2.66, face='-x', depth=.55, bg_col='#f5f0e2', shelves=True, rng=rng)
+    _shop_window(g, sk, 1.66, 25.55, 27.80, .06, 2.66, face='-x', depth=2.10, bg_col='#f7f3ea', shelves=True, rng=rng)   # entrance
+    _shop_window(g, sk, 1.66, 28.05, 31.95, .06, 2.66, face='-x', depth=.55, bg_col='#f5f0e2', shelves=True, rng=rng)
+    g.merge(_sign_panel_xy(RC['fresh_cut'], 1.635, 29.10, 1.00, 1.00 + _sign_h(RC['fresh_cut'], 1.50), 1.50, face='-x', mat='SIGN_CARMEN'))
+    g.merge(_sign_panel_xy(RC['snacks_corner'], 1.635, 30.90, 1.00, 1.00 + _sign_h(RC['snacks_corner'], 1.50), 1.50, face='-x', mat='SIGN_CARMEN'))
+    # bright yellow band, SUPERMARKET left and right, the HiperDino logo on a yellow light box over the entrance
+    g.merge(rbox(.22, YS1 - YS0 + .06, .92, .010, 'PAINTMETAL', yel_f, (1.68, ym_s, 3.16), sub=(1, 6, 1)))
+    hs_ = _sign_h(RC['supermarket'], 3.60) * .5
+    for sy_ in (23.38, 29.95):
+        g.merge(_sign_panel_xy(RC['supermarket'], 1.555, sy_, 3.16 - hs_, 3.16 + hs_, 3.60, face='-x', mat='SIGN_CARMEN'))
+    hl_ = _sign_h(RC['hiperdino_logo'], 2.60)
+    g.merge(rbox(.12, 2.72, hl_ + .10, .012, 'PAINTMETAL', yel_f, (1.515, 26.67, 2.66 + hl_ * .5)))
+    g.merge(_sign_panel_xy(RC['hiperdino_logo'], 1.450, 26.67, 2.71, 2.71 + hl_, 2.60, face='-x', mat='SIGN_CARMEN'))
+    # the new block: south wall over ALE-HOP's roof, east wall on the lane, flat roof with a water tank
+    g.merge(rbox(XS1 - 1.68, .16, HS + .05, .012, 'RENDER', WHITE_R, ((1.68 + XS1) * .5, YS0 + .08, (HS - .05) * .5), sub=(6, 1, 6)))
+    g.merge(rbox(XS1 - 1.84, YN - YS0 - .16, .20, .010, 'RENDER', hexc('#d9d3c7', .16), ((1.84 + XS1) * .5, (YS0 + YN) * .5 + .08, 6.45), sub=(4, 4, 1)))
+    sk.g.merge(PC.water_tank(65), T(6.2, 24.4, 6.55))
+    xe_ = XS1 + .08                                                # east face plane
+    for py0, py1, z0_, z1_ in ((YS0, 21.90, 0, 2.66), (23.70, 24.40, 0, 2.66), (26.20, YN, 0, 2.66), (21.90, 23.70, 0, .50),
+                               (21.90, 23.70, 2.40, 2.66), (24.40, 26.20, 2.40, 2.66), (YS0, YN, 2.66, HS)):
+        g.merge(rbox(.16, py1 - py0, z1_ - z0_, .010, 'RENDER', WHITE_R, (XS1, (py0 + py1) * .5, (z0_ + z1_) * .5),
+                     sub=(1, max(1, int((py1 - py0) / .9)), max(1, int((z1_ - z0_) / .9)))))
+    g.merge(rbox(.30, YN - YS0 + .10, .10, .012, 'RENDER', WHITE_R, (XS1 + .01, (YS0 + YN) * .5, HS + .03)))
+    _shop_window(g, sk, xe_ - .01, 21.90, 23.70, .50, 2.40, face='+x', depth=.55, bg_col='#f5f0e2', shelves=True, rng=rng)
+    _shop_window(g, sk, xe_ - .01, 24.40, 26.20, .04, 2.40, face='+x', depth=2.10, bg_col='#f7f3ea', shelves=True, rng=rng)   # side door
+    g.merge(rbox(.22, YN - YS0 + .04, .92, .010, 'PAINTMETAL', yel_f, (xe_ + .03, (YS0 + YN) * .5, 3.16), sub=(1, 4, 1)))
+    hs_ = _sign_h(RC['supermarket'], 2.10) * .5
+    g.merge(_sign_panel_xy(RC['supermarket'], xe_ + .152, 22.65, 3.16 - hs_, 3.16 + hs_, 2.10, face='+x', mat='SIGN_CARMEN'))
+    hs_ = _sign_h(RC['hiperdino'], 1.45) * .5
+    g.merge(_sign_panel_xy(RC['hiperdino'], xe_ + .152, 27.60, 3.16 - hs_, 3.16 + hs_, 1.45, face='+x', mat='SIGN_CARMEN'))
+    hl_ = _sign_h(RC['hiperdino_logo'], 2.20)
+    g.merge(rbox(.12, 2.32, hl_ + .10, .012, 'PAINTMETAL', yel_f, (xe_ + .20, 25.10, 2.78 + hl_ * .5)))
+    g.merge(_sign_panel_xy(RC['hiperdino_logo'], xe_ + .265, 25.10, 2.83, 2.83 + hl_, 2.20, face='+x', mat='SIGN_CARMEN'))
+    # dark awning over the side door and the little terrace (photo 24)
+    g.merge(PR.awning(width=4.2, depth=1.45, stripes=('#2b2d31', '#33363b'), drop=.22, seed=66, slope=16.0, frame='#1c1d20', box='#2b2d31'),
+            T(xe_ + .02, 26.35, 2.60) @ Rz(math.radians(90.0)))
+    zt_ = float(_beach_z(10.75)) + .004
+    g.merge(PR.cafe_table_square(667, .70, .70, cloth=False), T(10.75, 27.65, zt_))
+    for dy_, ang_ in ((-.52, 0.0), (.52, math.pi)):
+        g.merge(PR.bistro_chair(668 + int(dy_ > 0)), T(10.75, 27.65 + dy_, zt_) @ Rz(ang_))
+    sk.lights.append(light((2.55, 26.67, 2.25), 55.0, (1.0, .90, .72), .22))
+    sk.lights.append(light((10.70, 25.30, 2.20), 46.0, (1.0, .88, .68), .20))
+    col_box(sk, 'hull_stone_p6_supermercato', ((1.68 + XS1) * .5, ym_s, (HS - .1) * .5), (XS1 - 1.68 + .1, YS1 - YS0, HS + .1))
+    # the HOPLACO A-frame now stands in the lane in front of Hoplaco, the OFERTAS stand on the avenida by the entrance
+    g.merge(_aframe_board(RC['hoplaco_board']), T(13.30, 27.85, float(_beach_z(13.30)) + .004) @ Rz(math.radians(-15)))
+    g.merge(_poster_stand(RC['ofertas_stand']), T(1.05, 24.90, .004) @ Rz(math.radians(-90)))
 
     # 5c-3. RIGHT SIDE OF DOWNHILL BEACH STREET (y = 21.35, x = 10.6..28.4, facing +Y): MAKHOUL -> Blue Bar -> GORILLA -> BOSSA BEACH
     # (a) MAKHOUL SWIMWEAR (weathered lime PLASTER + stone parapet coping)
@@ -902,11 +925,11 @@ def build(hfn=None, seed=66):
     col_box(sk, 'hull_stone_p6_anno11_bar', (21.60, 30.25, z_a11 + 1.7), (4.10, 3.30, 3.5))
 
     # 5c-5. Plain concrete block benches as in the video & tall silver-grey single-arc street lamps
-    for bi, (bx_, by_) in enumerate(((8.0, 22.9), (20.8, 22.9))):
+    for bi, (bx_, by_) in enumerate(((12.4, 22.75), (20.8, 22.9))):
         zb_ = float(_beach_z(bx_))
         g.merge(rbox(1.90, .48, .44, .03, 'STONEFINE', hexc('#cfccc5', .12), (bx_, by_, zb_ + .22)))
         col_box(sk, f'hull_stone_p6_panca_mare_{bi}', (bx_, by_, zb_ + .23), (1.92, .50, .46))
-    for li, lx_ in enumerate((9.2, 16.8, 24.0)):
+    for li, lx_ in enumerate((12.2, 16.8, 24.0)):
         zl_ = float(_beach_z(lx_))
         put_prop(sk, PC.double_arc_lamp(seed=740 + li, h=5.85, twin=False, power=.95), T(lx_, 26.85, zl_ + .004) @ Rz(math.radians(-90)), 'lamp')
         col_box(sk, f'hull_metal_p6_lamp_mare_nocam_{li}', (lx_, 26.85, zl_ + 2.4), (.32, .32, 4.8))

@@ -5,7 +5,8 @@ I nomi veri dei negozi restano (decisione di Daniele) ma sono ridisegnati qui co
 fotografia, nessun logo disegnato copiato (dove il negozio vero ha un disegno, qui c'è una forma geometrica semplice).
 I fotogrammi del video servono solo come riferimento a occhio e non entrano mai nell'atlante.
 L'atlante è A SOLA AGGIUNTA: un rettangolo già usato non si sposta mai, perché le parti già costruite puntano alle sue UV.
-Spazio libero per le parti successive: x >= 1808 per y 1512..1800, x >= 688 per y >= 1808 (il lungomare P8 usa il resto di y >= 1512).
+Spazio libero per le parti successive: x >= 1808 per y 1760..1800, x >= 1760 per y >= 1808 (l'11/12 sera supermercato e
+C. Anzuelo hanno preso x 1600.. a y 656..896, x 1040.. a y 1280..1496, x 784..1032 a y 1376..1504, x 688..1752 a y >= 1808 e il quadrante dell'orologio x 1808.. a y 1512..1752).
 Uso (senza Blender): python -c "from olw import signs_carmen; signs_carmen.build()"
   -> assets/textures/web/signs_carmen_c.png, public/textures/signs_carmen_c.png, blender/scenes/cache/signs_carmen.json;
   poi la KTX2: node tools/ktx2.mjs <cartella con il solo png> public/textures"""
@@ -392,6 +393,128 @@ def marina_carta(im, x0, y0, w, h):
     _grain(im, x0, y0, w, h, 538, 1.2)
 
 
+# ---------------------------------------------------------------- 11/12 sera: supermercato accanto ad Ale-Hop e C. Anzuelo (foto di Daniele)
+def _dino(d, cx, by, s):
+    """A simple geometric green dinosaur standing upright (own drawing, not the shop's mascot): ellipse body with a pale belly,
+    round head with one eye, triangular tail and back spikes, small arms and feet on a light green ground."""
+    G, GD, PALE = _c('#2f9a3e'), _c('#1d6b2a'), _c('#c9e58a')
+    d.ellipse([cx - s * .62, by - s * .10, cx + s * .62, by + s * .10], fill=_c('#8cc63f'))                  # ground
+    d.polygon([(cx - s * .18, by - s * .42), (cx - s * .70, by - s * .02), (cx - s * .10, by - s * .20)], fill=GD)  # tail
+    d.ellipse([cx - s * .30, by - s * 1.02, cx + s * .26, by - s * .06], fill=G)                              # body
+    d.ellipse([cx - s * .13, by - s * .86, cx + s * .17, by - s * .16], fill=PALE)                            # belly
+    for k in range(3):                                                                                         # spikes
+        yy = by - s * (.92 - k * .22); xx = cx - s * (.26 + k * .03)
+        d.polygon([(xx, yy), (xx - s * .14, yy + s * .07), (xx + s * .02, yy + s * .14)], fill=_c('#7cc443'))
+    d.ellipse([cx - s * .06, by - s * 1.42, cx + s * .40, by - s * .94], fill=G)                              # head
+    d.ellipse([cx + s * .12, by - s * 1.32, cx + s * .26, by - s * 1.18], fill=(255, 255, 255))               # eye
+    d.ellipse([cx + s * .17, by - s * 1.28, cx + s * .24, by - s * 1.21], fill=(20, 24, 20))
+    d.arc([cx + s * .10, by - s * 1.20, cx + s * .36, by - s * 1.02], 15, 120, fill=GD, width=max(2, int(s * .03)))  # smile
+    for sx in (-1, 1):                                                                                         # arms, feet
+        d.rounded_rectangle([cx + sx * s * .20 - s * .07, by - s * .66, cx + sx * s * .20 + s * .07, by - s * .46], radius=s * .05, fill=GD)
+        d.ellipse([cx + sx * s * .14 - s * .14, by - s * .14, cx + sx * s * .14 + s * .14, by + s * .02], fill=GD)
+
+
+def hiperdino_logo(im, x0, y0, w, h):
+    """Big HiperDino Express sign: a geometric dino, HiperDino in dark green bold italic, Express in red-orange (photo 24)."""
+    d = _bg(im, x0, y0, w, h, '#f4c51c')
+    _dino(d, x0 + w * .19, y0 + h * .90, h * .56)
+    _put(im, _line([('HiperDino', '#1d6b2a')], _font(SANS_BO, 150), stroke=3, stroke_fill='#ffffff'), _box(x0, y0, w, h, .37, .12, .61, .48))
+    _put(im, _line([('Express', '#e2402a')], _font(SANS_BO, 110), stroke=2, stroke_fill='#ffffff'), _box(x0, y0, w, h, .52, .62, .44, .30), align='r')
+    _grain(im, x0, y0, w, h, 520, 1.4)
+
+
+def jewellers(im, x0, y0, w, h):
+    """JEWELLERS printed on the beige barrel awnings (photo 26)."""
+    _bg(im, x0, y0, w, h, '#e6d6b4', '#d9c49c')
+    _put(im, _line([('JEWELLERS', '#5a3820')], _font(SERIF_B, 120), track=.16), _box(x0, y0, w, h, .06, .16, .88, .68))
+    _grain(im, x0, y0, w, h, 521, 1.6)
+
+
+def calle_anzuelo(im, x0, y0, w, h):
+    """Street-name plaque: dark blue lettering in a blue frame on a cream tile."""
+    d = _bg(im, x0, y0, w, h, '#f3eee2'); m = int(h * .08)
+    d.rectangle([x0 + m, y0 + m, x0 + w - m - 1, y0 + h - m - 1], outline=_c('#1f3f78'), width=max(3, int(h * .05)))
+    _put(im, _line([('CALLE', '#1f3f78')], _font(SANS_B, 60), track=.2), _box(x0, y0, w, h, .2, .16, .6, .24))
+    _put(im, _line([('ANZUELO', '#1f3f78')], _font(SANS_B, 90)), _box(x0, y0, w, h, .12, .46, .76, .38))
+
+
+def menara(im, x0, y0, w, h):
+    """SHOPPING CENTER on an arc over La Menara, red letters on the cream stone band above the horseshoe arch (photo 27)."""
+    _bg(im, x0, y0, w, h, '#ecdfc6', '#e2d2b4')
+    _arc_text(im, 'SHOPPING CENTER', _font(SANS_B, 38), x0 + w / 2, y0 + h * .17 + w * .9, w * .9, '#b3211b', track=.12)
+    _put(im, _line([('La Menara', '#b3211b')], _font(SERIF_BI, 130)), _box(x0, y0, w, h, .14, .50, .72, .40))
+    _grain(im, x0, y0, w, h, 522, 1.6)
+
+
+def santa_ana(im, x0, y0, w, h):
+    """SANTA ANA restaurant board under the arcade (photo 29)."""
+    d = _bg(im, x0, y0, w, h, '#3a2a20'); m = int(h * .10)
+    d.rectangle([x0 + m, y0 + m, x0 + w - m - 1, y0 + h - m - 1], outline=_c('#c9a45c'), width=3)
+    _put(im, _line([('SANTA ANA', '#f2e6cc')], _font(SERIF_B, 110), track=.12), _box(x0, y0, w, h, .08, .2, .84, .6))
+    _grain(im, x0, y0, w, h, 523, 1.4)
+
+
+def sucre(im, x0, y0, w, h):
+    """sucré pastelería, chocolate letters on pale pink (photo 29)."""
+    _bg(im, x0, y0, w, h, '#f3d9dc')
+    _put(im, _line([('sucré', '#4a2a22')], _font(SERIF_BI, 130)), _box(x0, y0, w, h, .1, .06, .8, .58))
+    _put(im, _line([('pastelería', '#7a4a3a')], _font(SANS, 70), track=.1), _box(x0, y0, w, h, .16, .68, .68, .24))
+    _grain(im, x0, y0, w, h, 524, 1.2)
+
+
+def komodo(im, x0, y0, w, h):
+    """KOMODO in wide dark letters on the white pergola beam (photo 27)."""
+    _bg(im, x0, y0, w, h, '#f6f4ef')
+    _put(im, _line([('KOMODO', '#26282b')], _font(SANS_B, 120), track=.32), _box(x0, y0, w, h, .1, .2, .8, .6))
+    _grain(im, x0, y0, w, h, 525, 1.2)
+
+
+def pizzeria(im, x0, y0, w, h):
+    """PIZZERIA in white on the orange corner building (photo 26)."""
+    _bg(im, x0, y0, w, h, '#d8682c', '#cc5d24')
+    _put(im, _line([('PIZZERIA', '#fff8ec')], _font(SANS_B, 130), stroke=3, stroke_fill='#7a2c10', track=.08), _box(x0, y0, w, h, .07, .16, .86, .68))
+    _grain(im, x0, y0, w, h, 526, 1.4)
+
+
+def citrus(im, x0, y0, w, h):
+    """Citrus pole sign (photo 26): an orange slice drawn as circles and spokes, the name, the motto."""
+    d = _bg(im, x0, y0, w, h, '#f7f3e8'); r = w * .17; cx, cy = x0 + w / 2, y0 + h * .25
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=_c('#f0a020')); d.ellipse([cx - r * .82, cy - r * .82, cx + r * .82, cy + r * .82], fill=_c('#ffd36a'))
+    for k in range(8):
+        a = k * math.pi / 4; d.line([(cx, cy), (cx + math.cos(a) * r * .80, cy + math.sin(a) * r * .80)], fill=_c('#f0a020'), width=4)
+    _put(im, _line([('Citrus', '#2f6b2e')], _font(SERIF_BI, 120)), _box(x0, y0, w, h, .08, .48, .84, .26))
+    _put(im, _line([('comer. beber. disfrutar', '#5a5a52')], _font(SANS, 50)), _box(x0, y0, w, h, .06, .78, .88, .12))
+
+
+def la_mamma(im, x0, y0, w, h):
+    """Grill La Mamma, pizza & pasta: tall red banner on a pole (photos 28, 30)."""
+    d = _bg(im, x0, y0, w, h, '#b31f24')
+    _put(im, _line([('GRILL', '#f6e7c8')], _font(SANS_B, 60), track=.2), _box(x0, y0, w, h, .14, .05, .72, .09))
+    _put(im, _line([('La', '#ffffff')], _font(SERIF_BI, 110)), _box(x0, y0, w, h, .2, .18, .6, .14))
+    _put(im, _line([('Mamma', '#ffffff')], _font(SERIF_BI, 110)), _box(x0, y0, w, h, .06, .33, .88, .16))
+    _put(im, _line([('pizza &', '#f6e7c8')], _font(SANS_B, 60)), _box(x0, y0, w, h, .12, .58, .76, .09))
+    _put(im, _line([('pasta', '#f6e7c8')], _font(SANS_B, 60)), _box(x0, y0, w, h, .16, .69, .68, .09))
+    for k, col in enumerate(('#2f8a3e', '#f4f1ea', '#b31f24')):
+        d.rectangle([x0 + int(w * k / 3), y0 + int(h * .86), x0 + int(w * (k + 1) / 3) - 1, y0 + int(h * .93)], fill=_c(col))
+    _grain(im, x0, y0, w, h, 527, 1.4)
+
+
+
+def menara_clock(im, x0, y0, w, h):
+    """Clock dial of La Menara's tower on the tower's cream render: dark rim, white dial, ticks, hands at ten past ten."""
+    from PIL import ImageDraw
+    d = _bg(im, x0, y0, w, h, '#efe3c8'); cx, cy = x0 + w / 2, y0 + h / 2; r = min(w, h) * .44
+    d.ellipse([cx - r - 7, cy - r - 7, cx + r + 7, cy + r + 7], fill=_c('#3a342c'))
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=_c('#f7f4ec'), outline=_c('#2a2826'), width=3)
+    for k in range(60):
+        a = math.radians(k * 6 - 90); r0 = r * (.74 if k % 5 == 0 else .84)
+        d.line([(cx + math.cos(a) * r0, cy + math.sin(a) * r0), (cx + math.cos(a) * r * .9, cy + math.sin(a) * r * .9)],
+               fill=_c('#2a2826'), width=5 if k % 5 == 0 else 2)
+    for ang, L, wd in ((-30, .48, 9), (60, .70, 6)):
+        a = math.radians(ang - 90); d.line([(cx, cy), (cx + math.cos(a) * r * L, cy + math.sin(a) * r * L)], fill=_c('#1e1c1a'), width=wd)
+    d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=_c('#1e1c1a'))
+
+
 SIGNS = {
     'mantra':        (mantra,        (0,    0,    1024, 384)),
     'gorilla_info':  (gorilla_info,  (1032, 0,    192,  384)),
@@ -418,6 +541,18 @@ SIGNS = {
     'helados':       (helados,       (520,  1744, 160,  240)),
     'menu_cantante': (menu_cantante, (0,    1816, 160,  232)),
     'marina_carta':  (marina_carta,  (168,  1816, 288,  192)),
+    # 11/12 sera: supermercato e C. Anzuelo (spazi liberi rimasti, nessun rettangolo vecchio spostato)
+    'hiperdino_logo': (hiperdino_logo, (1600, 656,  448,  240)),
+    'jewellers':      (jewellers,      (1040, 1280, 512,  96)),
+    'santa_ana':      (santa_ana,      (1040, 1384, 512,  112)),
+    'menara':         (menara,         (1560, 1280, 488,  216)),
+    'sucre':          (sucre,          (784,  1376, 248,  128)),
+    'komodo':         (komodo,         (688,  1808, 512,  112)),
+    'pizzeria':       (pizzeria,       (688,  1928, 512,  112)),
+    'citrus':         (citrus,         (1208, 1808, 256,  232)),
+    'la_mamma':       (la_mamma,       (1472, 1808, 112,  232)),
+    'calle_anzuelo':  (calle_anzuelo,  (1592, 1808, 160,  104)),
+    'menara_clock':   (menara_clock,   (1808, 1512, 240,  240)),
 }
 
 

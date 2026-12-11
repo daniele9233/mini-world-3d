@@ -64,7 +64,8 @@ def test_ficus_potati(p6):
 
 def test_insegne_ale_hop(geo):
     RC = signs_carmen.rects()
-    assert sign_faces(geo, RC['alehop']).sum() >= 2 and sign_faces(geo, RC['alehop_blade']).sum() >= 1
+    # dall'11/12 sera il lato nord di Ale-Hop e' contro il supermercato (non c'e' piu' la strada): resta l'insegna sull'avenida
+    assert sign_faces(geo, RC['alehop']).sum() >= 1 and sign_faces(geo, RC['alehop_blade']).sum() >= 1
     assert sign_faces(geo, RC['alehop_cow']).sum() == 2
 
 

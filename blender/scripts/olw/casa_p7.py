@@ -9,7 +9,7 @@ import math
 import numpy as np
 from .core import *
 from . import sposta as SP, props_canarie as PC, plants_canarie as PLC, geranio_p7 as GP7, carmen_p6 as CP6, tapas_p5 as TP5
-from . import roma_vehicles as RV, cantiere_p7 as CN
+from . import roma_vehicles as RV, cantiere_p7 as CN, anzuelo_p7 as AN
 from .props_util import rng_, rbox, rod, revolve, light
 from .lungomare import h_analytic, col_box, add_plant, put_prop
 from .nord_p8 import casa, stile, win, porta, bottega, lati, WH, SAND, BROWN
@@ -33,7 +33,11 @@ KERB = [('y', 4.95, XW, -22.8), ('y', 9.35, XW, -58.4), ('y', 9.35, -55.4, -50.5
         ('y', 31.65, XW, -50.5), ('y', 31.65, -46.5, -24.9), ('y', 35.25, XW, -21.3)]
 PARK = (XW, -50.5, 10.95, 30.35)        # dirt parking; the fence at x = -51.5, the bollards on its street edge
 X_FENCE = -51.5
-VIETTA = (-45.0, -31.6, 20.35, 23.3)    # the house's alley, from C. Geraneo to the building that closes it
+VIETTA = (-45.0, -29.4, 20.35, 23.3)    # the house's alley, from C. Geraneo to the building that closes it
+CORTILE = (-37.1, -32.1, 15.6, 20.35)   # the parking court off the alley (blue line of Daniele's map, 11/12 evening)
+CASA = (-31.9, -26.3)                   # x of their own building, at the end of the alley on the right (yellow line)
+PORTONE_PRIMO, PORTONE_CASA = -39.6, -30.6   # x of the two doors up three steps (green and yellow lines)
+GRADINI_Z = .51                         # their threshold: three steps of 0.17 m
 GREY_PAL = [hexc(c) for c in ('#bdb8ae', '#b3aea4', '#c5c0b6', '#aaa59b', '#c1bcb2')]
 WALL_C = hexc('#f2efe8', .04); COP_C = hexc('#d8d2c8', .14); LAVA_C = hexc('#55504b', .20); TERRA_C = hexc('#c8693a', .12)
 CARS = [('#e9e9e5', 'suv'), ('#babdc0', 'hatch'), ('#2a2d31', 'sedan'), ('#8e2b26', 'hatch'), ('#d8d6d0', 'suv'),
@@ -58,7 +62,7 @@ def _house_group(hfn):
         if max(e[0], e[1]) > 12 and min(e[0], e[1]) < .6 and V[:, 2].max() < .8: continue   # the long low back wall: made new below
         SP._append(g2, V, F, UV, M, Tt)
     d.g = g2
-    d.col = [dict(c, name='hull_stone_p7_casa' if c['name'].startswith('hull_stone_p7_casa') else c['name'])
+    d.col = [dict(c, name='hull_stone_p7_primo' if c['name'].startswith('hull_stone_p7_casa') else c['name'])
              for c in d.col if not c['name'].startswith('col_') and 'muretto_sud' not in c['name']]
     d.spots = {}
     return d
@@ -175,43 +179,50 @@ def _divieto(g, sk, x, y, h=2.35):
 
 
 def _case_isolato(sk, rng):
-    """The block between the house and C. J. S. Elcano: five buildings around the alley, 0.2 m apart."""
-    BLU, BLU_D = PC.BLUE, PC.BLUE_D
+    """The block between the house's alley and C. Palangre / C. J. S. Elcano (Daniele's map, 11/12 evening): their own building
+    at the end of the alley on the right (door up three steps), the narrow corner building that closes the alley, the yellow
+    building on its north side. La Menara and the beige arcade building on C. Anzuelo are in anzuelo_p7."""
+    BLU, BLU_D = PC.BLUE, PC.BLUE_D; VERDE, VERDE_D = hexc('#2f6a4f', .12), hexc('#24513d', .10)
     W = lambda x, z, w=1.0, h=1.2, lit=.3, **k: dict(t='win', x=x, w=w, h=h, z=z, sw=.14, lit=lit, **k)
-    vent = lambda x: dict(t='vent', x=x, w=.86, h=.62, z=.16, trim=BLU)
-    # south-west: beige, on C. Anzuelo
-    P_ = [(-37.2, 10.75), (-31.8, 10.75), (-31.8, 15.4), (-37.2, 15.4)]; S = lati(P_)
-    fac = {0: [porta(1.0, BROWN), W(2.75, 1.05), W(4.45, 1.05, lit=.22), dict(t='bal', x=1.35, z=3.36, w=1.06, h=2.2)]
-              + win(S[0], (4.38,), every=2.4, skip=((0, 0),)) + win(S[0], (7.42,), every=2.4), 1: [], 2: [], 3: []}
-    casa(sk, rng, 'anzuelo_beige', P_, 3, stile(SAND, BROWN, BROWN, rollo=True), fac, 81, tag='p7')
-    # north-west: white, two floors, red plinth band, door on the alley
-    P_ = [(-37.2, 15.6), (-31.8, 15.6), (-31.8, 20.35), (-37.2, 20.35)]; S = lati(P_)
-    fac = {0: [], 1: [], 3: [], 2: [W(1.5, 1.05), porta(3.9, BLU_D)] + win(S[2], (4.30,), every=2.4)}
-    casa(sk, rng, 'vietta_bianca', P_, 2, stile(WH, hexc('#9c4a34', .14), BLU), fac, 82, tag='p7')
-    # south-east corner (photo 12): white, tall dark tiled plinth with blue vent grilles, door on C. J. S. Elcano
-    P_ = [(-31.6, 10.75), (-26.3, 10.75), (-26.3, 15.4), (-31.6, 15.4)]; S = lati(P_)
-    fac = {0: [vent(1.2), vent(2.65), vent(4.1), W(2.65, 1.95, w=1.1, h=1.0, lit=.26)] + win(S[0], (4.38, 7.42), every=2.4),
-           1: [porta(2.4, BLU_D), vent(.9), vent(3.9)] + win(S[1], (4.38, 7.42), every=2.4), 2: [], 3: []}
-    casa(sk, rng, 'anzuelo_zoccolo', P_, 3, dict(stile(WH, BLU, BLU, zocalo='lava'), plinth=1.72), fac, 83, tag='p7')
-    # east: ochre, closes the alley (door and windows at its end), front on C. J. S. Elcano
-    P_ = [(-31.6, 15.6), (-26.3, 15.6), (-26.3, 23.35), (-31.6, 23.35)]; S = lati(P_)
-    fac = {0: [], 2: [],
-           1: [W(1.6, 1.05), porta(3.9, BROWN), W(6.2, 1.05, lit=.24), dict(t='bal', x=S[1] / 2, z=3.36, w=1.06, h=2.2)]
-              + win(S[1], (4.38,), every=2.5, skip=((1, 0),)) + win(S[1], (7.42,), every=2.5),
-           3: [porta(1.55, BROWN), W(1.55, 4.38, w=.9, lit=.36), W(1.55, 7.42, w=.9)]}
-    casa(sk, rng, 'vietta_fondo', P_, 3, stile(hexc('#d8ae68', .12), BROWN, BROWN, rollo=True), fac, 84, tag='p7')
+    # theirs (yellow line of the map): white with green woodwork; on the alley only its last 2.5 m show, door up three steps
+    P_ = [(CASA[0], CORTILE[2]), (CASA[1], CORTILE[2]), (CASA[1], VIETTA[2]), (CASA[0], VIETTA[2])]; S = lati(P_)
+    fac = {0: [],
+           1: [W(1.3, 1.05, grate=True, lit=.26), W(3.45, 1.05, grate=True), dict(t='bal', x=S[1] / 2, z=3.36, w=1.06, h=2.2)]
+              + win(S[1], (7.42,), every=2.2),
+           2: [dict(t='door', x=CASA[1] - PORTONE_CASA, w=1.1, h=2.24, z=GRADINI_Z, sur='plaster', trim=VERDE_D),
+               W(CASA[1] - PORTONE_CASA, 4.38, w=.9, lit=.42), W(CASA[1] - PORTONE_CASA, 7.42, w=.9)],
+           3: [W(1.3, 1.05, grate=True), W(3.5, 1.05, grate=True, lit=.24)] + win(S[3], (4.38, 7.42), every=2.2)}
+    casa(sk, rng, 'casa', P_, 3, stile(WH, VERDE, VERDE_D), fac, 84, tag='p7')
     # north: yellow, roller blinds on C. Palangre, small windows on the alley
-    P_ = [(-35.0, 23.55), (-30.6, 23.55), (-30.6, 30.35), (-35.0, 30.35)]; S = lati(P_)
-    fac = {0: [W(1.6, 1.3, w=.8, h=1.0, lit=.2, grate=True), dict(t='small', x=1.6, w=.62, h=.8, z=4.6, sw=.12, lit=.3),
-               dict(t='small', x=1.6, w=.62, h=.8, z=7.65, sw=.12, lit=.34)], 1: [], 3: [],
-           2: [porta(1.0, BROWN), W(3.1, 1.05, w=1.1)] + win(S[2], (4.38, 7.42), every=2.2, box=True)}
+    P_ = [(-35.0, 23.55), (-29.6, 23.55), (-29.6, 30.35), (-35.0, 30.35)]; S = lati(P_)
+    fac = {0: [W(1.6, 1.3, w=.8, h=1.0, lit=.2, grate=True), W(4.0, 1.3, w=.8, h=1.0, lit=.26, grate=True)]
+              + [dict(t='small', x=x, w=.62, h=.8, z=z, sw=.12, lit=.3) for x in (1.6, 4.0) for z in (4.6, 7.65)], 1: [], 3: [],
+           2: [porta(1.0, BROWN), W(3.1, 1.05, w=1.1), W(4.6, 1.05, w=.9)] + win(S[2], (4.38, 7.42), every=2.2, box=True)}
     casa(sk, rng, 'palangre_gialla', P_, 3, stile(hexc('#e9cf78', .12), BROWN, BROWN, rollo=True), fac, 85, tag='p7')
-    # north-east corner: white with blue windows, glass shop on both streets
-    P_ = [(-30.4, 23.55), (-26.3, 23.55), (-26.3, 30.35), (-30.4, 30.35)]; S = lati(P_)
-    fac = {0: [], 3: [],
-           1: [porta(.95, BLU_D), bottega(S[1], 'p7_bottega_elcano', bays=3, w=4.4, x=4.35)] + win(S[1], (4.38, 7.42), every=2.4),
-           2: [bottega(S[2], 'p7_bottega_palangre', bays=2, w=2.9, x=1.75)] + win(S[2], (4.38, 7.42), every=2.2)}
+    # east: the narrow white corner building that closes the alley (door and windows at its end), glass shops on both streets
+    P_ = [(VIETTA[1], 20.55), (-26.3, 20.55), (-26.3, 30.35), (VIETTA[1], 30.35)]; S = lati(P_)
+    yd = S[3] - (21.85 - 20.55)                          # side 3 runs south from y = 30.35: the door faces the alley's axis
+    fac = {0: [],
+           1: [W(1.5, 1.05, lit=.28), porta(3.95, BLU_D), bottega(S[1], 'p7_bottega_elcano', bays=3, w=4.4, x=7.35)] + win(S[1], (4.38, 7.42), every=2.4),
+           2: [bottega(S[2], 'p7_bottega_palangre', bays=2, w=2.2, x=S[2] / 2)] + win(S[2], (4.38, 7.42), every=2.2),
+           3: [porta(yd, BLU_D), dict(t='small', x=yd + .85, w=.6, h=.8, z=1.3, sw=.12, lit=.3), W(yd, 4.38, w=.9, lit=.4), W(yd, 7.42, w=.9)]}
     casa(sk, rng, 'angolo_elcano', P_, 3, stile(WH, BLU, BLU), fac, 86, tag='p7')
+
+
+def _cortile(g, sk, rng):
+    """The little parking court off the alley (blue line of the map): concrete tiles, a white line, wheel stops, two cars."""
+    x0, x1, y0, y1 = -37.38, CASA[0] - .02, 15.42, VIETTA[2]
+    pal = [hexc(c) for c in ('#b9b6af', '#b1aea7', '#c0bdb6', '#aca9a2')]
+    g.merge(CP6._bevel_tiles(x0, x1, y0, y1, sx=.62, sy=.62, rng=rng, pal=pal, z_fn=lambda x, y: np.zeros_like(x, float), mat='SLABS',
+                             mortar_hex='#7d7a75'))
+    col_box(sk, 'col_stone_p7_cortile', ((x0 + x1) / 2, (y0 + y1) / 2, -.12), (x1 - x0, y1 - y0, .24))
+    xm = (x0 + x1) / 2; white = hexc('#eceae2', .20)
+    g.merge(rbox(.10, 4.1, .006, .002, 'STONE', white, (xm, (y0 + y1) / 2 + .2, .031)))
+    for i, (cx, hx, kind) in enumerate(((xm - 1.25, '#c9c7c0', 'hatch'), (xm + 1.25, '#24415f', 'suv'))):
+        g.merge(rbox(1.3, .16, .11, .010, 'STONE', hexc('#a9a59d', .2), (cx, y0 + .55, .055)))
+        a = math.radians(-90.0 + rng.uniform(-2.5, 2.5)); cy = (y0 + y1) / 2 + .2 + rng.uniform(-.06, .06)
+        g.merge(RV.roman_car(body_hex=hx, kind=kind, seed=880 + i), T(cx, cy, .016) @ Rz(a))
+        col_box(sk, f'hull_metal_p7_auto_cortile_nocam_{i}', (cx, cy, .016 + .725), (4.15, 1.85, 1.45), a)
 
 
 def build(hfn=None, seed=77):
@@ -234,7 +245,7 @@ def build(hfn=None, seed=77):
         col_box(sk, f'col_stone_p7_strada_{k}', ((x0 + x1) / 2, (y0 + y1) / 2, -.12), (x1 - x0, y1 - y0, .24))
 
     # ------------------------------------------------ 2. WALLS: C. ANZUELO'S LATTICE WALL, THE PARAPET OVER THE COAST
-    _muro_celosia(g, sk, -60.0, -22.8, 4.55, hfn, rng)
+    _muro_celosia(g, sk, -60.0, -41.3, 4.55, hfn, rng)     # east of it: La Mamma, Komodo, the pizzeria (anzuelo_p7)
     _contenimento(g, sk, 'costa_w', (-60.0, 4.41), (-60.0, 37.03), .95, hfn, (-1, 0))
     _contenimento(g, sk, 'costa_n', (-60.0, 36.89), (-54.9, 36.89), .95, hfn, (0, 1))
 
@@ -260,8 +271,13 @@ def build(hfn=None, seed=77):
 
     # ------------------------------------------------ 4. THE BLOCK: FIVE BUILDINGS AROUND THE LONGER ALLEY
     _case_isolato(sk, rng)
+    _cortile(g, sk, rng)
     _muretto(g, sk, 'vietta_n', (-36.65, 23.4), (-35.05, 23.4), 2.45, t=.3)   # closes the gap between the curved wall and the yellow building
-    _lanterna_muro(g, sk, -34.4, 20.35, 2.85, 1)
+    AN.scalini(g, sk, 'primo', PORTONE_PRIMO, 20.45 + .90, 1.70)              # the first building's door (green line)
+    AN.scalini(g, sk, 'casa', PORTONE_CASA, VIETTA[2] + .02 + .90, 1.70)      # their door (yellow line)
+    _lanterna_muro(g, sk, -29.72, VIETTA[2], 3.05, 1)
+    _lanterna_muro(g, sk, -33.0, 23.55, 2.85, -1)
+    AN.build(sk, rng_(83), farol=_farol)                                       # C. Anzuelo's shops from the photos
 
     # ------------------------------------------------ 5. THE BUILDING SITE ON C. PALANGRE, THE HOUSE NORTH OF IT, THE PALM GARDEN
     CN.build(sk, rng_(97))
@@ -280,7 +296,7 @@ def build(hfn=None, seed=77):
         col_box(sk, f'hull_wood_p7_panchina_q{k}', (-51.9, by_, .45), (1.68, .64, .90), math.radians(-90.0))
 
     # ------------------------------------------------ 6. LAMPS AND SIGNS
-    for k, (lx, ly) in enumerate(((-53.0, 9.62), (-41.5, 9.62), (-28.8, 9.62), (-25.2, 14.5), (-25.2, 26.0), (-21.05, 22.6))):
+    for k, (lx, ly) in enumerate(((-53.0, 9.62), (-41.5, 9.62), (-26.85, 9.62), (-25.2, 14.5), (-25.2, 26.0), (-21.05, 22.6))):
         put_prop(sk, _farol(seed=770 + k), T(lx, ly, .004), 'lamp')
         col_box(sk, f'hull_iron_p7_lampione_nocam_f{k}', (lx, ly, 2.0), (.3, .3, 4.0))
     for k, (lx, ly) in enumerate(((-57.0, 35.6), (-41.0, 35.6), (-29.0, 35.6), (-49.6, 54.0))):
@@ -288,5 +304,5 @@ def build(hfn=None, seed=77):
         col_box(sk, f'hull_iron_p7_lampione_nocam_a{k}', (lx, ly, 2.0), (.32, .32, 4.0))
     _divieto(g, sk, -23.2, 4.84)
 
-    sk.spots['p7_casa'] = np.array([-45.9, 21.8, 0.0]); sk.spots['p7_anzuelo'] = np.array([-24.5, 6.7, 0.0])
+    sk.spots['p7_casa'] = np.array([PORTONE_CASA, 21.9, 0.0]); sk.spots['p7_anzuelo'] = np.array([-24.5, 6.7, 0.0])
     return sk

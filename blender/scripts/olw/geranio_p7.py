@@ -178,7 +178,8 @@ def _casa_loro(g, sk, x0, x1, y0, y1, rng):
     # 3. EAST GABLE WALL FACING THE PEDESTRIAN PASSAGE (x = x1, facing +X, Photos 1, 2, 3!)
     # Warm sandy-peach lower dado band (z = 0..2.15 m) topped by slim rustic brown-brick trim stripe (Photo 1 right!)
     g.merge(rbox(.08, D_ + .04, 2.15, .010, 'WHITEWASH', PEACH, (x1 + .02, YM, 1.075), sub=(1, 6, 2)))
-    g.merge(rbox(.11, D_ + .06, .16, .008, 'BRICK', BRICK_C, (x1 + .03, YM, 2.18), sub=(1, 6, 1)))
+    for b0, b1 in ((y0 - .03, 10.6 - .70), (10.6 + .70, y1 + .03)):      # the band stops at the raised door (11/12 evening)
+        g.merge(rbox(.11, b1 - b0, .16, .008, 'BRICK', BRICK_C, (x1 + .03, (b0 + b1) / 2, 2.18), sub=(1, max(1, int((b1 - b0) / 1.3)), 1)))
     # SIGNATURE VERTICAL BRICK-FRAMED DIAMOND MOTIF (3 losanghe stacked forward at y = 13.0 so visible from Calle Geranio & passage!)
     _brick_diamond_motif(g, x1, 13.05, (3.65, 6.05, 8.20), rng)
     # STEPPED RUSTIC BRICK & RED TERRACOTTA-TILE UTILITY NICHE right at the front passage corner (Photo 1 right!)
@@ -193,12 +194,19 @@ def _casa_loro(g, sk, x0, x1, y0, y1, rng):
     g.merge(rbox(.46, .62, 1.12, .014, 'BRICK', BRICK_C, (nx0, y1 - .32, .56)))
     g.merge(rbox(.56, .68, .12, .010, 'ROOF', TILE_C, (0, 0, 0)), T(nx0 + .03, y1 - .32, 1.18) @ Ry(.28))
     # Cozy warm passage entry door + glowing porch sconce halfway down the passage (x = x1, y = 11.4)
-    g.merge(rbox(.12, 1.16, 2.26, .010, 'WOOD', hexc('#4a301e', .22), (x1 + .02, 10.6, 1.13)))
-    g.merge(rbox(.06, .84, .88, .004, 'GLASS', hexc('#f4c47a', .18), (x1 + .075, 10.6, 1.56)))
-    put_prop(sk, PC.coastal_sconce(73, power=.88), T(x1 + .08, 12.2, 2.65) @ Rz(math.pi / 2), 'facade')
-    sk.lights.append(light((x1 + .95, 11.2, 2.35), 26.0, (1.0, .78, .48), .16))
+    # 11/12 evening (Daniele's map): the door is up three steps (they are built by casa_p7), so it sits DOOR_Z higher
+    g.merge(rbox(.12, 1.16, 2.26, .010, 'WOOD', hexc('#4a301e', .22), (x1 + .02, 10.6, 1.13 + DOOR_Z)))
+    g.merge(rbox(.06, .84, .88, .004, 'GLASS', hexc('#f4c47a', .18), (x1 + .075, 10.6, 1.56 + DOOR_Z)))
+    put_prop(sk, PC.coastal_sconce(73, power=.88), T(x1 + .08, 12.2, 2.65 + DOOR_Z) @ Rz(math.pi / 2), 'facade')
+    g.merge(rbox(.13, 1.44, .16, .008, 'BRICK', BRICK_C, (x1 + .035, 10.6, 2.26 + DOOR_Z + .10)))     # brick lintel over the door
+    for jy in (10.6 - .66, 10.6 + .66):                                                          # brick jambs
+        g.merge(rbox(.12, .12, 2.26 + .02, .006, 'BRICK', BRICK_C, (x1 + .03, jy, DOOR_Z + 1.13), sub=(1, 1, 3)))
+    sk.lights.append(light((x1 + .95, 11.2, 2.35 + DOOR_Z), 26.0, (1.0, .78, .48), .16))
     # Clean collider for Casa Loro + front balconies
     col_box(sk, 'hull_stone_p7_casa', (XM, YM + .35, H * .5), (W_ + .35, D_ + .95, H + .4))
+
+DOOR_Z = .51      # threshold of the passage door, three steps of 0.17 m up from the alley
+
 
 def build(hfn=None, seed=77):
     """Returns the Sink for P7 (Calle Geranio & Casa Loro + west Corralejo neighborhood) in local Corralejo coords."""

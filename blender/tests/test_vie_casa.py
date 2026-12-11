@@ -13,7 +13,10 @@ GERANEO = (-50.5, -46.5, 9.35, 31.65)
 PALANGRE = (-59.7, -24.9, 31.65, 35.25)
 ELCANO = (-24.9, -21.3, 9.35, 35.25)
 PARCHEGGIO = (-60.0, -50.85, 10.95, 30.35)
-VIETTA = (-45.0, -31.8, 20.45, 23.15)     # dal marciapiede di Geraneo al palazzo che la chiude
+VIETTA = (-45.0, -29.6, 20.45, 23.15)     # dal marciapiede di Geraneo al palazzo che la chiude
+CORTILE = (-37.1, -32.1, 15.6, 20.35)     # il parcheggio della vietta, a destra (linea blu della mappa dell'11/12 sera)
+PORTONI = {'primo': -39.5, 'casa': -30.6}  # portoni con 3 gradini: il primo palazzo (linea verde), il loro (linea gialla)
+INSEGNE_ANZUELO = ('jewellers', 'calle_anzuelo', 'menara', 'sucre', 'santa_ana', 'komodo', 'citrus', 'pizzeria', 'la_mamma')
 CANTIERE = (-55.0, -34.2, 36.6, 46.2)
 
 
@@ -101,8 +104,8 @@ def test_parcheggio_con_auto(p7):
 
 def test_parcheggio_di_fronte_casa(p7):
     b = {n: (lo, hi) for n, lo, hi in scatole(p7)}
-    lo, hi = b['hull_stone_p7_casa']
-    assert lo[0] > GERANEO[1] - .1 and lo[0] - GERANEO[1] < 1.7       # casa sul lato est di Geraneo
+    lo, hi = b['hull_stone_p7_primo']
+    assert lo[0] > GERANEO[1] - .1 and lo[0] - GERANEO[1] < 1.7       # la vietta di casa parte dal lato est di Geraneo
     assert PARCHEGGIO[1] < GERANEO[0] and PARCHEGGIO[2] < (VIETTA[2] + VIETTA[3]) / 2 < PARCHEGGIO[3]
 
 
@@ -142,3 +145,77 @@ def test_nessun_numero_civico():
     src = open(os.path.join(OLW, 'geranio_p7.py'), encoding='utf-8').read() + open(os.path.join(OLW, 'casa_p7.py'), encoding='utf-8').read()
     for s in ('N 2', 'N2', '_n2(', '_plaque_n', 'casa_n2'):
         assert s not in src, s
+
+
+# ---------------------------------------------------------------- 11/12 sera: la vietta con i portoni, il parcheggio, casa in fondo
+def test_casa_in_fondo_alla_vietta(p7):
+    b = {n: (lo, hi) for n, lo, hi in scatole(p7)}
+    lo, hi = b['hull_stone_p7_casa']
+    assert abs(hi[1] - VIETTA[2]) < .4 and lo[0] < VIETTA[1] - 1.5 and hi[0] > VIETTA[1]     # a destra, in fondo alla vietta
+    lo, hi = b['hull_stone_p7_primo']
+    assert abs(hi[1] - VIETTA[2]) < .4 and lo[0] < VIETTA[0] < hi[0]                         # il primo palazzo, all'ingresso
+
+
+def test_portoni_con_tre_gradini(p7):
+    for k, x in PORTONI.items():
+        g = sorted([(lo, hi) for n, lo, hi in scatole(p7, 'col_') if f'_gradino_{k}_' in n], key=lambda b: b[1][2])
+        assert len(g) == 3, k
+        assert all(abs((lo[0] + hi[0]) / 2 - x) < .35 for lo, hi in g), k
+        top = [hi[2] for lo, hi in g]
+        assert .10 < top[0] < top[1] < top[2] < .62, (k, top)
+        fuori = [hi[1] for lo, hi in g]                                # piu' alto il gradino, piu' vicino al muro a sud
+        assert fuori[0] > fuori[1] > fuori[2] > VIETTA[2] - .2, (k, fuori)
+        assert fuori[0] < VIETTA[3] - 1.2, (k, fuori)                  # la vietta resta percorribile
+
+
+def test_parcheggio_della_vietta_con_auto(p7):
+    auto = np.array([(lo + hi) / 2 for n, lo, hi in scatole(p7) if '_auto_' in n]).reshape(-1, 3)
+    assert 2 <= dentro(auto, *CORTILE).sum() <= 3
+    for name, lo, hi in scatole(p7, 'hull_stone_'):
+        if hi[2] - lo[2] < 1.2: continue
+        assert not (hi[0] > CORTILE[0] + .2 and lo[0] < CORTILE[1] - .2 and hi[1] > CORTILE[2] + .2 and lo[1] < CORTILE[3] - .2), name
+
+
+# ---------------------------------------------------------------- 11/12 sera: C. Anzuelo con i negozi delle foto
+def insegne(sk, rect):
+    """Centri delle facce SIGN_CARMEN del Sink che mostrano il rettangolo `rect` dell'atlante."""
+    V, F, UV, M, Tn = sk.g.arrays(); M = np.asarray(M); uvc = np.asarray(UV).mean(1)
+    idx = np.where((F[:, 3] >= 0)[:, None], F, np.c_[F[:, :3], F[:, :1]]); u0, v0, u1, v1 = rect
+    m = (M == 'SIGN_CARMEN') & (uvc[:, 0] > u0) & (uvc[:, 0] < u1) & (uvc[:, 1] > v0) & (uvc[:, 1] < v1)
+    return V[idx[m]].mean(1).reshape(-1, 3)
+
+
+def test_anzuelo_con_i_negozi_delle_foto(p6, p7):
+    from olw import signs_carmen as SC
+    R = SC.rects()
+    for k in INSEGNE_ANZUELO:
+        c = np.vstack([insegne(p6, R[k]), insegne(p7, R[k])])
+        assert dentro(c, -50.0, -10.0, -1.0, 17.5).sum() >= 1, k
+
+
+def test_menara_con_la_torre_dell_orologio(p7):
+    b = {n: (lo, hi) for n, lo, hi in scatole(p7)}
+    lo, hi = b['hull_stone_p7_menara_torre']
+    assert hi[2] > 12.5 and ELCANO[0] - 7.0 < lo[0] < ELCANO[0] and lo[1] < 14.0
+
+
+# ---------------------------------------------------------------- 11/12 sera: il supermercato accanto ad Ale-Hop, piu' largo
+def test_supermercato_accanto_ad_ale_hop(p6):
+    b = {n: (lo, hi) for n, lo, hi in scatole(p6)}
+    lo, hi = b['hull_stone_p6_supermercato']
+    assert lo[0] < 2.0 and lo[1] < 21.8 and hi[1] > 31.5 and hi[2] > 5.0
+    via = [lo for n, lo, hi in scatole(p6, 'col_') if 'via_mare' in n] + \
+          [np.asarray(c['pts'], float).reshape(-1, 3).min(0) for c in p6.col if 'via_mare' in c['name'] and c.get('kind') != 'hull']
+    assert via and all(v[0] > 9.5 for v in via)                          # nessuna strada tra Ale-Hop e il supermercato
+
+
+def test_logo_hiperdino_grande(p6):
+    from olw import signs_carmen as SC
+    V, F, UV, M, Tn = p6.g.arrays(); M = np.asarray(M); uvc = np.asarray(UV).mean(1)
+    idx = np.where((F[:, 3] >= 0)[:, None], F, np.c_[F[:, :3], F[:, :1]]); u0, v0, u1, v1 = SC.rects()['hiperdino_logo']
+    m = (M == 'SIGN_CARMEN') & (uvc[:, 0] > u0) & (uvc[:, 0] < u1) & (uvc[:, 1] > v0) & (uvc[:, 1] < v1)
+    P = V[idx[m]]
+    avenida = [p for p in P if p[:, 0].max() < 1.8]                     # grande sull'avenida, sopra l'ingresso
+    lato = [p for p in P if p[:, 0].min() > 9.5]                         # e sul lato della via al mare
+    assert len(avenida) >= 1 and min(np.ptp(p[:, 1]) for p in avenida) >= 2.0
+    assert len(lato) >= 1 and min(np.ptp(p[:, 1]) for p in lato) >= 1.4

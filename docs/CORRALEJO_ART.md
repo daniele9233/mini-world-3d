@@ -44,6 +44,15 @@ Dalla mappa colorata di Daniele e dalle foto di Street View (fuori dal repositor
 - **Isolato di casa**: palazzi canari di `nord_p8.casa` (beige, bianco con zoccolo rosso, bianco con zoccolo scuro e griglie blu, ocra, giallo con tapparelle, bianco con negozio di vetro all'angolo), 20 cm tra un palazzo e l'altro come in P6.
 - **Cantiere**: cemento grezzo, blocchi, ponteggi con reti verdi, guscio giallo con telo giallo sul tetto, gru arancione con la luce rossa in cima; nessun marchio né scritta (lo striscione è blu e vuoto).
 
+## Anzuelo, supermercato e vietta (11/12/2026 sera)
+
+Dalle foto di Daniele dell'11/12 sera (fuori dal repository).
+
+- **Supermercato HiperDino** attaccato ad Ale-Hop, senza strada in mezzo: bianco con fascia gialla e scritta rossa SUPERMARKET; logo con un dinosauro geometrico nostro (non copiato), «HiperDino» verde scuro e «Express» rosso; grande sull'avenida e sul vialetto della via al mare.
+- **C. Anzuelo, lato nord**: all'angolo dell'avenida la gioielleria con le tende a botte beige JEWELLERS e la targa CALLE ANZUELO; La Menara di pietra marrone (`BLOCKS`) con l'arco a ferro di cavallo in conci crema e rosso mattone dentro l'alfiz crema, l'insegna rossa e la torre dell'orologio crema con quattro quadranti e il tetto a piramide in due colori; il palazzo beige anni '70 col piano terra arancione dietro i portici di pietra lavica (sucré, Santa Ana) e i balconi spigolosi di pietra grigia.
+- **C. Anzuelo, lato sud** (sul pendio verso le dune, quindi terrazze con gradini): La Mamma con la terrazza dietro muretti di lava e bianchi con ringhiera bianca, cancello bianco e stendardi su pali; Komodo sotto la pergola bianca con gli stender di vestiti; la pizzeria arancione con ombrelloni bianchi e aloe nei vasi di cotto; il cartello Citrus su palo; palme e lampioni neri.
+- **Vietta di casa**: a destra il primo palazzo col portone su tre gradini di pietra (17 cm l'uno), poi il cortile con due auto, in fondo il loro palazzo bianco con infissi verdi, portone su tre gradini e lanterna; la vietta la chiude il palazzo bianco d'angolo. Le auto stanno solo nel parcheggio di Geraneo e nel cortile della vietta.
+
 ## Insegne
 
 Le insegne vere restano (decisione di Daniele del 3/12): si rifanno da codice con un font libero (`olw/signs.py`), mai prese dalle foto. I cartelloni con foto di persone vere diventano manifesti generici.
@@ -52,5 +61,5 @@ Le insegne vere restano (decisione di Daniele del 3/12): si rifanno da codice co
 
 - Non usare i riferimenti come texture né pubblicarli.
 - Non cambiare la piazza né i moduli condivisi in modo non compatibile (`town.py` e `arch.py` hanno solo aggiunte: tetto piano, calce che usa i colori dell'intonaco, chiavi facoltative dello stile canario, tapparelle).
-- Niente persone, palme o ombrelloni finché non si decide la porzione che li prevede.
-- Auto solo nel parcheggio davanti a casa (chiesto da Daniele l'11/12), mai per strada.
+- Niente persone. Palme e ombrelloni solo dove le foto li mostrano.
+- Auto solo nel parcheggio davanti a casa e nel cortile della vietta (chiesto da Daniele l'11/12), mai per strada.
