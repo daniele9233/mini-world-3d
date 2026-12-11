@@ -18,6 +18,22 @@ Stesso stile della piazza approvata (realismo stilizzato, luce cotta per vertice
 | Barca | piccola barca a remi bianca con bordo blu e fondo rosso scuro, tirata in secca | 04 |
 | Tetti | piani con parapetto, serbatoio dell'acqua, ringhierina a tubo | 03, 10 |
 
+## Case di tutto il paese (11/12/2026)
+
+Passaggio finale di coerenza col video (`olw/canario.py`): `canario(stile)` trasforma lo stile di una casa di `town.building` e tiene i suoi colori.
+
+| Elemento | Prima | Adesso |
+| --- | --- | --- |
+| Muri | intonaco scrostato (`PLASTER` con la maschera dello scrostato) | calce bianca pulita: `WHITEWASH` (calce stesa a mano) per le case vecchie del porto, `RENDER` (intonaco liscio) per i palazzi nuovi |
+| Cornici di finestre e porte, davanzali, fasce dei piani, archi | travertino (`STONE`) a conci | dipinte (`RENDER`), lisce, senza conci né chiave |
+| Spigoli | cantonali di pietra | niente cantonali |
+| Finestre | persiane alla toscana aperte | infissi blu o verdi; sui palazzi nuovi tapparelle di alluminio abbassate a metà (`arch.roller_blind`) |
+| Balconi | lastra di pietra con mensole, ringhiera di ferro bombata | lastra dipinta senza mensole, ringhiera dritta del colore degli infissi |
+| Zoccolo | pietra | dipinto (colore degli infissi smorzato) o di pietra lavica (`LAVA`) |
+| Gradino delle porte | pietra | pietra lavica |
+
+Le regole predefinite di `town.py` e `arch.py` restano quelle della piazza: le chiavi nuove sono facoltative e le passa solo Corralejo (`blender/tests/test_canario.py` lo controlla). Restano come sono, perché vengono dai riferimenti: la facciata di Tapas Oscar, la casa col balcone canario accanto, l'ulivo nel vaso bianco all'angolo Ale-Hop, i ficus potati dell'avenida.
+
 ## Insegne
 
 Le insegne vere restano (decisione di Daniele del 3/12): si rifanno da codice con un font libero (`olw/signs.py`), mai prese dalle foto. I cartelloni con foto di persone vere diventano manifesti generici.
@@ -25,5 +41,5 @@ Le insegne vere restano (decisione di Daniele del 3/12): si rifanno da codice co
 ## Cose da non fare
 
 - Non usare i riferimenti come texture né pubblicarli.
-- Non cambiare la piazza né i moduli condivisi in modo non compatibile (`town.py` ha solo aggiunte: tetto piano, calce che usa i colori dell'intonaco).
+- Non cambiare la piazza né i moduli condivisi in modo non compatibile (`town.py` e `arch.py` hanno solo aggiunte: tetto piano, calce che usa i colori dell'intonaco, chiavi facoltative dello stile canario, tapparelle).
 - Niente persone, palme o ombrelloni finché non si decide la porzione che li prevede.

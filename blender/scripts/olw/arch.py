@@ -133,7 +133,7 @@ def quoins(h, rng, tint, side=1, z0=0.0, mat='STONE'):
         g.merge(box(L, D, hh - .012, mat, jitter(rng, tint, .07, .012), .014), T(side * (L / 2 - .028), D / 2 - .028, z + hh / 2)); z += hh; i += 1
     return g
 
-def plinth(x0, x1, h, rng, tint, openings=(), mat='STONE', t=.05):
+def plinth(x0, x1, h, rng, tint, openings=(), mat='STONE', t=.05, grime=1.0):
     g = Geo(); spans = [(x0, x1)]
     for o in sorted(openings, key=lambda o: o['x0']):
         if o['z0'] > h * .6: continue
@@ -148,7 +148,7 @@ def plinth(x0, x1, h, rng, tint, openings=(), mat='STONE', t=.05):
         if b - a < .05: continue
         n = max(1, int(round((b - a) / 1.15))); e = np.linspace(a, b, n + 1); e[1:-1] += rng.uniform(-.09, .09, n - 1)
         for p, q in zip(e[:-1], e[1:]):
-            hh = h * rng.uniform(.985, 1.015); tn = np.tile(jitter(rng, tint, .06, .01), (24, 1)); gb = box(q - p - .006, .10 + t, hh, mat, WHITE, .014); gb.T[0] = tn.copy(); zz = gb.V[0][:, 2]; gb.T[0][:, 3] = np.clip(.75 - (zz + hh / 2) / hh * .6, .15, .8); g.merge(gb, T((p + q) / 2, -t + (.10 + t) / 2, hh / 2))
+            hh = h * rng.uniform(.985, 1.015); tn = np.tile(jitter(rng, tint, .06, .01), (24, 1)); gb = box(q - p - .006, .10 + t, hh, mat, WHITE, .014); gb.T[0] = tn.copy(); zz = gb.V[0][:, 2]; gb.T[0][:, 3] = np.clip(.75 - (zz + hh / 2) / hh * .6, .15, .8) * grime; g.merge(gb, T((p + q) / 2, -t + (.10 + t) / 2, hh / 2))
     return g
 
 def corbel(d, h, t, tint, rng):
@@ -157,13 +157,34 @@ def corbel(d, h, t, tint, rng):
     g = extrude(np.c_[k[:, 0] * d, k[:, 1] * h], t, 'STONE', jitter(rng, tint, .05, .01), bevel=.012); g.merge(lathe([(0, -t * .58), (h * .10, -t * .58), (h * .12, -t * .5), (h * .12, t * .5), (h * .10, t * .58), (0, t * .58)], 'STONE', tint, 14), T(d * .86, 0, h * .80) @ Rx(math.pi / 2))
     return Geo().merge(g, Rz(-math.pi / 2))
 
-def balcony(w, d, rng, tint=TRAV, rail='belly', rh=.98, corbels=2, slab='STONE'):
+def balcony(w, d, rng, tint=TRAV, rail='belly', rh=.98, corbels=2, slab='STONE', rail_t=None):
     """Origin: wall plane, centre, top of slab at z=0."""
     g = Geo(); sh = .13; prof = np.array([(-.02, 0), (.0, -.005), (.015, -.02), (.018, -.05), (.0, -.065), (-.01, -.085), (-.03, -.10), (-.035, -.13), (-.1, -.13), (-.1, 0)])[::-1]
     g.merge(box(w - .04, d - .02, sh, slab, jitter(rng, tint, .04, .01)), T(0, -d / 2 + .02, -sh / 2)); path = np.array([[-w / 2, 0, 0], [-w / 2, -d, 0], [w / 2, -d, 0], [w / 2, 0, 0]]); g.merge(sweep(prof, path, slab, jitter(rng, tint, .04, .01), caps=False))
     xs = np.linspace(-w / 2 + .22, w / 2 - .22, corbels)
     for x in xs: g.merge(corbel(d * .78, .36, .14, tint, rng), T(x, 0, -sh - .36))
-    g.merge(railing([(-w / 2 + .05, -.02), (-w / 2 + .05, -d + .06), (w / 2 - .05, -d + .06), (w / 2 - .05, -.02)], rh, rng, rail)); return g
+    g.merge(railing([(-w / 2 + .05, -.02), (-w / 2 + .05, -d + .06), (w / 2 - .05, -d + .06), (w / 2 - .05, -.02)], rh, rng, rail, tint=IRON if rail_t is None else rail_t)); return g
+
+def roller_blind(w, h, tint, rng, drop=None):
+    """Spanish persiana enrollable: aluminium slats let down from the top of the opening, a bottom bar and two side guides.
+    Origin: bottom centre of the opening, in the plane of the blind (the window frame is behind it, +y).
+    Light is baked per vertex, so no part enters another one (a closed-in vertex bakes black) and the curtain is one
+    corrugated sheet with columns across the width, so the shade of the reveal reaches its middle."""
+    mul = lambda c, k: tuple(v * k for v in c[:3]) + tuple(c[3:])
+    g = Geo(); drop = h * float(rng.choice([.12, .28, .45, .62, .9])) if drop is None else drop
+    drop = float(np.clip(drop, .03, h - .06)); n = max(2, min(30, int(round(drop / .052)))); sh = drop / n
+    gw, gx = .03, w / 2 - .0165                       # side guides, 1.5 mm inside the blind's width
+    wi = 2 * (gx - gw / 2) - .004                     # curtain and bar: 2 mm clear of each guide
+    xs = np.linspace(-wi / 2, wi / 2, max(2, int(math.ceil(wi / .24))) + 1)
+    zt = h - .003; prof = [(.006, zt)]; tp = [mul(tint, .86)]           # (y, z) from the top down: joint, front, front, joint
+    for i in range(n):
+        z0 = zt - i * sh; ti = jitter(rng, tint, .015, .004)
+        prof += [(-.007, z0 - .18 * sh), (-.007, z0 - .82 * sh), (.006, z0 - sh)]; tp += [ti, ti, mul(ti, .86)]
+    prof, tp = prof[::-1], np.array(tp[::-1], float)                     # bottom up: du x dv faces out (-y)
+    g.merge(grid(np.array([[(x, y, z) for y, z in prof] for x in xs]), 'PAINTMETAL', np.repeat(tp[None], len(xs), 0), 'arc'))
+    g.merge(box(wi, .026, .034, 'PAINTMETAL', mul(tint, .9), .006), T(0, -.001, zt - drop - .02))
+    for s in (-1, 1): g.merge(box(gw, .045, h - .008, 'PAINTMETAL', mul(tint, .93), .004), T(s * gx, .004, h / 2))
+    return g
 
 def railing(path, h, rng, style='belly', pitch=.105, tint=IRON):
     """Wrought-iron railing along a 2D polyline."""

@@ -38,6 +38,8 @@ assets/references/
 assets/textures/
 LaMangiaToia/
 strada.mp4
+# Reference videos (walking tours, drone): never published
+/*.mp4
 
 # Regenerable aircraft texture cache
 blender/cache/

@@ -58,7 +58,9 @@ describe.skipIf(!has)('exported world collision', () => {
   });
 
   for (const [x, y, heading, must] of [
-    [0, 70, Math.PI / 2, true],
+    // From (0, 56): since 10/12/2026 Corralejo's north front lies 22 m further out, along the circle from (0, 70);
+    // from 56 the lap crosses its harbour beach and the sea again, as it used to.
+    [0, 56, Math.PI / 2, true],
     [4.4, -16, Math.PI, false],
     [-2.6, 6, 0, false],
     [26, 0, Math.PI / 2, false],
@@ -121,5 +123,5 @@ describe.skipIf(!has)('exported world collision', () => {
     expect(stops.length).toBeLessThan(36);
     void localToWorld;
     void Vector3;
-  });
+  }, 20000); // 36 walks of 40 s, about 5 s with the bigger town
 });

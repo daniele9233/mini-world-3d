@@ -172,6 +172,57 @@ C_TAPAS = (4.0, 43.5)                                                           
 C_CLOCK = (-15.5, 6.0)                                                                   # clock tower at the roundabout
 C_HARBOUR = [(-44, 57), (-46, 66), (-38, 74), (-26, 76)]                                 # breakwater of the harbour (background)
 
+# ------------------------------------------------------------------ 10/12/2026: the town of Daniele's map (grows north)
+# Daniele's walk: home (Calle Geraneo) -> C. Palangre -> C. J. S. Elcano -> C. Anzuelo -> Av. del Carmen at the Ale-Hop corner;
+# then north up a longer Av. del Carmen to the plaza by the sea, or along the via al mare and the east lungomare.
+# The old north of the town (P4 north front with Fogalera, El Pescador, spiaggetta and old port; P5 Calle Iglesia with
+# Tapas Oscar; the P6 junction of Av. del Carmen with the sea) MOVES north by C_DY. Its builders keep authoring it in the
+# old coordinates (the *_AUTHOR constants); build_corralejo.py moves the geometry and warps their terrain queries.
+# The band C_CUT .. C_CUT + C_DY holds the new part of the avenida, the east lungomare and the blocks between (P8);
+# the home walk is P7. Everything below is the NEW layout (terrain, blockout, cameras).
+C_CUT, C_DY = 38.4, 22.0
+C_CUT_P5 = 32.20      # P5 moves from its Calle Iglesia curb (y 32.34) north; its south houses back the via al mare and stay
+C_HARBOUR_AUTHOR = list(C_HARBOUR)
+
+def moved(y):
+    """True where old authoring coordinates belong to the part that moves north."""
+    return np.asarray(y, float) > C_CUT
+
+def warp(P, whole=False):
+    """Old authoring points (n,2|3) -> new layout: +C_DY in y for the moving part (P5: from C_CUT_P5 when whole)."""
+    P = np.array(P, float); m = P[:, 1] > (C_CUT_P5 if whole else C_CUT); P[m, 1] += C_DY; return P
+
+def _n(pts): return [(x, y + C_DY) if y > C_CUT else (x, y) for x, y in pts]
+
+C_COAST = [(-26, -60), (-8, -63), (10, -60), (27, -54), (38, -44), (42, -30), (43, -14), (41, -2), (37, 6), (34, 14), (34, 24), (33, 34),
+           (32.5, 44), (32, 54), (31.5, 60)] + _n([(31, 43), (31, 50), (27, 53), (22, 52), (17, 54), (12, 58), (0, 60), (-14, 61), (-28, 60), (-40, 58),
+           (-50, 52), (-58, 40)]) + [(-61, 44), (-62, 22), (-62, 0), (-60, -22), (-54, -40), (-42, -54)]
+C_TOWN = [(-52, 4), (28, 4), (29.5, 20), (29, 34), (29, 45), (28.5, 56)] + _n([(27.5, 42), (24, 46.5), (14, 46.5), (10.5, 51.2), (0, 51.2), (-14, 51.2),
+          (-28, 51.2), (-40, 54.5), (-48, 48)]) + [(-55, 52), (-55, 34), (-57, 16)]
+C_PROMENADE = [(-28, 71.4), (0, 71.4), (10, 71.4), (14, 66), (24, 66), (27, 62), (27.2, 20), (26.5, 6)]
+C_COVE = ((-17.5, 56.0 + C_DY), 7.5)
+C_P3 = dict(x0=-25.0, x1=-10.0, front=46.4 + C_DY, wall=52.4 + C_DY, house=[(-13.0, 68.4), (-22.5, 68.4), (-22.5, 60.4), (-13.0, 60.4)])
+C_SPIAGGETTA = dict(C_SPIAGGETTA, wall=52.4 + C_DY)
+C_TAPAS = (4.0, 43.5 + C_DY)
+C_HARBOUR = [(x, y + C_DY) for x, y in C_HARBOUR_AUTHOR]
+C_ROADS = dict(C_ROADS, av_carmen=([(-6, 13), (-6, 72)], 7.0), calle_iglesia=([(-6, 58), (24, 58)], 6.0),
+               calle_anzuelo=([(-23, 6.7), (-45, 6.7)], 3.6), calle_elcano=([(-25.6, 6.7), (-25.6, 33.0)], 3.6),
+               calle_palangre=([(-25.6, 33.0), (-44.85, 33.0)], 3.6), calle_geraneo=([(-44.85, 33.0), (-44.85, 6.7)], 4.3))
+del C_ROADS['calle_geranio']
+# Built for real (the P0 grey blocks stay out): P2, P4 south, P6 south, the example; the moved north; P7 and P8 (new).
+C_BUILT = [
+    [(-62.0, -68.0), (46.0, -68.0), (46.0, 4.2), (1.0, 4.2), (1.0, 1.0), (-62.0, 1.0)],   # P2 dunes, FV-104, stone rings, west hills
+    [(-23.0, 1.0), (23.8, 1.0), (23.8, 10.8), (-23.0, 10.8)],                    # P6 roundabout + Paseo Sur
+    [(-23.0, 10.6), (-2.3, 10.6), (-2.3, 38.4), (-23.0, 38.4)],                  # P6 Av. del Carmen west
+    [(-2.5, 10.6), (16.5, 10.6), (16.5, 33.0), (-2.5, 33.0)],                    # P6 arcade, Ale-Hop, via al mare (example)
+    [(15.8, 5.2), (38.0, 5.2), (38.0, 38.4), (15.8, 38.4)],                      # P4 east promenade (stays)
+    [(-62.0, 1.0), (-23.0, 1.0), (-23.0, 60.4), (-62.0, 60.4)],                  # P7 the home walk (new)
+    [(-34.0, 38.4), (38.0, 38.4), (38.0, 60.4), (-34.0, 60.4)],                  # P8 the band: avenida, lungomare, blocks (new)
+    [(-2.5, 33.0), (16.5, 33.0), (16.5, 38.4), (-2.5, 38.4)],                    # P8 behind the via al mare (new)
+    [(-62.0, 59.5), (12.0, 59.5), (12.0, 103.0), (-62.0, 103.0)],                # moved: P4 north front, P3 Fogalera, old port, P6 junction
+    [(-2.4, 54.3), (38.0, 54.3), (38.0, 84.0), (-2.4, 84.0)],                    # moved: P5 Calle Iglesia & Tapas Oscar, P4 NE bend & La Lonja
+]
+
 # ------------------------------------------------------------------ links between the areas (pole chart)
 def _corr_chart(xy): return [tuple(p) for p in CORR.chart(xy)]
 def _res_entry(name): return tuple(RESERVED[name].chart([(0.0, -RES_HALF - RES_MARGIN)])[0])
@@ -198,6 +249,8 @@ ANCHORS = [dict(name='piazza', c=np.array([0, 0, 1.0]), core=40.0, fall=18.0, su
            _anchor('corralejo_paese', CORR, (-4, 30), 28.0, 34.0, (13.0, 258.0))]
 PIAZZA_LOCAL_SUN = (math.degrees(math.asin(PIAZZA_SUN[2])), math.degrees(math.atan2(PIAZZA_SUN[0], PIAZZA_SUN[1])) % 360)
 for n, f in RESERVED.items(): ANCHORS.append(_anchor(n, f, (0, 0), 22.0, 34.0, PIAZZA_LOCAL_SUN))
+# The moved north keeps the light it was approved with: the town sun carried north by C_DY with it, weighted around the moved part.
+_nord = _anchor('corralejo_nord', CORR, (-4, 30 + C_DY), 18.0, 22.0, (13.0, 258.0)); _nord['c'] = unit(CORR.to_planet([[-4.0, 78.0, 0.0]])[0]); ANCHORS.append(_nord)
 MIN_ELEV = 6.0          # the engine never lets the blended sun (or moon) go lower than this above the local horizon
 
 def weights(D):

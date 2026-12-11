@@ -31,8 +31,8 @@ def plaster_fn(base, H, W, damage=.25, base2=None, h2=0.0, seed=0, sills=(), str
     return fn
 
 # ------------------------------------------------------------------ surrounds
-def sur_rect(o, kind, tint, rng, sw=.15, t=.045):
-    g = Geo(); x0, x1, z0, z1 = o['x0'], o['x1'], o['z0'], o['z1']; w = x1 - x0; mat = 'STONE' if kind != 'plaster' else 'PLASTER'; j = lambda: jitter(rng, tint, .05, .01); by = .10
+def sur_rect(o, kind, tint, rng, sw=.15, t=.045, mat=None, sill_mat='STONE'):
+    g = Geo(); x0, x1, z0, z1 = o['x0'], o['x1'], o['z0'], o['z1']; w = x1 - x0; mat = mat or ('STONE' if kind != 'plaster' else 'PLASTER'); j = lambda: jitter(rng, tint, .05, .01); by = .10
     sillz = o.get('sill', True); zb = z0
     for s, x in ((-1, x0 - sw / 2), (1, x1 + sw / 2)): g.merge(box(sw, t + by, z1 - zb + .002, mat, j(), .010), T(x, -t + (t + by) / 2, (z1 + zb) / 2))
     g.merge(box(w + 2 * sw, t + by, sw, mat, j(), .010), T((x0 + x1) / 2, -t - .004 + (t + by) / 2, z1 + sw / 2))
@@ -40,22 +40,22 @@ def sur_rect(o, kind, tint, rng, sw=.15, t=.045):
     if kind == 'hood': g.merge(A.run_moulding(x0 - sw - .06, x1 + sw + .06, z1 + sw + .03, 'hood', 'STONE', j()))
     if kind == 'hood':
         for x in (x0 - sw / 2, x1 + sw / 2): g.merge(A.corbel(.10, .20, .11, tint, rng), T(x, -.02, z1 + sw - .16))
-    if sillz: g.merge(A.run_moulding(x0 - sw - .05, x1 + sw + .05, z0 - .075, 'sill', 'STONE', jitter(rng, tint, .04, .01), 1.25)); g.merge(box(w, .20, .03, 'STONE', j(), .004), T((x0 + x1) / 2, .08, z0 + .002))
+    if sillz: g.merge(A.run_moulding(x0 - sw - .05, x1 + sw + .05, z0 - .075, 'sill', sill_mat, jitter(rng, tint, .04, .01), 1.25)); g.merge(box(w, .20, .03, sill_mat, j(), .004), T((x0 + x1) / 2, .08, z0 + .002))
     return g
 
-def sur_arch(o, tint, rng, sw=.22, t=.06, voussoirs=True, key=True, z_imp=None):
+def sur_arch(o, tint, rng, sw=.22, t=.06, voussoirs=True, key=True, z_imp=None, mat='STONE'):
     """Stone arch: jamb blocks + wedge voussoirs + keystone."""
     g = Geo(); x0, x1, z0, z1, r = o['x0'], o['x1'], o['z0'], o['z1'], o['rise']; zs = z1 - r; by = .12; cx = (x0 + x1) / 2; hw = (x1 - x0) / 2; z = 0.0 if not o.get('sill') else z0; i = 0
     while z < zs - .02:
         hh = min(rng.uniform(.34, .44), zs - z); hh = zs - z if zs - z - hh < .14 else hh; ww = sw * (1.0 if not voussoirs else (1.18 if i % 2 == 0 else .86))
-        for s, x in ((-1, x0 - ww / 2), (1, x1 + ww / 2)): g.merge(box(ww, t + by, hh - .008, 'STONE', jitter(rng, tint, .07, .012), .014), T(x, -t + (t + by) / 2, z + hh / 2))
+        for s, x in ((-1, x0 - ww / 2), (1, x1 + ww / 2)): g.merge(box(ww, t + by, hh - .008, mat, jitter(rng, tint, .07, .012), .014), T(x, -t + (t + by) / 2, z + hh / 2))
         z += hh; i += 1
     n = 11 if hw > .55 else 9; a = np.linspace(0, math.pi, n + 1)
     for k in range(n):
         a0, a1 = a[k] + .004 / max(hw, .3), a[k + 1] - .004 / max(hw, .3); mid = k == n // 2; so = sw * (1.30 if mid and key else (1.0 if k % 2 == 0 or not voussoirs else .88)); pr = t + (.035 if mid and key else 0); aa = np.linspace(a0, a1, 4); inner = np.c_[np.cos(aa) * hw, np.sin(aa) * r]; outer = np.c_[np.cos(aa) * (hw + so), np.sin(aa) * (r + so)]; poly = np.r_[inner, outer[::-1]]
-        g.merge(extrude(poly + [cx, zs], pr + by, 'STONE', jitter(rng, tint, .07, .012), bevel=.012), T(0, -pr + (pr + by) / 2, 0))
+        g.merge(extrude(poly + [cx, zs], pr + by, mat, jitter(rng, tint, .07, .012), bevel=.012), T(0, -pr + (pr + by) / 2, 0))
     if z_imp is not False:
-        for s, x in ((-1, x0 - sw / 2), (1, x1 + sw / 2)): g.merge(box(sw + .10, t + by + .05, .085, 'STONE', jitter(rng, tint, .04, .01), .016), T(x, -t - .02 + (t + by) / 2, zs - .03))
+        for s, x in ((-1, x0 - sw / 2), (1, x1 + sw / 2)): g.merge(box(sw + .10, t + by + .05, .085, mat, jitter(rng, tint, .04, .01), .016), T(x, -t - .02 + (t + by) / 2, zs - .03))
     return g
 
 def arch_panel(o, depth, mat, tint, y=None, inset=0.0):
@@ -83,19 +83,21 @@ def build_element(e, o, st, rng, sk, M):
     if t in ('win', 'bal', 'small'):
         dep = .16; z0 = o['z0']; hh = h - (o['rise'] if o['rise'] else 0); sur = e.get('sur', st['sur'])
         g.merge(A.window_unit(w, hh, fr_t, rng, lit, panes=e.get('panes', 3 if h > 1.2 else 2)), T(cx, dep, z0))
-        if o['rise']: g.merge(fanlight(o, dep, rng, fr_t, lit)); g.merge(sur_arch(dict(o, sill=True), trim, rng, .17, .045, voussoirs=e.get('vous', False), z_imp=False)); g.merge(A.run_moulding(o['x0'] - .2, o['x1'] + .2, z0 - .075, 'sill', 'STONE', jitter(rng, trim, .04, .01), 1.2))
-        elif sur: g.merge(sur_rect(dict(o, sill=t != 'bal'), sur, trim if sur != 'plaster' else st['band'], rng, e.get('sw', .13)))
+        if o['rise']: g.merge(fanlight(o, dep, rng, fr_t, lit)); g.merge(sur_arch(dict(o, sill=True), trim, rng, .17, .045, voussoirs=e.get('vous', False), z_imp=False, mat=st.get('arch_mat', 'STONE'))); g.merge(A.run_moulding(o['x0'] - .2, o['x1'] + .2, z0 - .075, 'sill', st.get('sill_mat', 'STONE'), jitter(rng, trim, .04, .01), 1.2))
+        elif sur: g.merge(sur_rect(dict(o, sill=t != 'bal'), sur, trim if sur != 'plaster' else st['band'], rng, e.get('sw', .13), mat=st.get('sur_mat'), sill_mat=st.get('sill_mat', 'STONE')))
         if t == 'bal':
-            bw, bd = e.get('bw', w + 1.0), e.get('bd', .78); g.merge(A.balcony(bw, bd, rng, trim, e.get('rail', st['rail']), corbels=e.get('corbels', 2 if bw < 2.6 else 3)), T(e.get('bx', cx), 0, z0 - .01)); sk.anchor('balcony', M @ T(e.get('bx', cx), -bd + .06, z0), w=bw - .1, rail=.98, d=bd, name=e.get('name'))
+            bw, bd = e.get('bw', w + 1.0), e.get('bd', .78); g.merge(A.balcony(bw, bd, rng, st.get('bal_t', trim), e.get('rail', st['rail']), corbels=e.get('corbels', st.get('corbels', 2 if bw < 2.6 else 3)), slab=st.get('slab_mat', 'STONE'), rail_t=st.get('rail_t')), T(e.get('bx', cx), 0, z0 - .01)); sk.anchor('balcony', M @ T(e.get('bx', cx), -bd + .06, z0), w=bw - .1, rail=.98, d=bd, name=e.get('name'))
         if e.get('grate'): g.merge(A.grille(w - .06, h - .06, rng), T(cx, .02, z0 + .03))
         if t != 'bal' and e.get('box'): sk.anchor('sill', M @ T(cx, -.16, z0 + .015), w=w, name=e.get('name'))
         sh = e.get('sh', st['sh'])
+        if sh == 'rollo':                                   # Spanish roller blind, lowered part way (Corralejo)
+            g.merge(A.roller_blind(w - .02, hh, e.get('rollo_t', st.get('rollo_t', sh_t)), rng), T(cx, dep - .045, z0)); sh = None
         if sh:
             mode = sh if isinstance(sh, str) else 'custom'; pw = w / 2; zz = z0 + .01; ph = hh - .02; off = -.05 - (.045 if sur else 0)
             for s in (-1, 1):
                 a = {'open': math.radians(rng.uniform(170, 177)), 'half': math.radians(rng.uniform(95, 150)), 'closed': math.radians(rng.uniform(0, 3)), 'ajar': math.radians(rng.uniform(16, 40)), 'custom': 0}[mode]
                 if mode == 'custom': a = math.radians(sh[0 if s < 0 else 1])
-                leaf = A.shutter(pw - .006, ph, jitter(rng, sh_t, .04, .01), rng, e.get('louvers', True), .05 if not st.get('lod') else .105); hx = cx + s * w / 2; y = off if a > 1.2 else -.02
+                leaf = A.shutter(pw - .006, ph, jitter(rng, sh_t, .04, .01), rng, e.get('louvers', st.get('louvers', True)), .05 if not st.get('lod') else .105); hx = cx + s * w / 2; y = off if a > 1.2 else -.02
                 m = T(hx, y, zz) @ Rz(a if s > 0 else -a) @ (S(-1, 1, 1) if s > 0 else np.eye(4)); g.merge(leaf, m)
                 for zc in (.14, .86): g.merge(tube([[hx, y - .0, zz + ph * zc - .05], [hx, y, zz + ph * zc + .05]], .012, 'IRON', IRON, 6))
                 if a > 2.6: g.merge(box(.02, .05, .10, 'IRON', IRON, .004), T(hx + s * pw * .82, off - .01, zz - .02))
@@ -106,16 +108,16 @@ def build_element(e, o, st, rng, sk, M):
             m = T(o['x0'] + k * lw + .004, dep, o['z0'] + .01) if a == 0 else T(o['x1'] - .004, dep, o['z0'] + .01) @ Rz(-a) @ S(-1, 1, 1); g.merge(leaf, m)
         g.merge(box(w, .10, .09, 'WOOD', WOOD_D, .01), T(cx, dep + .01, o['z0'] + hh + .02)) if o['rise'] else None
         for s in ((-1, 1) if n == 2 else (1,)): g.merge(lathe([(0, -.03), (.020, -.026), (.026, -.01), (.018, .0), (.012, .03)], 'BRASS', hexc('#7d6238'), 12), T(cx + (s * .07 if n == 2 else w * .36), dep - .045, o['z0'] + 1.05) @ Rx(math.pi / 2))
-        if o['rise']: g.merge(fanlight(o, dep, rng, dt, lit)); g.merge(sur_arch(o, trim, rng, e.get('sw', .24), e.get('st', .065)))
-        else: g.merge(sur_rect(dict(o, sill=False), e.get('sur', 'stone'), trim, rng, e.get('sw', .18), .06))
-        g.merge(box(w + .5, .46, .13, 'STONE', jitter(rng, STONE_D, .05, .01), .02), T(cx, -.12, .055)); sk.anchor('door', M @ T(cx, -.35, 0), w=w, name=e.get('name'))
+        if o['rise']: g.merge(fanlight(o, dep, rng, dt, lit)); g.merge(sur_arch(o, trim, rng, e.get('sw', .24), e.get('st', .065), voussoirs=st.get('vous', True), key=st.get('vous', True), mat=st.get('arch_mat', 'STONE')))
+        else: g.merge(sur_rect(dict(o, sill=False), e.get('sur', st.get('door_sur', 'stone')), trim, rng, e.get('sw', .18), .06, mat=st.get('sur_mat')))
+        g.merge(box(w + .5, .46, .13, st.get('step_mat', 'STONE'), jitter(rng, st.get('step_t', STONE_D), .05, .01), .02), T(cx, -.12, .055)); sk.anchor('door', M @ T(cx, -.35, 0), w=w, name=e.get('name'))
     elif t == 'shop':
         dep = e.get('dep', .28); g.merge(shopfront(o, e, st, rng, dep, sk, M))
-        if o['rise']: g.merge(sur_arch(o, trim, rng, .26, .06))
-        else: g.merge(sur_rect(dict(o, sill=False), 'stone', trim, rng, .22, .055))
+        if o['rise']: g.merge(sur_arch(o, trim, rng, .26, .06, voussoirs=st.get('vous', True), key=st.get('vous', True), mat=st.get('arch_mat', 'STONE')))
+        else: g.merge(sur_rect(dict(o, sill=False), st.get('shop_sur', 'stone'), trim, rng, .22, .055, mat=st.get('sur_mat')))
         sk.anchor('shop', M @ T(cx, 0, 0), w=w, h=h, name=e.get('name'))
     elif t == 'vent':
-        g.merge(box(w + .06, .05, h + .06, 'STONE', trim, .008), T(cx, 0, o['z0'] + h / 2))
+        g.merge(box(w + .06, .05, h + .06, st.get('sur_mat') or 'STONE', trim, .008), T(cx, 0, o['z0'] + h / 2))
         for z in np.linspace(.04, h - .04, max(2, int(h / .06))): g.merge(box(w - .04, .04, .012, 'IRON', IRON), T(cx, -.02, o['z0'] + z) @ Rx(.6))
     return g
 
@@ -140,9 +142,9 @@ def shopfront(o, e, st, rng, dep, sk, M):
             for i in range(n): g.merge(box(iw / n - .10, .04, .52, 'WOODPAINT', j(), .02), T(xc - iw / 2 + (i + .5) * iw / n, dep - .035, z0 + .40))
             g.merge(box(iw + .02, .14, .05, 'WOODPAINT', j(), .01), T(xc, dep - .02, z0 + .76))
             for s in (-1, 1): g.merge(box(.035, .05, h * .78 - .8, 'WOODPAINT', j(), .006), T(xc + s * (iw / 2 - .018), dep, z0 + .78 + (h * .78 - .8) / 2))
-    g.merge(room(w + .5, 3.0, h + .25, rng, e.get('room', 'cafe'), sk, M @ T(cx, dep + .08, z0)), T(cx, dep + .08, z0)); return g
+    g.merge(room(w + .5, 3.0, h + .25, rng, e.get('room', 'cafe'), sk, M @ T(cx, dep + .08, z0), e.get('roommat', st.get('roommat', 'PLASTER'))), T(cx, dep + .08, z0)); return g
 
-def room(w, d, h, rng, kind, sk, M):
+def room(w, d, h, rng, kind, sk, M, mat='PLASTER'):
     """Small furnished interior, origin at floor centre of the front opening, extends to +Y."""
     g = Geo(); wall_t = {'cafe': hexc('#d8b98a', .05), 'trattoria': hexc('#d9a77a', .05), 'fiori': hexc('#cfd3c0', .05), 'forno': hexc('#e3d2b0', .05)}.get(kind, hexc('#d8c4a0'));
     def panel(P, mat, t, nd):
@@ -150,7 +152,7 @@ def room(w, d, h, rng, kind, sk, M):
         if np.dot(n, nd) < 0: gg.F[0] = gg.F[0][:, ::-1]; gg.UV[0] = gg.UV[0][:, ::-1]
         g.merge(gg)
     def quadgrid(a, b, c, e, n=6): a, b, c, e = map(np.array, (a, b, c, e)); t = np.linspace(0, 1, n); return np.stack([np.stack([(a * (1 - u) + b * u) * (1 - v) + (e * (1 - u) + c * u) * v for v in t]) for u in t])
-    x0, x1 = -w / 2, w / 2; panel(quadgrid((x0, d, 0), (x1, d, 0), (x1, d, h), (x0, d, h)), 'PLASTER', wall_t, (0, -1, 0)); panel(quadgrid((x0, 0, 0), (x0, d, 0), (x0, d, h), (x0, 0, h)), 'PLASTER', wall_t, (1, 0, 0)); panel(quadgrid((x1, 0, 0), (x1, d, 0), (x1, d, h), (x1, 0, h)), 'PLASTER', wall_t, (-1, 0, 0))
+    x0, x1 = -w / 2, w / 2; panel(quadgrid((x0, d, 0), (x1, d, 0), (x1, d, h), (x0, d, h)), mat, wall_t, (0, -1, 0)); panel(quadgrid((x0, 0, 0), (x0, d, 0), (x0, d, h), (x0, 0, h)), mat, wall_t, (1, 0, 0)); panel(quadgrid((x1, 0, 0), (x1, d, 0), (x1, d, h), (x1, 0, h)), mat, wall_t, (-1, 0, 0))
     panel(quadgrid((x0, 0, 0), (x1, 0, 0), (x1, d, 0), (x0, d, 0)), 'TERRACOTTA', hexc('#a8674a', .3), (0, 0, 1)); panel(quadgrid((x0, 0, h), (x1, 0, h), (x1, d, h), (x0, d, h)), 'PLANKS', np.array([.8, .75, .7, .1]), (0, 0, -1))
     for x in np.linspace(x0 + .4, x1 - .4, max(2, int(w / .9))): g.merge(box(.12, d, .15, 'WOOD', WOOD_D, .012), T(x, d / 2, h - .08))
     n = 3;
@@ -183,17 +185,17 @@ def facade(w, h, elems, st, rng, sk, M, r0=0.0, r1=0.0, seed=0, plinth=True, str
     """One wall in its own frame. r0/r1 trim the wall at the left/right end for the rounded corner bead."""
     g = Geo(); ops = [el_open(e) for e in elems if e['t'] not in ('vent',)]; els = [e for e in elems if e['t'] not in ('vent',)]
     sills = [((o['x0'] + o['x1']) / 2, o['z0'] - .08, o['x1'] - o['x0'] + .3) for o, e in zip(ops, els) if e['t'] in ('win', 'small')]
-    fn = plaster_fn(st['plaster'], h, w, st['damage'], st.get('plaster2'), st.get('h2', 0), seed, sills); uvo = (rng.uniform(0, 7), rng.uniform(0, 3)); mat = st.get('wallmat', 'PLASTER')
-    tf = fn if mat in ('PLASTER', 'WHITEWASH') else (lambda P: np.c_[np.ones((len(P), 3)) * (.92 + .08 * fbm(P * .4, 3, seed))[:, None], np.exp(-np.maximum(P[:, 2], 0) / .6)])
+    fn = plaster_fn(st['plaster'], h, w, st['damage'], st.get('plaster2'), st.get('h2', 0), seed, sills, streak=st.get('streak', .5)); uvo = (rng.uniform(0, 7), rng.uniform(0, 3)); mat = st.get('wallmat', 'PLASTER')
+    tf = fn if mat in ('PLASTER', 'WHITEWASH', 'RENDER') else (lambda P: np.c_[np.ones((len(P), 3)) * (.92 + .08 * fbm(P * .4, 3, seed))[:, None], np.exp(-np.maximum(P[:, 2], 0) / .6)])
     g.merge(A.wall(r0, w - r1, 0, h, ops, mat, tf, .5, uvo))
     for e, o in zip(els, ops):
-        g.merge(A.reveal(o, e.get('dep', .30) + .02 if e['t'] in ('door', 'shop') else .20, mat if e['t'] != 'shop' else 'STONE', tf if e['t'] != 'shop' else (lambda P: np.tile(np.array(st['trim']), (len(P), 1))), sill=o['sill']))
+        g.merge(A.reveal(o, e.get('dep', .30) + .02 if e['t'] in ('door', 'shop') else .20, mat if e['t'] != 'shop' else st.get('shop_mat', 'STONE'), tf if e['t'] != 'shop' else (lambda P: np.tile(np.array(st['trim']), (len(P), 1))), sill=o['sill']))
         g.merge(build_element(e, o, st, rng, sk, M))
     for e in elems:
         if e['t'] == 'vent': g.merge(build_element(e, el_open(e), st, rng, sk, M))
-    if plinth and st.get('plinth', 0) > 0: g.merge(A.plinth(0, w, st['plinth'], rng, st.get('plinth_t', STONE_D), [dict(o, sw=.24 if e['t'] in ('door', 'shop') else 0) for o, e in zip(ops, els)]))
+    if plinth and st.get('plinth', 0) > 0: g.merge(A.plinth(0, w, st['plinth'], rng, st.get('plinth_t', STONE_D), [dict(o, sw=.24 if e['t'] in ('door', 'shop') else 0) for o, e in zip(ops, els)], st.get('plinth_mat', 'STONE'), grime=st.get('plinth_grime', 1.0)))
     if strings:
-        for z in st.get('strings', ()): g.merge(A.run_moulding(0, w, z, 'string', 'STONE', jitter(rng, st['trim'], .03, .01)))
+        for z in st.get('strings', ()): g.merge(A.run_moulding(0, w, z, 'string', st.get('string_mat', 'STONE'), jitter(rng, st.get('string_t', st['trim']), .03, .01)))
         for z in st.get('bands', ()): g.merge(A.run_moulding(0, w, z, 'band', 'PLASTER', st['band']))
     return g
 

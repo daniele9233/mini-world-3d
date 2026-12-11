@@ -7,8 +7,9 @@ test('a full great circle around the planet in accelerated time: over the hills 
   const seen = watch(page);
   await boot(page);
   await manual(page, true);
-  // 70 m north of the piazza, heading east: the circle never meets the town; hills up to 7 m and shin-deep sea.
-  await olw(page, 'teleport', 0, 70, Math.PI / 2);
+  // 56 m north of the piazza, heading east: the circle meets no houses (in Corralejo it crosses the harbour beach);
+  // hills up to 7 m and shin-deep sea. It started at 70 until 10/12/2026, when Corralejo's north front moved onto that circle.
+  await olw(page, 'teleport', 0, 56, Math.PI / 2);
   await advance(page, 0.5);
   await page.keyboard.down('KeyW');
   await page.keyboard.down('ShiftLeft');

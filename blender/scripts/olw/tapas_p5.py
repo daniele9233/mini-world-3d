@@ -16,6 +16,7 @@ Authored flat in Corralejo's local frame (planet_layout.CORR), bent onto the pla
 import math
 import numpy as np
 from .core import *
+from .canario import canario
 from . import town as TN, arch as A, ground as GR, planet as PL, planet_layout as L, props_canarie as PC, signs
 from .props_util import light, rng_, smooth, rbox, mulc, bar, revolve, torus, rod, age
 from .lungomare import (
@@ -235,7 +236,7 @@ def build(hfn=None, seed=55):
     A.roof_tiles(q_ped, sk.instances('roof_tile', A.tile_template), rng, mossy=.06)
     # warm sunlit flat rooftop deck + set-back rear service stucco parapet (visible behind X-railings, refs 08, 09!)
     g.merge(rbox(8.16, 6.20, .20, .010, 'STONE', hexc('#c4b49a', .22), (XM, 43.70, 4.10)))
-    g.merge(rbox(8.16, 2.60, 2.05, .014, 'PLASTER', hexc('#dccdb4', .16), (XM, 45.45, 5.12), sub=(8, 2, 3)))
+    g.merge(rbox(8.16, 2.60, 2.05, .014, 'WHITEWASH', hexc('#dccdb4', .08), (XM, 45.45, 5.12), sub=(8, 2, 3)))
 
     # HERO 3D DARK-IRON "TAPAS / OSCAR" LETTERS + 2 WOODEN WAGON WHEELS (cleanly above the awning at z = 4.24!, refs 08, 09!)
     g.merge(PC.tapas_oscar_letters(w=2.95, h_line=.48, depth=.075), T(XM, YF - .09, 4.24))
@@ -314,7 +315,7 @@ def build(hfn=None, seed=55):
     # ------------------------------------------------ 4. RIGHT NEIGHBOR: WHITE CANARIAN BALCONY HOUSE (x = 8.60 .. 12.12, y = 40.15 .. 46.82)
     X_R0, X_R1 = 8.60, 12.12; XR = (X_R0 + X_R1) * .5; HR = 7.65
     # Piazza-grade weathered lime-plaster 2.5-story Canarian townhouse stepping above Tapas Oscar (ref. 08!)
-    g.merge(rbox(3.52, 6.66, HR, .016, 'PLASTER', hexc('#efe8da', .16), (XR, 43.48, HR * .5), sub=(6, 4, 8)))
+    g.merge(rbox(3.52, 6.66, HR, .016, 'WHITEWASH', hexc('#efe8da', .06), (XR, 43.48, HR * .5), sub=(6, 4, 8)))
     g.merge(rbox(3.58, 6.72, .52, .014, 'STONE', hexc('#c4baa8', .24), (XR, 43.48, .26)))
     # Top terracotta-trimmed parapet cornice & REAL 3D INSTANCED COPPI ROOF TILES on the front eave!
     g.merge(rbox(3.60, 6.74, .16, .012, 'STONE', hexc('#d8cfc0', .14), (XR, 43.48, HR + .04)))
@@ -345,7 +346,7 @@ def build(hfn=None, seed=55):
 
     # ------------------------------------------------ 4b. CLEAN CANARIAN STREET FACADE SCREEN FRONTING P4 LA LONJA BACK (x = 12.15..19.30, y = 38.72)
     # Seals the south rear wall of P4's La Lonja pavilion seamlessly with weathered lime plaster, stone plinth, shuttered windows & sconce!
-    g.merge(rbox(7.16, .24, 3.96, .014, 'PLASTER', hexc('#efe8da', .16), (15.72, 38.72, 1.98), sub=(10, 1, 5)))
+    g.merge(rbox(7.16, .24, 3.96, .014, 'WHITEWASH', hexc('#efe8da', .06), (15.72, 38.72, 1.98), sub=(10, 1, 5)))
     g.merge(rbox(7.22, .30, .48, .012, 'STONE', hexc('#c4baa8', .24), (15.72, 38.72, .24)))
     g.merge(rbox(7.20, .28, .12, .010, 'PAINTMETAL', PC.BLUE, (15.72, 38.72, 3.24)))
     g.merge(rbox(7.22, .30, .09, .010, 'STONE', hexc('#dfd7c8', .18), (15.72, 38.72, 3.98)))
@@ -361,13 +362,13 @@ def build(hfn=None, seed=55):
     # Cleanly clears the downhill beach street (y = 21.4..28.6) between ALE-HOP and SUPERMARKET!
     def alley_style(plaster_col='#efe7d8', accent=PC.BLUE, shutter_col='#355e8c'):
         pc_ = hexc(plaster_col, .16)
-        return dict(
+        return canario(dict(
             plaster=pc_, plaster2=mulc(pc_, .94), h2=3.25, base=hexc('#cec5b4', .22), trim=hexc('#dfd6c6', .18),
             shutter=hexc(shutter_col, .20), door=hexc('#4f3320', .20), iron=hexc('#282b30', .24),
             sill=hexc('#dfd7c8', .18), tile=hexc('#b86042', .22), glass=hexc('#d6e0e8', .08),
             plinth=.54, sur='stone', strings=(3.28,), bands=(), string_sides=(0, 1, 2, 3),
             wallmat='PLASTER', sh='open', damage=.18,
-        )
+        ), vecchia=True)
     roof_flat = dict(type='flat', parapet=.58, t=.25, coping=hexc('#dfd7c8', .18))
 
     south_specs = [
@@ -389,7 +390,7 @@ def build(hfn=None, seed=55):
             2: [],
             3: [dict(t='win', x=1.8, w=.92, h=1.12, z=4.22, sw=.14, lit=.32)] if si == 1 else [],
         }
-        fr_s = TN.building(sk, cname, [(sx1, 32.30), (sx0, 32.30), (sx0, 28.65), (sx1, 28.65)], sH, alley_style(pcol, acc, shc), fac_s, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(0, 1), seed=ssd, wob=.015)
+        fr_s = TN.building(sk, cname, [(sx1, 32.30), (sx0, 32.30), (sx0, 28.65), (sx1, 28.65)], sH, alley_style(pcol, acc, shc), fac_s, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(), seed=ssd, wob=.015)
         Ms = fr_s[0][0]
         # Warm wall lantern beside each door illuminating Calle Iglesia at blue hour
         put_prop(sk, PC.coastal_sconce(20 + si, power=.92), Ms @ T(sw * .46, 0, 2.38), 'facade')

@@ -361,6 +361,15 @@
   "neutral": 1,
   "m": "dirt"
  },
+ "RENDER": {
+  "fam": "std",
+  "set": "whitewash",
+  "uv": 0.42,
+  "rough": 0.86,
+  "n": 0.35,
+  "neutral": 1,
+  "m": "dirt"
+ },
  "LAVA": {
   "fam": "std",
   "set": "lava",
@@ -428,6 +437,12 @@
   "fam": "sign",
   "tex": "signs_juvenia_c.png",
   "rough": 0.44,
+  "m": "none"
+ },
+ "SIGN_CARMEN": {
+  "fam": "sign",
+  "tex": "signs_carmen_c.png",
+  "rough": 0.55,
   "m": "none"
  }
 }

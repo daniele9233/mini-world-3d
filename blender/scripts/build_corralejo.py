@@ -20,17 +20,18 @@ import numpy as np, bpy
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 from mathutils import Vector
-from olw import view, bake as BK, export as EX, planet as PL, planet_layout as L, blockout_p0 as BO, dune_p2 as D2, lungomare_p4 as LP4, tapas_p5 as TP5, carmen_p6 as CP6
+from olw import view, bake as BK, export as EX, planet as PL, planet_layout as L, blockout_p0 as BO, dune_p2 as D2, lungomare_p4 as LP4, tapas_p5 as TP5, carmen_p6 as CP6, sposta as SP, lungomare as LM, nord_p8 as NP8, casa_p7 as CP7
 from olw.core import *
 
 ROOT = r'D:\3dGioia\storyboard\our-little-world'; OUT = os.path.join(ROOT, 'public', 'world'); CACHE = os.path.join(ROOT, 'blender', 'scenes', 'cache')
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 DRAFT = 'draft' in args; NOBAKE = 'nobake' in args; R = L.R
-WANT = [p for p in ('p2', 'p4', 'p5', 'p6') if p in args]
-PORTIONS = WANT if WANT else ['p2', 'p4', 'p5', 'p6']
+WANT = [p for p in ('p2', 'p4', 'p5', 'p6', 'p7', 'p8') if p in args]
+PORTIONS = WANT if WANT else ['p2', 'p4', 'p5', 'p6', 'p7', 'p8']
 SPP = (48, 32, 64, 96) if DRAFT else (256, 160, 384, 512)
 SUN_DUNE = next(a for a in L.ANCHORS if a['name'] == 'corralejo_dune')['sun']
 SUN_TOWN = next(a for a in L.ANCHORS if a['name'] == 'corralejo_paese')['sun']
+SUN_NORD = next(a for a in L.ANCHORS if a['name'] == 'corralejo_nord')['sun']     # the moved north keeps its approved light
 t0 = time.time(); log = lambda *a: print(f'[{time.time() - t0:6.1f}s]', *a, flush=True)
 
 Rz4 = np.eye(4); Rz4[:3, :3] = L.CORR.Rz; Q4 = np.eye(4); Q4[:3, :3] = L.CORR.Q
@@ -191,27 +192,37 @@ if 'p2' in PORTIONS:
     built_cols += sk2.col
     spots_all['p2'] = sk2.spots
 
-if 'p4' in PORTIONS:
-    sk4 = LP4.build(hfn)
-    built_entries += bake_and_export('p4', sk4, SUN_TOWN)
-    built_cols += sk4.col
-    spots_all['p4'] = sk4.spots
+# 10/12/2026 (Daniele's map): P4, P5 and P6 are authored in the OLD layout. Their part north of L.C_CUT (all of P5) moves north
+# by L.C_DY; their terrain queries are warped the same way, so every piece stands on the ground it stood on before.
+def authored(build, whole=False):
+    mods = (LM, LP4, TP5, CP6); keep = [m.h_analytic for m in mods]; ha = LM.h_analytic
+    for m in mods: m.h_analytic = lambda xy, _w=whole: ha(L.warp(np.atleast_2d(xy), _w))
+    try: return build(lambda xy, _w=whole: hfn(L.warp(np.atleast_2d(xy), _w)))
+    finally:
+        for m, f in zip(mods, keep): m.h_analytic = f
 
-if 'p5' in PORTIONS:
-    sk5 = TP5.build(hfn)
-    built_entries += bake_and_export('p5', sk5, SUN_TOWN)
-    built_cols += sk5.col
-    spots_all['p5'] = sk5.spots
+def export_split(tag, sk, cut=None):
+    global built_entries, built_cols
+    skn, sks = SP.split(sk, (lambda x, y: L.moved(y)) if cut is None else (lambda x, y: np.asarray(y) > cut)); SP.move(skn, L.C_DY)
+    for t, k, sun in ((tag, sks, SUN_TOWN), (tag + 'n', skn, SUN_NORD)):
+        built_entries += bake_and_export(t, k, sun); built_cols += k.col; spots_all[t] = k.spots
 
-if 'p6' in PORTIONS:
-    sk6 = CP6.build(hfn)
-    built_entries += bake_and_export('p6', sk6, SUN_TOWN)
-    built_cols += sk6.col
-    spots_all['p6'] = sk6.spots
+if 'p4' in PORTIONS: export_split('p4', authored(LP4.build))
+
+# P5: Calle Iglesia and Tapas Oscar move; its two south houses (y < 32.32) are the backs of the via al mare and stay.
+if 'p5' in PORTIONS: export_split('p5', authored(TP5.build, whole=True), cut=L.C_CUT_P5)
+
+if 'p6' in PORTIONS: export_split('p6', authored(CP6.build))
+# P7 (home: Anzuelo, J. S. Elcano, Palangre, Geraneo) and P8 (the new stretch of avenida and lungomare): authored in the new layout
+for tag, mod, sun in (('p7', CP7, SUN_TOWN), ('p8', NP8, SUN_NORD)):
+    if tag in PORTIONS:
+        skx = mod.build(hfn); built_entries += bake_and_export(tag, skx, sun); built_cols += skx.col; spots_all[tag] = skx.spots
+
+
 
 # ---------------------------------------------------------------- update planet.json and colliders.glb
 pj_path = os.path.join(OUT, 'planet.json'); pj = json.load(open(pj_path))
-drop_prefixes = tuple(f'corralejo_{p}' for p in PORTIONS) + (('corralejo_p1',) if 'p2' in PORTIONS else ()) + (('corralejo_p3',) if 'p4' in PORTIONS else ()) + ('corralejo_p7',)
+drop_prefixes = tuple(f'corralejo_{p}' for p in PORTIONS) + (('corralejo_p1',) if 'p2' in PORTIONS else ()) + (('corralejo_p3',) if 'p4' in PORTIONS else ())
 ar = [a for a in pj.get('files', {}).get('areas', []) if not a['name'].startswith(drop_prefixes)]
 ar += built_entries
 pj.setdefault('files', {})['areas'] = ar
@@ -226,7 +237,7 @@ def read_glb(path):
     return [(m['name'], acc_(m['primitives'][0]['attributes']['POSITION']).astype(np.float64), acc_(m['primitives'][0]['attributes']['NORMAL'])[:, :3] / 127.0, acc_(m['primitives'][0]['indices']).reshape(-1, 3), J['materials'][m['primitives'][0]['material']]['name']) for m in J['meshes']]
 
 cp = os.path.join(OUT, 'colliders.glb'); g_col = EX.Glb(); kept = 0
-drop_col_tags = tuple(f'_{p}_' for p in PORTIONS) + (('_p1_',) if 'p2' in PORTIONS else ()) + (('_p3_',) if 'p4' in PORTIONS else ()) + ('_p7_',)
+drop_col_tags = tuple(f'_{p}_' for p in PORTIONS) + (('_p1_',) if 'p2' in PORTIONS else ()) + (('_p3_',) if 'p4' in PORTIONS else ())
 for name, pos, nrm, idx, mat in read_glb(cp):
     if any(t in name for t in drop_col_tags): continue
     g_col.mesh(name, pos, nrm, None, idx, mat); kept += 1

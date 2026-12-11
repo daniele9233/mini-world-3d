@@ -320,3 +320,33 @@ def ficus_tree(seed=0, h=3.95, r=1.45):
     tints = leaf_tints(rng, 1.0 - occ, ['#223f19', '#305822', '#44742a', '#609236'], dv=.08, dh=.012)
     pl.put('leaf_ficus', np.array(Ms), tints)
     return pl
+
+
+def clipped_ficus(seed=0, h=3.7, r=1.2):
+    """Clipped ficus of Av. del Carmen as in the Corralejo video: straight clean grey trunk up to 1.9-2.1 m, then a full
+    ellipsoid crown (semi-axes r, r, 0.85 r, top at h) pruned flat underneath, dense with fresh green leaf_ficus sprays.
+    ficus_tree (Roma) stays as it is."""
+    rng = np.random.default_rng(seed); pl = Plant()
+    c = .85 * r; zc = h - c; z_cut = float(np.clip(zc - .62 * c, 1.9, 2.1)); r_cut = r * math.sqrt(max(0.0, 1 - ((z_cut - zc) / c) ** 2))
+    trunk = np.array([[0, 0, -.04], [float(rng.normal(0, .008)), float(rng.normal(0, .008)), z_cut * .5], [0, 0, z_cut + .35]])
+    pl.static.merge(wood(trunk, [.115, .098, .085], 'BARK', rgb('#7a746b'), seed=seed, sides=8, gnarl=.015))
+    for k in range(4):                                             # short boughs hidden inside the crown
+        a = k * TAU / 4 + float(rng.uniform(-.3, .3))
+        pts = [[0, 0, z_cut + .25], [math.cos(a) * r * .28, math.sin(a) * r * .28, zc - .05], [math.cos(a) * r * .50, math.sin(a) * r * .50, zc + .25]]
+        pl.static.merge(wood(np.array(pts), [.055, .034, .016], 'BARK', rgb('#6e685f'), seed=seed + 11 + k, sides=5, gnarl=.04))
+    Ms, Ps, Ds = [], [], []; n_shell, n_bot = 340, 60
+    for i in range(n_shell):                                       # Fibonacci shell over the WHOLE ellipsoid + interior fill, kept above the cut
+        cos_t = 1.0 - 2.0 * (i + .5) / n_shell; sin_t = math.sqrt(max(0.0, 1 - cos_t * cos_t)); a = i * GOLD + float(rng.normal(0, .10))
+        shell = .55 + .45 * float(rng.random()) ** .30
+        o = np.array([math.cos(a) * sin_t * r * shell, math.sin(a) * sin_t * r * shell, zc + cos_t * c * shell])
+        if o[2] < z_cut + .06: continue
+        d = unit(np.array([o[0] / r ** 2, o[1] / r ** 2, (o[2] - zc) / c ** 2]) + rng.normal(0, .12, 3))
+        Ms.append(frame1(o, d, UP, float(rng.uniform(1.42, 1.82)))); Ps.append(o); Ds.append(d)
+    for k in range(n_bot):                                         # the flat clipped underside
+        rr = r_cut * .94 * math.sqrt((k + .5) / n_bot); a = k * GOLD
+        o = np.array([math.cos(a) * rr, math.sin(a) * rr, z_cut + .06]); d = unit(np.array([0, 0, -1.0]) + rng.normal(0, .22, 3))
+        Ms.append(frame1(o, d, UP, float(rng.uniform(1.42, 1.82)))); Ps.append(o); Ds.append(d)
+    Ps = np.array(Ps); Ds = np.array(Ds)
+    occ = occlusion(Ps, r * .55, Ds, up=.60)
+    pl.put('leaf_ficus', np.array(Ms), leaf_tints(rng, 1.0 - occ, ['#5f8a3c', '#668f40', '#6d9a45'], dv=.07, dh=.010))
+    return pl

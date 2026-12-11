@@ -49,7 +49,7 @@ def railing_canaria(path, rng, every=2.0, h=1.0, post=.21, rails=(.88, .46), rai
             z = P[..., 2]; damp = smooth(.30, .0, z)[..., None]
             c = np.asarray(wp[:3])[None, None] * (1 - .16 * damp) * (1 - damp * np.array([.0, .018, .048]))
             return np.concatenate([np.clip(c, 0, 1), np.clip(.10 + .16 * damp[..., 0], 0, .30)[..., None]], -1)
-        pg = polylathe(prof, oct_sq, 'PLASTER', wp, cap0=True, cap1=True, tintfn=post_tint)
+        pg = polylathe(prof, oct_sq, 'WHITEWASH', wp, cap0=True, cap1=True, tintfn=post_tint)
         g.merge(pg, T(*q) @ Rz(a))
         # stainless mounting collar plates where the blue rails enter the post
         for zr in rails:
@@ -1092,12 +1092,12 @@ def ring_sculpture(seed=0):
         g.merge(rbox(w_rad, .36, .155, .012, 'WOOD', wc, (0, 0, 0)), T(px, 0, pz) @ Ry(-am))
     # dark recessed photovoltaic solar lattice panel centered inside the ring aperture (ref. 02!)
     g.merge(rbox(.72, .08, .86, .012, 'PAINTMETAL', hexc('#22262e', .16), (0, 0, zc)))
-    # subtle silver grid cells on front & back faces of the solar panel
+    # low-contrast graphite grid cells on front & back faces of the panel: the centre reads as a dark lens (video v_00275)
     for sy in (-.044, .044):
         for gx in (-.22, 0.0, .22):
-            g.merge(rbox(.012, .008, .80, .002, 'METAL', STEEL, (gx, sy, zc)))
+            g.merge(rbox(.012, .008, .80, .002, 'METAL', hexc('#2a2d31', .16), (gx, sy, zc)))
         for gz in (zc - .26, zc, zc + .26):
-            g.merge(rbox(.66, .008, .012, .002, 'METAL', STEEL, (0, sy, gz)))
+            g.merge(rbox(.66, .008, .012, .002, 'METAL', hexc('#2a2d31', .16), (0, sy, gz)))
     # two small low dark planters flanking the sculpture base (ref. 02!)
     for sx in (-1.02, 1.02):
         g.merge(revolve([(.18, 0), (.24, .34), (.26, .37), (.21, .37), (.19, .32)], 'STONE', hexc('#4a4c50', .28), 14), T(sx, 0, 0))
@@ -1138,79 +1138,102 @@ def bike_rack(seed=0, hoops=4):
 
 
 # ================================================================ 10/10 PIAZZA-GRADE CORRALEJO HERO PROPS
-def alehop_cow(seed=66):
-    """Iconic Corralejo ALE-HOP life-size Holstein cow statue sculpted organically via SDF implicit surface nets:
-    smooth anatomical torso/haunches/chest/neck/head/snout/udder/4 tapered legs/hooves, organic black Holstein spots,
-    curved ivory horns, drooping sculpted ears, glossy dark eyes, leather collar & turned brass cowbell.
-    Origin on ground (0,0,0), facing +X."""
+def _sd_rbox(P, c, b, r):
+    """Rounded box SDF: centre c, half extents b (rounding included), edge radius r."""
+    q = np.abs(P - np.asarray(c, float)) - (np.asarray(b, float) - r)
+    return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - r
+
+
+def alehop_cow(seed=66, decal_rect=None):
+    """Life-size fibreglass Holstein cow of the ALE-HOP shops (Corralejo video, corner of Av. del Carmen), one SDF surface:
+    2.20 m muzzle to tail, withers 1.32 m, flat flanks carrying the ALE-HOP decal, black patches on about half the body,
+    cream horns curving up and forward, level ears, orange leather collar with buckle and a 16 cm brass bell, hooves bolted
+    to 4 dark steel plates. decal_rect = [u0, v0, u1, v1] of 'alehop_cow' (signs_carmen): one SIGN_CARMEN quad 0.55 x 0.28 m
+    on each flank, 1 cm off the surface. Origin on the ground under the middle of the body, facing +X."""
+    ZP = .03                                                       # top of the hoof plates
+    HF, HR = (.40, .165), (-.72, .165)                             # hoof centres (x, |y|): front, rear
+    NA, NB = np.array([.40, 0, 1.06]), np.array([.74, 0, 1.30])    # neck axis
+
     def F(P):
-        # Barrel ribcage + chest brisket + rounded rump/haunches
-        d = sd_ellipsoid(P, np.array([-.02, 0.0, .93]), np.array([.54, .29, .28]))
-        d = smin(d, sd_ellipsoid(P, np.array([.36, 0.0, .94]), np.array([.25, .24, .26])), .10)
-        d = smin(d, sd_ellipsoid(P, np.array([-.44, 0.0, .94]), np.array([.24, .24, .25])), .10)
-        # Soft udder tucked under rear belly
-        d = smin(d, sd_ellipsoid(P, np.array([-.22, 0.0, .67]), np.array([.13, .11, .09])), .05)
-        # 4 anatomical tapered legs (upper thigh/shoulder -> knee -> shin -> hoof)
-        for sx, r_up in ((-.40, .105), (.38, .095)):
-            for sy in (-.165, .165):
-                d = smin(d, sd_capsule(P, np.array([sx, sy * 1.08, .82]), np.array([sx + (.02 if sx > 0 else -.02), sy, .42]), r_up, .054), .06)
-                d = smin(d, sd_capsule(P, np.array([sx + (.02 if sx > 0 else -.02), sy, .42]), np.array([sx + (.03 if sx > 0 else -.01), sy, .04]), .052, .046), .025)
-                d = smin(d, sd_ellipsoid(P, np.array([sx + (.04 if sx > 0 else .00), sy, .035]), np.array([.062, .052, .042])), .018)
-        # Muscular curved neck + friendly sculpted head + plump rounded snout/muzzle
-        d = smin(d, sd_capsule(P, np.array([.44, 0.0, .99]), np.array([.66, 0.0, 1.19]), .175, .125), .07)
-        d = smin(d, sd_ellipsoid(P, np.array([.76, 0.0, 1.24]), np.array([.19, .145, .145]), _Rx3(0.0)), .055)
-        d = smin(d, sd_ellipsoid(P, np.array([.95, 0.0, 1.16]), np.array([.115, .132, .105])), .048)
-        # Hanging curved tail along rump
-        d = smin(d, sd_capsule(P, np.array([-.60, 0.0, 1.00]), np.array([-.69, .02, .56]), .032, .020), .03)
-        d = smin(d, sd_ellipsoid(P, np.array([-.70, .03, .49]), np.array([.042, .042, .085])), .02)
-        return np.maximum(d, -(P[:, 2] - .002))
+        d = _sd_rbox(P, (-.20, 0, 1.00), (.58, .30, .30), .17)                                       # barrel, flat flanks
+        d = smin(d, sd_ellipsoid(P, np.array([-.20, 0, .96]), np.array([.62, .29, .30])), .08)      # round belly
+        d = smin(d, sd_ellipsoid(P, np.array([.30, 0, 1.03]), np.array([.28, .28, .29])), .10)      # chest, withers 1.32
+        d = smin(d, sd_ellipsoid(P, np.array([-.68, 0, 1.05]), np.array([.30, .28, .29])), .10)     # rump
+        for sy in (-1, 1):                                                                             # hook bones
+            d = smin(d, sd_ellipsoid(P, np.array([-.56, sy * .19, 1.27]), np.array([.10, .08, .07])), .06)
+        d = smin(d, sd_ellipsoid(P, np.array([-.52, 0, .66]), np.array([.16, .14, .11])), .05)      # udder + 4 teats
+        for tx in (-.58, -.46):
+            for ty in (-.055, .055):
+                d = smin(d, sd_capsule(P, np.array([tx, ty, .60]), np.array([tx, ty, .49]), .02, .016), .015)
+        for sy in (-1, 1):                                                                             # legs and hooves
+            x, y = HF[0], sy * HF[1]
+            d = smin(d, sd_capsule(P, np.array([x - .04, y * 1.06, .96]), np.array([x - .02, y, .50]), .105, .062), .07)
+            d = smin(d, sd_capsule(P, np.array([x - .02, y, .50]), np.array([x, y, .11]), .058, .050), .03)
+            d = smin(d, sd_ellipsoid(P, np.array([x + .015, y, ZP + .045]), np.array([.072, .056, .05])), .02)
+            x, y = HR[0], sy * HR[1]
+            d = smin(d, sd_capsule(P, np.array([x + .02, y * 1.08, 1.00]), np.array([x - .08, y, .52]), .125, .068), .07)
+            d = smin(d, sd_capsule(P, np.array([x - .08, y, .52]), np.array([x, y, .11]), .060, .050), .03)
+            d = smin(d, sd_ellipsoid(P, np.array([x + .015, y, ZP + .045]), np.array([.072, .056, .05])), .02)
+        d = smin(d, sd_capsule(P, NA, NB, .22, .15), .08)                                              # neck
+        d = smin(d, sd_ellipsoid(P, np.array([.44, 0, .90]), np.array([.15, .07, .12])), .06)        # dewlap
+        d = smin(d, sd_ellipsoid(P, np.array([.80, 0, 1.35]), np.array([.13, .14, .12])), .06)        # skull
+        d = smin(d, sd_capsule(P, np.array([.82, 0, 1.30]), np.array([1.00, 0, 1.08]), .125, .10), .05)   # face
+        d = smin(d, sd_ellipsoid(P, np.array([1.02, 0, 1.04]), np.array([.09, .115, .09])), .04)     # muzzle
+        d = smin(d, sd_capsule(P, np.array([-.96, 0, 1.26]), np.array([-1.03, .02, .64]), .034, .022), .03)  # tail
+        d = smin(d, sd_ellipsoid(P, np.array([-1.04, .02, .56]), np.array([.05, .05, .10])), .02)    # tail tuft
+        return np.maximum(d, -(P[:, 2] - ZP))
 
-    V, Q = implicit(F, np.array([-.82, -.38, 0.0]), np.array([1.12, .38, 1.48]), .024, project=2, relax=2)
-    # Vertex-painted glossy Holstein ceramic-fiberglass coat: snow-white + organic jet-black spots + pink muzzle & udder + dark hooves
-    c = np.tile(np.asarray(col('#f6f4ee', .04), float), (len(V), 1))
-    n_sp = fbm(V * 2.6 + 1.7, 3, seed)
-    # Curated organic black Holstein spots on flanks, back, head & tail tuft
-    spots = np.zeros(len(V))
-    for sc_, sr_ in (
-        ([-.16,  .28, .98], [.28, .18, .22]),
-        ([ .20,  .27, .88], [.22, .16, .18]),
-        ([-.34, -.28, .92], [.26, .18, .20]),
-        ([ .12, -.27, 1.00], [.24, .16, .18]),
-        ([ .02,  .00, 1.21], [.28, .22, .10]),
-        ([ .73,  .11, 1.30], [.11, .09, .09]),
-        ([-.70,  .03, .49], [.08, .08, .12]),
-    ):
+    V, Q = implicit(F, np.array([-1.16, -.42, 0.0]), np.array([1.18, .42, 1.52]), .024, project=2, relax=2)
+    # glossy painted coat: white, black patches on about half the body, pink-grey muzzle, pink udder, dark hooves
+    c = np.tile(np.asarray(col('#f4f2ee', .06), float), (len(V), 1)); n_sp = fbm(V * 3.1 + 1.7, 3, seed); spots = np.zeros(len(V))
+    for sc_, sr_ in (([-.22, .30, 1.00], [.42, .20, .27]), ([-.20, -.30, 1.00], [.44, .20, .27]),     # big flank patches
+                     ([-.25, .00, 1.31], [.50, .26, .10]),                                              # back
+                     ([.52, .20, 1.12], [.22, .14, .22]), ([.46, -.20, 1.06], [.24, .14, .24]),      # neck, shoulders
+                     ([-.74, .22, 1.10], [.18, .14, .17]), ([-.66, -.20, .96], [.15, .14, .16]),     # rump
+                     ([.80, .12, 1.33], [.12, .07, .11]), ([.80, -.12, 1.33], [.12, .07, .11]),      # eyes and ears
+                     ([.80, .00, 1.44], [.10, .12, .05]), ([-.99, .01, 1.05], [.07, .06, .24])):     # poll, tail
         r2 = np.sum(((V - np.array(sc_)) / np.array(sr_)) ** 2, 1)
-        spots = np.maximum(spots, smooth(1.25, .62, r2 + .32 * n_sp))
-    c[:, :3] = mixv(c[:, :3], col('#1b1d22'), np.clip(spots, 0, 1))
-    # Warm pink snout/muzzle & soft udder
-    muzzle = smooth(.145, .095, np.linalg.norm((V - np.array([.98, 0.0, 1.15])) / np.array([1.0, 1.15, .95]), axis=1))
-    c[:, :3] = mixv(c[:, :3], col('#e6a29e'), muzzle * .95)
-    udder = smooth(.14, .09, np.linalg.norm(V - np.array([-.22, 0.0, .65]), axis=1))
-    c[:, :3] = mixv(c[:, :3], col('#e8b2ad'), udder * .88)
-    # Dark hooves at ground contact
-    hoof = smooth(.095, .062, V[:, 2])
-    c[:, :3] = mixv(c[:, :3], col('#242220'), hoof * .95)
-    c[:, 3] = .06
+        spots = np.maximum(spots, smooth(1.2, .78, r2 + .30 * n_sp))
+    c[:, :3] = mixv(c[:, :3], col('#141414'), np.clip(spots, 0, 1))
+    c[:, :3] = mixv(c[:, :3], col('#c99a96'), smooth(.13, .085, np.linalg.norm((V - np.array([1.03, 0, 1.03])) / np.array([1.0, 1.2, 1.0]), axis=1)))
+    c[:, :3] = mixv(c[:, :3], col('#e89aa6'), smooth(.20, .13, np.linalg.norm((V - np.array([-.52, 0, .60])) / np.array([1.0, 1.0, 1.25]), axis=1)))
+    c[:, :3] = mixv(c[:, :3], col('#2a2622'), smooth(.13, .10, V[:, 2]))
     g = Geo().add(V, Q, 'CERAMIC', np.clip(c, 0, 1))
-
-    # Curved cream-ivory horns, sculpted drooping ears, dark glossy eyes & nostrils
-    horn_c = hexc('#dfd0ae', .14); dark_c = hexc('#1a1c20', .06); pink_c = hexc('#e29a96', .10)
+    # horns (cream, up and forward), level ears, eyes, nostrils
+    horn_c, ear_c = hexc('#efe4cf', .08), hexc('#141414', .06)
     for sy in (-1, 1):
-        hp = catmull([[.68, sy * .085, 1.34], [.70, sy * .155, 1.40], [.75, sy * .175, 1.47]], 3)
-        g.merge(rod(hp, np.linspace(.028, .009, len(hp)), 'STONE', horn_c, 8, caps=True))
-        # Drooping organic sculpted cow ear
-        ep = catmull([[.66, sy * .12, 1.31], [.64, sy * .22, 1.29], [.62, sy * .29, 1.24]], 3)
-        g.merge(rod(ep, np.linspace(.024, .034, len(ep)), 'CERAMIC', dark_c if sy > 0 else hexc('#f6f4ee', .05), 8, caps=True))
-        # Glossy eyes & muzzle nostrils
-        g.merge(sphere(.024, 'CERAMIC', dark_c, 1, (1.0, .85, 1.0), (.83, sy * .108, 1.27)))
-        g.merge(sphere(.014, 'CERAMIC', hexc('#6e3a38', .15), 1, (1.0, .8, .7), (1.045, sy * .048, 1.155)))
-    # Stitched brown leather collar around the neck + turned gleaming brass cowbell!
-    th_c = np.linspace(0, TAU, 24, endpoint=False)
-    col_pts = np.c_[.54 + np.cos(th_c) * .045, np.sin(th_c) * .168, 1.09 + np.cos(th_c) * .155]
-    g.merge(along(col_pts, rect_section(.055, .026, .008, 1), 'WOOD', hexc('#7c4620', .22), up=(1, 0, 0), closed=True))
-    bell_p = [(.002, .12), (.028, .12), (.042, .08), (.054, .008), (.048, 0.0), (.042, .012), (.032, .08), (.002, .09)]
-    g.merge(revolve(bell_p, 'BRASS', hexc('#cfa03e', .10), 14), T(.61, 0.0, .82) @ Ry(.18))
+        hp = catmull([[.78, sy * .09, 1.43], [.80, sy * .19, 1.48], [.83, sy * .25, 1.58], [.88, sy * .24, 1.68]], 4)
+        g.merge(rod(hp, np.linspace(.045, .012, len(hp)), 'CERAMIC', horn_c, 10, caps=True))
+        ep = catmull([[.78, sy * .12, 1.37], [.76, sy * .22, 1.375], [.74, sy * .32, 1.355]], 3)
+        g.merge(along(ep, circle(1.0, 10), 'CERAMIC', ear_c, up=(0, 0, 1), scale=np.c_[np.linspace(.030, .016, len(ep)), np.linspace(.05, .065, len(ep))]))
+        g.merge(sphere(.026, 'CERAMIC', hexc('#101114', .04), 1, (1, .85, 1), (.885, sy * .128, 1.31)))
+        g.merge(sphere(.016, 'CERAMIC', hexc('#5a3432', .10), 1, (1, .8, .7), (1.10, sy * .046, 1.02)))
+    # leather collar 7 cm tall hugging the real neck surface (bisection on F), brass buckle, 16 cm brass bell under the throat
+    ax = (NB - NA) / np.linalg.norm(NB - NA); u = np.array([0, 1.0, 0]); w = np.cross(ax, u); cc = NA + (NB - NA) * .47
+    th = np.linspace(0, TAU, 36, endpoint=False); dv = np.cos(th)[:, None] * w + np.sin(th)[:, None] * u
+    lo, hi = np.full(36, .02), np.full(36, .60)
+    for _ in range(28):
+        mid = (lo + hi) * .5; ins = F(cc + dv * mid[:, None]) < 0; lo = np.where(ins, mid, lo); hi = np.where(ins, hi, mid)
+    ring = cc + dv * (hi + .012)[:, None]
+    g.merge(along(ring, rect_section(.07, .022, .006, 1), 'CERAMIC', hexc('#b8622a', .10), up=tuple(ax), closed=True))
+    g.merge(rbox(.05, .03, .06, .006, 'BRASS', hexc('#c9a24a', .10), tuple(ring[9] + u * .012)))
+    b = ring[int(np.argmin(ring[:, 2]))]; zt = b[2] - .03
+    g.merge(rod([[b[0], 0, b[2] + .005], [b[0], 0, zt]], .012, 'BRASS', hexc('#b8913e', .10), 8))
+    g.merge(revolve([(.002, .16), (.048, .16), (.052, .145), (.068, .012), (.064, 0.0), (.055, .012), (.042, .145), (.002, .15)],
+                    'BRASS', hexc('#b8913e', .10), 4), T(b[0], 0, zt - .16) @ Rz(math.pi / 4))
+    # 4 dark steel plates the hooves are bolted to
+    for hx, hy in (HF, HR):
+        for sy in (-1, 1):
+            g.merge(rbox(.22, .14, ZP, .005, 'PAINTMETAL', hexc('#2a2a2a', .12), (hx + .015, sy * hy, ZP * .5)))
+    # ALE-HOP decal on each flank patch, 1 cm off the outermost point of the flank under it
+    if decal_rect is not None:
+        u0, v0, u1, v1 = decal_rect; hw, hh, xc, zc = .275, .14, -.22, 1.00
+        reg = (np.abs(V[:, 0] - xc) < hw + .02) & (np.abs(V[:, 2] - zc) < hh + .02)
+        for sy in (1, -1):
+            y = sy * ((sy * V[reg & (sy * V[:, 1] > 0), 1]).max() + .01)
+            P4 = ([[xc + hw, y, zc - hh], [xc - hw, y, zc - hh], [xc - hw, y, zc + hh], [xc + hw, y, zc + hh]] if sy > 0 else
+                  [[xc - hw, y, zc - hh], [xc + hw, y, zc - hh], [xc + hw, y, zc + hh], [xc - hw, y, zc + hh]])
+            g.add(P4, [[0, 1, 2, 3]], 'SIGN_CARMEN', (1, 1, 1, 0), np.array([[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]]))
     return g
 
 

@@ -6,7 +6,8 @@ import { applyAtmo, mixAtmo, GOLDEN, U, type Atmo } from './atmosphere';
 import { setAnisotropy, useKTX2 } from './materials';
 import { loadArea, loadStatic, type Area } from './piazza';
 import { AreaSuns, loadPlanetLayout } from './planetLayout';
-import { makeSky } from './sky';
+import { makeSky, type SkyIslands } from './sky';
+import { corralejoFrame, islandWeight, localAxes, type IslandFrame } from './islands';
 
 /** The scooter can reflect its surroundings while parked near the fountain. */
 export const piazzaReflection: { texture: THREE.Texture | null } = { texture: null };
@@ -65,6 +66,7 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
   const [area, setArea] = useState<Area | null>(null); const [extras, setExtras] = useState<THREE.Group[]>([]);
   // planet layout (public/world/planet.json, optional): one sun and moon per area, blended at the focus; inside the piazza the approved ones as they are
   const suns = useRef<{ s: AreaSuns; piazza: number; sun0: THREE.Vector3 } | null>(null);
+  const isl = useRef<{ f: IslandFrame; s: AreaSuns; v: SkyIslands } | null>(null);       // Lobos and Lanzarote seen from Corralejo
   const atmo = useRef<Atmo>({ ...GOLDEN }); const sky = useMemo(makeSky, []); const sun = useRef<THREE.DirectionalLight>(null!); const sunDir = useRef(new THREE.Vector3(-0.8, 0.45, 0.36).normalize());
   const env = useRef<{ t: number; rt: THREE.WebGLRenderTarget | null; sun: THREE.Vector3; up: THREE.Vector3 }>({ t: -9, rt: null, sun: new THREE.Vector3(), up: new THREE.Vector3() }); const pr = useRef<PiazzaProbe | null>(null);
   useEffect(() => {
@@ -72,7 +74,7 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
     const layout = loadPlanetLayout().then(async L => { if (!L) return null; const g = await Promise.all((L.files?.areas ?? []).map(f => loadDistrict(f).catch(() => null))); return { L, groups: g.filter((x): x is THREE.Group => x !== null) }; });
     Promise.all([loadArea('piazza', onProgress), layout]).then(([a, lay]) => {
       if (dead) return; sunDir.current.fromArray(a.meta.sun).normalize();
-      if (lay) { const s = new AreaSuns(lay.L); suns.current = { s, piazza: s.index('piazza'), sun0: sunDir.current.clone() }; setExtras(lay.groups); }
+      if (lay) { const s = new AreaSuns(lay.L); suns.current = { s, piazza: s.index('piazza'), sun0: sunDir.current.clone() }; const fr = corralejoFrame(lay.L); isl.current = fr ? { f: fr, s, v: { w: 0, n: new THREE.Vector3(), e: new THREE.Vector3() } } : null; setExtras(lay.groups); }
       if (probe) {
         const R = a.meta.R, up = new THREE.Vector3(0, 1, 0), fx = 0, fy = 0.5, z = 1.9, d = Math.hypot(fx, fy), th = d / R, k = Math.sin(th) / d, h = R + z;   // fountain centre, local (0, .5)
         const pos = new THREE.Vector3(fx * k * h, Math.cos(th) * h, -fy * k * h); const p = new PiazzaProbe(pos); void up; const seen = new Set<THREE.Material>();
@@ -114,7 +116,8 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
     if (flight >= 0 || camera.position.length() <= 260) U.uFogD.value = 0;
     onAtmo?.(atmo.current);
     U.uTime.value = clock.elapsedTime;
-    sky.update(camera, orbit);
+    const il = isl.current; if (il) { il.v.w = islandWeight(il.s, camera.position); if (il.v.w > 0) localAxes(il.f, CU.copy(camera.position).normalize(), il.v.n, il.v.e); }
+    sky.update(camera, orbit, il?.v);
     const l = sun.current, d = U.uSunDir.value, a = atmo.current;
     l.color.setRGB(a.sun[0], a.sun[1], a.sun[2]); l.intensity = a.sunI; l.castShadow = a.sunI > 0.02;
     // snap the shadow frustum to texels so that it does not shimmer while walking

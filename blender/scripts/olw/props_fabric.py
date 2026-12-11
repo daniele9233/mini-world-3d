@@ -23,17 +23,19 @@ def awning(width=2.4, depth=1.1, stripes=('#efe6d6', '#b8242f'), drop=.24, seed=
         g.merge(rbox(.08, .05, .14, .010, 'IRON', ic, (x, -.025, -.42))); g.merge(revolve(cat([(.024, -.02)], [(.026, -.018)], [(.026, .018)], [(.024, .02)]), 'IRON', mulc(ic, 1.2), 12), T(*el) @ Ry(math.pi / 2))
     return age(g, seed, .04, wl=.4, z0=zf - drop, z1=zf - drop * .3, dirt=.15, dark=.04, base=.05)
 
-def parasol(seed=0, r=1.30, h=2.45, color='#ece2cf', open_=True, base='iron'):
-    """Cream market umbrella: 8 sagging panels, scalloped valance, top vent, wooden pole with runner and stretchers, heavy base."""
+def parasol(seed=0, r=1.30, h=2.45, color='#ece2cf', open_=True, base='iron', stripes=None):
+    """Cream market umbrella: 8 sagging panels, scalloped valance, top vent, wooden pole with runner and stretchers, heavy base.
+    stripes=(c1, c2): the panels alternate between the two colours (e.g. the black & white Bossa Beach parasol)."""
     rng = rng_(seed); g = Geo(); c = jitter(rng, _c(color, .0), .02, .006); wd = jitter(rng, col('#8a6a48', .2), .06); n = 8; zt = h; drop = .40
+    cs = None if stripes is None else [jitter(rng, _c(x, .0), .02, .006) for x in stripes]
     g.merge(rod(np.array([[0, 0, .03], [0, 0, h + .05]]), np.array([.022, .019]), 'WOOD', wd, 10))
     if open_:
         rib = lambda rho: np.c_[rho * r, zt - drop * rho ** 1.25]; nr, na = 8, 5
         for k in range(n):
-            a0 = TAU * k / n; a1 = TAU * (k + 1) / n; rho = np.linspace(.04, 1, nr); A = np.linspace(a0, a1, na); RR, AA = np.meshgrid(rho, A, indexing='ij'); f = np.sin(np.pi * (AA - a0) / (a1 - a0)); rr = RR * r * (1 - .035 * f * RR); zz = zt - drop * RR ** 1.25 - .045 * f * RR ** 1.5
-            Q = np.stack([np.cos(AA) * rr, np.sin(AA) * rr, zz], -1); tt = np.tile(np.asarray(c, float), Q.shape[:2] + (1,)); tt[..., 3] = .15 + .3 * RR; tt[..., :3] *= (1 - .06 * f * RR)[..., None]; g.merge(grid(Q, 'FABRIC', np.clip(tt, 0, 1), 'arc'))
+            ck = c if cs is None else cs[k % len(cs)]; a0 = TAU * k / n; a1 = TAU * (k + 1) / n; rho = np.linspace(.04, 1, nr); A = np.linspace(a0, a1, na); RR, AA = np.meshgrid(rho, A, indexing='ij'); f = np.sin(np.pi * (AA - a0) / (a1 - a0)); rr = RR * r * (1 - .035 * f * RR); zz = zt - drop * RR ** 1.25 - .045 * f * RR ** 1.5
+            Q = np.stack([np.cos(AA) * rr, np.sin(AA) * rr, zz], -1); tt = np.tile(np.asarray(ck, float), Q.shape[:2] + (1,)); tt[..., 3] = .15 + .3 * RR; tt[..., :3] *= (1 - .06 * f * RR)[..., None]; g.merge(grid(Q, 'FABRIC', np.clip(tt, 0, 1), 'arc'))
             ue = np.linspace(0, 1, 9); Ae = a0 + (a1 - a0) * ue; fe = np.sin(np.pi * ue); re = r * (1 - .035 * fe); ze = zt - drop - .045 * fe; vh = .12 - .045 * (1 - np.sqrt(np.clip(1 - ((ue * 2) % 1 * 2 - 1) ** 2, 0, 1)))
-            V = np.stack([np.stack([np.cos(Ae) * re * (1 + .01 * q), np.sin(Ae) * re * (1 + .01 * q), ze - vh * q], -1) for q in (0, .5, 1)], 1); tv = np.tile(np.asarray(c, float), V.shape[:2] + (1,)); tv[..., 3] = .4 + .5 * np.array([0, .5, 1])[None]; g.merge(grid(V, 'FABRIC', np.clip(tv, 0, 1), 'arc', flip=True))
+            V = np.stack([np.stack([np.cos(Ae) * re * (1 + .01 * q), np.sin(Ae) * re * (1 + .01 * q), ze - vh * q], -1) for q in (0, .5, 1)], 1); tv = np.tile(np.asarray(ck, float), V.shape[:2] + (1,)); tv[..., 3] = .4 + .5 * np.array([0, .5, 1])[None]; g.merge(grid(V, 'FABRIC', np.clip(tv, 0, 1), 'arc', flip=True))
             ar = rib(np.linspace(.02, 1.0, 7)); P = np.c_[np.cos(a0) * ar[:, 0], np.sin(a0) * ar[:, 0], ar[:, 1] - .012]; g.merge(rod(P, .0075, 'WOOD', wd, 6, up=(0, 0, 1)))
             q = rib(np.array([.42]))[0]; st = np.array([[math.cos(a0) * .035, math.sin(a0) * .035, h - .62], [math.cos(a0) * q[0], math.sin(a0) * q[0], q[1] - .018]]); g.merge(rod(st, .0065, 'WOOD', wd, 6))
             g.merge(revolve(cat([(.0005, -.010)], [(.008, -.008)], [(.008, .006)], [(.0005, .008)]), 'BRASS', col('#8f7140', .3), 6), T(math.cos(a0) * r, math.sin(a0) * r, zt - drop - .014))
