@@ -148,7 +148,7 @@ C_SPIAGGETTA = dict(x0=-27.0, x1=-8.0, wall=52.4, top=-.95, slope=.10, slope2=.0
 # P4: full Av. Maritima seafront (including approved P3 Fogalera), north/east promenade, harbour pier & cranes.
 # P5: Tapas Oscar (Calle Iglesia 17) + Calle Iglesia alley & neighboring Canarian facades.
 # P6: Av. Ntra. Sra. del Carmen + Roundabout + Clock Tower + Modern Shopping Arcade + Paseo Sur connector.
-# P7: Calle Geranio & Casa N 2 + west Corralejo neighborhood (completes 100% of Corralejo island!).
+# P7: Calle Geranio & Casa Loro + west Corralejo neighborhood (completes 100% of Corralejo island!).
 C_BUILT = [
     [(-62.0, -68.0), (46.0, -68.0), (46.0, 4.2), (1.0, 4.2), (1.0, 1.0), (-62.0, 1.0)],   # P2 full dunes, FV-104, 4 stone rings & west hills
     [(-34.0, 37.5), (-9.6, 37.5), (-9.6, 68.0), (-34.0, 68.0)],                  # P4 west + P3 Fogalera
@@ -164,7 +164,7 @@ C_BUILT = [
     [(-23.0, 10.6), (-2.3, 10.6), (-2.3, 38.4), (-23.0, 38.4)],                  # P6 Av. del Carmen west buildings, avenue & Calle Geranio mouth
     [(-13.0, 38.3), (-2.3, 38.3), (-2.3, 47.0), (-13.0, 47.0)],                  # P6 Av. del Carmen north pedestrian junction into Av. Maritima
     [(-2.5, 10.6), (16.5, 10.6), (16.5, 25.6), (-2.5, 25.6)],                    # P6 East modern shopping arcade + Paseo Sur infill house
-    [(-62.0, 1.0), (-22.1, 1.0), (-22.1, 38.2), (-62.0, 38.2)],                  # P7 Calle Geranio + Casa N 2 + ochre corner & neighborhood
+    [(-62.0, 1.0), (-22.1, 1.0), (-22.1, 38.2), (-62.0, 38.2)],                  # P7 Calle Geranio + Casa Loro + ochre corner & neighborhood
     [(-62.0, 37.8), (-33.5, 37.8), (-33.5, 58.0), (-62.0, 58.0)],                # P7 NW coastal residential pocket next to El Pescador
 ]
 C_RINGS = [((15, -21), 'loro'), ((26, -37), ''), ((-15, -39), ''), ((27, -9), '')]          # stone rings (5 m), 'loro' = their stop

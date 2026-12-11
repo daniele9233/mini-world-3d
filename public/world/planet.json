@@ -280,6 +280,17 @@
     "static": "corralejo_p5n_trans.glb"
    },
    {
+    "name": "corralejo_p8",
+    "static": "corralejo_p8.glb",
+    "inst": "corralejo_p8_inst.glb",
+    "bin": "corralejo_p8_inst.bin",
+    "meta": "corralejo_p8.json"
+   },
+   {
+    "name": "corralejo_p8_trans",
+    "static": "corralejo_p8_trans.glb"
+   },
+   {
     "name": "corralejo_p6",
     "static": "corralejo_p6.glb",
     "inst": "corralejo_p6_inst.glb",
@@ -308,17 +319,6 @@
    {
     "name": "corralejo_p7_trans",
     "static": "corralejo_p7_trans.glb"
-   },
-   {
-    "name": "corralejo_p8",
-    "static": "corralejo_p8.glb",
-    "inst": "corralejo_p8_inst.glb",
-    "bin": "corralejo_p8_inst.bin",
-    "meta": "corralejo_p8.json"
-   },
-   {
-    "name": "corralejo_p8_trans",
-    "static": "corralejo_p8_trans.glb"
    }
   ]
  }

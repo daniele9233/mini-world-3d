@@ -34,6 +34,16 @@ Passaggio finale di coerenza col video (`olw/canario.py`): `canario(stile)` tras
 
 Le regole predefinite di `town.py` e `arch.py` restano quelle della piazza: le chiavi nuove sono facoltative e le passa solo Corralejo (`blender/tests/test_canario.py` lo controlla). Restano come sono, perché vengono dai riferimenti: la facciata di Tapas Oscar, la casa col balcone canario accanto, l'ulivo nel vaso bianco all'angolo Ale-Hop, i ficus potati dell'avenida.
 
+## Vie di casa (11/12/2026)
+
+Dalla mappa colorata di Daniele e dalle foto di Street View (fuori dal repository).
+
+- **Parcheggio davanti a casa**: terra battuta (`GRAVEL`), rete verde su pali, paletti verdi con due fasce bianche sul bordo di C. Geraneo, muretti bianchi; auto di `roma_vehicles.roman_car` parcheggiate col muso verso la rete e in fila lungo il parapetto. Le auto stanno solo qui.
+- **Muri**: a sud di C. Anzuelo muro bianco con celosia di cotto e pilastri; sopra la costa parapetto bianco su zoccolo di pietra lavica.
+- **Lampioni**: neri con la testa a piramide rovesciata di vetro su Anzuelo ed Elcano; le lanterne classiche della bozza su Geraneo e Palangre.
+- **Isolato di casa**: palazzi canari di `nord_p8.casa` (beige, bianco con zoccolo rosso, bianco con zoccolo scuro e griglie blu, ocra, giallo con tapparelle, bianco con negozio di vetro all'angolo), 20 cm tra un palazzo e l'altro come in P6.
+- **Cantiere**: cemento grezzo, blocchi, ponteggi con reti verdi, guscio giallo con telo giallo sul tetto, gru arancione con la luce rossa in cima; nessun marchio né scritta (lo striscione è blu e vuoto).
+
 ## Insegne
 
 Le insegne vere restano (decisione di Daniele del 3/12): si rifanno da codice con un font libero (`olw/signs.py`), mai prese dalle foto. I cartelloni con foto di persone vere diventano manifesti generici.
@@ -43,3 +53,4 @@ Le insegne vere restano (decisione di Daniele del 3/12): si rifanno da codice co
 - Non usare i riferimenti come texture né pubblicarli.
 - Non cambiare la piazza né i moduli condivisi in modo non compatibile (`town.py` e `arch.py` hanno solo aggiunte: tetto piano, calce che usa i colori dell'intonaco, chiavi facoltative dello stile canario, tapparelle).
 - Niente persone, palme o ombrelloni finché non si decide la porzione che li prevede.
+- Auto solo nel parcheggio davanti a casa (chiesto da Daniele l'11/12), mai per strada.

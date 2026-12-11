@@ -3,7 +3,7 @@
 Piazza-grade detail modeled directly from references 01, 02 and Daniele's Street View refs:
 - Roundabout at (-6.0, 7.5) with dark volcanic asphalt carriageway, white zebra crosswalk & yield markings, raised pink-curb
   central island with agave/succulents & blue roundabout sign, seamlessly joining P2 FV-104 (south) and Paseo Sur (east).
-- West side of Av. del Carmen (x = -22.2..-13.0): 3-story white/caramel corner building, 3-story EDELWEISS & Canarian
+- West side of Av. del Carmen (x = -20.16..-13.0, on a pink-tile joint; their backs face C. J. S. Elcano): 3-story white/caramel corner building, 3-story EDELWEISS & Canarian
   green-balcony commercial blocks meeting P4 Fogalera at y=38.4, lined with 4 clipped round-canopy Ficus street trees.
 - East side of Av. del Carmen (x = 1.8..16.4): sleek modern white-parapet & charcoal-fascia shopping arcade (Sabina BEAUTY &
   FASHION, ALE-HOP) with recessed glowing displays, plus Canarian house fronting Paseo Sur & backing P4/P5.
@@ -345,7 +345,9 @@ def build(hfn=None, seed=66):
         in_ped_ave = (xc >= -9.25) & (xc <= -2.75) & (yc >= 13.85)
         in_rb_road = ((xc - CX) ** 2 + (yc - CY) ** 2 <= (R_OUT - .20) ** 2) | ((xc >= CX) & (yc >= 5.15) & (yc <= 9.85)) | ((xc >= -9.30) & (xc <= -2.70) & (yc <= CY))
         south_ok = np.where(xc <= 1.05, yc >= 1.55, yc >= 4.25)
-        return south_ok & (~in_p4_west) & (~in_p5) & (~in_beach_street) & (~in_p4_east) & (~in_ped_ave) & (~in_rb_road) & (yc <= 47.05)
+        in_anzuelo = (xc <= -11.3) & (yc >= 4.95) & (yc <= 9.35)          # 11/12: C. Anzuelo enters the roundabout from the west
+        in_elcano = (xc < -20.16) & (yc > 9.35)                           # C. J. S. Elcano behind the west buildings (P7)
+        return south_ok & (~in_anzuelo) & (~in_elcano) & (~in_p4_west) & (~in_p5) & (~in_beach_street) & (~in_p4_east) & (~in_ped_ave) & (~in_rb_road) & (yc <= 47.05)
 
     g.merge(_bevel_tiles(-22.8, 23.85, 1.55, 47.05, sx=.66, sy=.48, rng=rng, pal=ROSE_PAL,
                          z_fn=lambda x, y: np.zeros_like(x, float), mat='SLABS', keep_fn=keep_pink, mortar_hex='#96847c'))
@@ -360,6 +362,7 @@ def build(hfn=None, seed=66):
         return (xc >= CX) & (xc <= 23.85) & (yc >= 5.10) & (yc <= 9.90)
 
     g.merge(_asphalt_strip(-9.5, 23.85, 5.0, 10.2, step=.48, z=.018, mask_fn=in_road))
+    g.merge(_asphalt_strip(-22.8, -11.5, 4.95, 9.35, step=.48, z=.0165))       # 11/12: C. Anzuelo, from C. J. S. Elcano to the ring
     # Smooth 48-segment radially-subdivided circular roundabout asphalt annulus (ZERO stair-step & ZERO spherical chord sag!)
     rb_ring = lathe([(r_, .018) for r_ in np.linspace(R_IN - .12, R_OUT, 10)], 'ASPHALT', hexc('#3d3f44', .22), n=48).facing(np.array([0, 0, 1.0]))
     g.merge(rb_ring, T(CX, CY, 0.0))
@@ -384,6 +387,8 @@ def build(hfn=None, seed=66):
         g.merge(PC.rail_bar(np.c_[np.full(len(ys_k), kx), ys_k, _ramp_z(ys_k) + .015], .16, .065, 'STONE', kerb_c))
     for kx, ky0, ky1 in ((-9.32, 13.85, 46.8), (-2.68, 13.85, 32.2), (-2.68, 40.3, 46.8)):
         g.merge(rbox(.16, ky1 - ky0, .042, .008, 'STONE', kerb_c, (kx, (ky0 + ky1) * .5, .018), sub=(1, max(2, int((ky1 - ky0) / 2.2)), 1)))
+    for kx0, kx1, ky in ((-22.8, -11.9, 4.95), (-21.3, -12.15, 9.35)):
+        g.merge(rbox(kx1 - kx0, .16, .052, .010, 'STONE', kerb_c, ((kx0 + kx1) * .5, ky, .022), sub=(6, 1, 1)))
     for kx0, kx1, ky in ((.4, 23.8, 5.06), (.4, 23.8, 9.94)):
         g.merge(rbox(kx1 - kx0, .16, .052, .010, 'STONE', kerb_c, ((kx0 + kx1) * .5, ky, .022), sub=(10, 1, 1)))
     # low whitewashed coastal retaining wall along south edge of Paseo Sur facing P2 dunes (y = 4.30, x = 1.0..23.8)
@@ -403,6 +408,9 @@ def build(hfn=None, seed=66):
     # Stop bar & lane divider entering roundabout
     g.merge(rbox(2.8, .16, .008, .002, 'STONE', pm_c, (-4.4, 4.30, float(_ramp_z(4.30)) + .006)))
     g.merge(PC.rail_bar(np.array([[-6.0, 2.20, float(_ramp_z(2.20)) + .006], [-6.0, 4.20, float(_ramp_z(4.20)) + .006]]), .14, .008, 'STONE', pm_c))
+    for gy in np.linspace(5.35, 8.95, 5):                                     # give-way dashes where C. Anzuelo meets the ring
+        dy_ = gy - CY; gx = CX - math.sqrt((R_OUT + .3) ** 2 - dy_ * dy_)
+        g.merge(rbox(.16, .48, .008, .002, 'STONE', pm_c, (0, 0, 0)), T(gx, gy, .021) @ Rz(math.atan2(dy_, gx - CX)))
     # Dashed white centerline along Paseo Sur
     for dx_ in (2.4, 5.4, 8.4, 11.4, 14.4, 17.4, 20.4):
         g.merge(rbox(1.45, .12, .008, .002, 'STONE', pm_c, (dx_, 7.50, .021)))
@@ -452,8 +460,8 @@ def build(hfn=None, seed=66):
 
     # ------------------------------------------------ 2. OPEN SW ROUNDABOUT PALM CORNER (Clock Tower & Pizzeria removed per Daniele)
     dk_ch = hexc('#2a2c30', .20)
-    add_plant(sk, PLC.canarian_palm(seed=610, h=6.6, lean=.08, crown_scale=1.00), T(-14.3, 9.2, .01))
-    col_box(sk, 'hull_wood_p6_palm_clock', (-14.3, 9.2, 2.0), (.64, .64, 4.0))
+    add_plant(sk, PLC.canarian_palm(seed=610, h=6.6, lean=.08, crown_scale=1.00), T(-15.6, 10.12, .01))
+    col_box(sk, 'hull_wood_p6_palm_clock', (-15.6, 10.12, 2.0), (.64, .64, 4.0))
 
     # ------------------------------------------------ 4. WEST SIDE OF AV. DEL CARMEN (3 Piazza-Grade Canarian Commercial Buildings!)
     WH = hexc('#f0e9db', .14); roof_flat = dict(type='flat', parapet=.58, t=.25, coping=hexc('#dfd7c8', .18))
@@ -472,10 +480,11 @@ def build(hfn=None, seed=66):
             dict(t='win', x=4.95, w=1.22, h=1.42, z=7.42, sw=.14, lit=.60, box=True),
         ],
         1: [dict(t='win', x=2.4, w=1.10, h=1.28, z=4.38, sw=.14, lit=.35), dict(t='win', x=5.8, w=1.10, h=1.28, z=7.42, sw=.14, lit=.40)],
-        2: [dict(t='win', x=2.0, w=1.06, h=1.24, z=4.38, sw=.14, lit=.28), dict(t='win', x=4.6, w=1.06, h=1.24, z=7.42, sw=.14, lit=.32)],
+        2: [dict(t='door', x=1.4, w=.96, h=2.24, sur='plaster', trim=hexc('#4c3626', .05)), dict(t='win', x=3.6, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.22), dict(t='win', x=5.3, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.3),
+            dict(t='win', x=2.0, w=1.06, h=1.24, z=4.38, sw=.14, lit=0.28), dict(t='win', x=4.6, w=1.06, h=1.24, z=4.38, sw=.14, lit=0.36), dict(t='win', x=2.0, w=1.06, h=1.24, z=7.42, sw=.14, lit=0.25), dict(t='win', x=4.6, w=1.06, h=1.24, z=7.42, sw=.14, lit=0.32)],
         3: [dict(t='win', x=2.6, w=1.10, h=1.28, z=4.38, sw=.14, lit=.45), dict(t='win', x=5.8, w=1.10, h=1.28, z=7.42, sw=.14, lit=.30)],
     }
-    fr_w1 = TN.building(sk, 'hull_stone_p6_w1_angolo', [(-13.0, 10.8), (-13.0, 17.4), (-21.6, 17.4), (-21.6, 10.8)], Hw1, st_w1, fac_w1, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(), seed=61, wob=.015)
+    fr_w1 = TN.building(sk, 'hull_stone_p6_w1_angolo', [(-13.0, 10.8), (-13.0, 17.4), (-20.16, 17.4), (-20.16, 10.8)], Hw1, st_w1, fac_w1, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(), seed=61, wob=.015)
     Mw1 = fr_w1[0][0]
     # Warm caramel-ochre ground-floor frieze band & cream boutique awning + curved terracotta top eave accents (ref. 01!)
     g.merge(rbox(.14, 6.72, .56, .012, 'RENDER', hexc('#c47d3e', 0.0), (-12.96, 14.1, 3.04)))
@@ -487,7 +496,7 @@ def build(hfn=None, seed=66):
     g.merge(rbox(.96, 2.90, .18, .014, 'ROOF', hexc('#bc5e3b', .22), (-12.62, 12.4, Hw1 + .05)))
     sk.lights.append(light((-12.2, 14.1, 2.35), 42.0, (1.0, .78, .48), .20))
 
-    # 4b. Building W2: Warm Cream-Sandstone 3-Story Commercial Block — EDELWEISS (x = -22.2..-13.0, y = 17.6..27.4)
+    # 4b. Building W2: Warm Cream-Sandstone 3-Story Commercial Block — EDELWEISS (x = -20.16..-13.0, y = 17.6..27.4)
     Hw2 = 9.45
     st_w2 = canario(dict(wallmat='RENDER', plaster=WHITE_R, plaster2=hexc('#dfd3be', .17), h2=3.55, damage=0, streak=.1, band=hexc('#46423e', .18),
                  trim=hexc('#ddd4c2', .18), frame=hexc('#3a3632', .18), door=hexc('#3a3632', .18),
@@ -501,10 +510,11 @@ def build(hfn=None, seed=66):
             dict(t='win', x=6.8, w=1.42, h=1.44, z=7.62, sw=.14, lit=.55, box=True),
         ],
         1: [dict(t='win', x=3.2, w=1.10, h=1.24, z=4.72, sw=.14, lit=.35)],
-        2: [dict(t='win', x=2.8, w=1.10, h=1.24, z=4.72, sw=.14, lit=.28), dict(t='win', x=6.6, w=1.10, h=1.24, z=7.62, sw=.14, lit=.32)],
+        2: [dict(t='door', x=1.9, w=.96, h=2.24, sur='plaster', trim=hexc('#3a3632', .05)), dict(t='door', x=7.7, w=.96, h=2.24, sur='plaster', trim=hexc('#3a3632', .05)), dict(t='win', x=4.0, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.25), dict(t='win', x=5.8, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.2),
+            dict(t='win', x=2.6, w=1.06, h=1.24, z=4.72, sw=.14, lit=0.28), dict(t='win', x=4.9, w=1.06, h=1.24, z=4.72, sw=.14, lit=0.4), dict(t='win', x=7.2, w=1.06, h=1.24, z=4.72, sw=.14, lit=0.3), dict(t='win', x=2.6, w=1.06, h=1.24, z=7.62, sw=.14, lit=0.32), dict(t='win', x=4.9, w=1.06, h=1.24, z=7.62, sw=.14, lit=0.26), dict(t='win', x=7.2, w=1.06, h=1.24, z=7.62, sw=.14, lit=0.35)],
         3: [dict(t='win', x=3.2, w=1.10, h=1.24, z=4.72, sw=.14, lit=.35)],
     }
-    TN.building(sk, 'hull_stone_p6_w2_edelweiss', [(-13.0, 17.6), (-13.0, 27.4), (-22.2, 27.4), (-22.2, 17.6)], Hw2, st_w2, fac_w2, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=62, wob=.014)
+    TN.building(sk, 'hull_stone_p6_w2_edelweiss', [(-13.0, 17.6), (-13.0, 27.4), (-20.16, 27.4), (-20.16, 17.6)], Hw2, st_w2, fac_w2, rng, roof=roof_flat, bead=(0, 1, 2, 3), seed=62, wob=.014)
     g.merge(rbox(.22, 9.84, .82, .010, 'PAINTMETAL', dk_ch, (-12.92, 22.5, 3.16)))
     g.merge(_sign_panel_xy(rects['carmen_edelweiss'], -12.80, 22.5, 2.80, 3.52, 4.40, face='+x'))
     sk.lights.append(light((-12.1, 22.5, 2.38), 48.0, (1.0, .80, .50), .22))
@@ -515,7 +525,7 @@ def build(hfn=None, seed=66):
         for sy_, ang_ in ((-.56, 0.0), (.56, math.pi)):
             g.merge(PR.bistro_chair(655 + ti * 2 + int(sy_ > 0)), T(-11.85, ty_ + sy_, .003) @ Rz(ang_))
 
-    # 4c. Building W3: Weathered Canarian Lime-Plaster 3-Story Green-Balcony Block (x = -22.2..-13.0, y = 27.6..38.35)
+    # 4c. Building W3: Weathered Canarian Lime-Plaster 3-Story Green-Balcony Block (x = -20.16..-13.0, y = 27.6..38.35)
     Hw3 = 9.10; grn_r = hexc('#326a48', .18)
     st_w3 = canario(dict(wallmat='RENDER', plaster=WHITE_R, plaster2=hexc('#e8dfd0', .16), h2=3.34, damage=0, streak=.1, band=PC.BLUE,
                  trim=hexc('#dfd6c6', .18), frame=PC.BLUE_D, door=PC.BLUE_D, shutter=PC.BLUE,
@@ -529,10 +539,11 @@ def build(hfn=None, seed=66):
             dict(t='win', x=7.6, w=1.16, h=1.38, z=7.26, sw=.14, lit=.52, box=True),
         ],
         1: [dict(t='win', x=4.4, w=1.06, h=1.24, z=7.26, sw=.14, lit=.32)],
-        2: [dict(t='win', x=3.2, w=1.06, h=1.24, z=4.38, sw=.14, lit=.30), dict(t='win', x=7.4, w=1.06, h=1.24, z=7.26, sw=.14, lit=.36)],
+        2: [dict(t='door', x=6.2, w=.96, h=2.24, sur='plaster', trim=tuple(PC.BLUE_D[:3]) + (.05,)), dict(t='win', x=3.0, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.22), dict(t='win', x=8.8, w=1.06, h=1.24, z=1.05, sw=.14, lit=0.28),
+            dict(t='win', x=3.0, w=1.06, h=1.24, z=4.38, sw=.14, lit=0.3), dict(t='win', x=6.2, w=1.06, h=1.24, z=4.38, sw=.14, lit=0.34), dict(t='win', x=8.8, w=1.06, h=1.24, z=4.38, sw=.14, lit=0.26), dict(t='win', x=3.0, w=1.06, h=1.24, z=7.26, sw=.14, lit=0.36), dict(t='win', x=6.2, w=1.06, h=1.24, z=7.26, sw=.14, lit=0.3), dict(t='win', x=8.8, w=1.06, h=1.24, z=7.26, sw=.14, lit=0.4)],
         3: [],
     }
-    fr_w3 = TN.building(sk, 'hull_stone_p6_w3_balconi', [(-13.0, 27.6), (-13.0, 38.35), (-22.2, 38.35), (-22.2, 27.6)], Hw3, st_w3, fac_w3, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(), seed=63, wob=.015)
+    fr_w3 = TN.building(sk, 'hull_stone_p6_w3_balconi', [(-13.0, 27.6), (-13.0, 38.35), (-20.16, 38.35), (-20.16, 27.6)], Hw3, st_w3, fac_w3, rng, roof=roof_flat, bead=(0, 1, 2, 3), quoins=(), seed=63, wob=.015)
     Mw3 = fr_w3[0][0]
     g.merge(PR.awning(width=6.40, depth=1.32, stripes=('#f4eee2', '#355e8c'), drop=.22, seed=63, frame='#242830', box='#efeae0'), Mw3 @ T(5.35, 0, 2.98))
     # Signature muted-emerald horizontal balcony railings along the 2nd & 3rd floors!
