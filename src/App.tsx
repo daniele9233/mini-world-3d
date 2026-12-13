@@ -10,6 +10,7 @@ import { DrivableVespa } from './components/DrivableVespa';
 import { FlightPlane } from './components/FlightPlane';
 import { JuveniaEntranceDoor } from './components/JuveniaEntranceDoor';
 import { JuveniaTraffic } from './components/JuveniaTraffic';
+import { PortaDiRomaDoors } from './components/PortaDiRomaDoors';
 import { RomaEntranceDoor } from './components/RomaEntranceDoor';
 import { RomaTraffic } from './components/RomaTraffic';
 import { setDone } from './components/loading';
@@ -53,6 +54,7 @@ export function App() {
         <RomaEntranceDoor />
         <JuveniaTraffic />
         <JuveniaEntranceDoor />
+        <PortaDiRomaDoors />
         <CameraRig />
         <Director />
         <AudioSystem />

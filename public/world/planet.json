@@ -297,6 +297,17 @@
    {
     "name": "corralejo_p7_trans",
     "static": "corralejo_p7_trans.glb"
+   },
+   {
+    "name": "roma_porta_di_roma",
+    "static": "roma_porta_di_roma.glb",
+    "inst": "roma_porta_di_roma_inst.glb",
+    "bin": "roma_porta_di_roma_inst.bin",
+    "meta": "roma_porta_di_roma.json"
+   },
+   {
+    "name": "roma_porta_di_roma_trans",
+    "static": "roma_porta_di_roma_trans.glb"
    }
   ]
  }

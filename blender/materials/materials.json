@@ -444,5 +444,11 @@
   "tex": "signs_carmen_c.png",
   "rough": 0.55,
   "m": "none"
+ },
+ "SIGN_PORTA_DI_ROMA": {
+  "fam": "sign",
+  "tex": "signs_porta_di_roma_c.png",
+  "rough": 0.44,
+  "m": "none"
  }
 }

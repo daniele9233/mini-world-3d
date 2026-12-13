@@ -7,6 +7,7 @@ import { Matrix3, Vector3 } from 'three';
 import { R, projectOnTangent, upAt } from '../physics/planet';
 import { romaHeading, romaToPole, worldToRoma } from './roma';
 import { juveniaHeading, juveniaToPole, worldToJuvenia } from './juvenia';
+import { PDR_Z_0, pdrHeading, pdrToPole, worldToPortaDiRoma } from './portaDiRoma';
 import type { Seat } from './seats';
 
 const CORR_AZ = (-75 * Math.PI) / 180;
@@ -126,6 +127,15 @@ export function zoneNameAt(pos: Vector3): string | null {
     const [jx, jy] = j;
     if (jx >= -26 && jx <= 26 && jy >= -26 && jy <= 26) return 'Palestra Juvenia · Roma';
   }
+  const pdr = worldToPortaDiRoma(pos);
+  if (pdr) {
+    const [px, py, pz] = pdr;
+    if (px >= -26 && px <= 26 && py >= -26 && py <= 26) {
+      if (pz > 5.8) return 'Porta di Roma · Ingresso Nord (Piano 1)';
+      if (pz < 1.6 && px < -11.4) return 'Porta di Roma · Piazzale IKEA (Piano −1)';
+      return 'Galleria Porta di Roma · Piazzale Decathlon';
+    }
+  }
   const c = worldToCorr(pos);
   if (!c) return null;
   const [cx, cy] = c;
@@ -146,7 +156,7 @@ export function regionAt(pos: Vector3): WorldRegion | null {
     const poleArc = Math.acos(Math.max(-1, Math.min(1, pos.y / L))) * R;
     if (poleArc < 44) return 'piazza';
   }
-  if (worldToRoma(pos) || worldToJuvenia(pos)) return 'roma';
+  if (worldToRoma(pos) || worldToJuvenia(pos) || worldToPortaDiRoma(pos)) return 'roma';
   if (worldToCorr(pos)) return 'corralejo';
   return null;
 }
@@ -224,6 +234,15 @@ export const WORLD_PLACES: PlaceTarget[] = [
     pole: juveniaToPole(3.8, -11.6),
     heading: juveniaHeading([3.8, -11.6], [-2.0, -11.6]),
     z: 0.04,
+  },
+  {
+    id: 'porta_di_roma',
+    region: 'roma',
+    label: 'Porta di Roma',
+    subtitle: 'Roma · Galleria Commerciale',
+    pole: pdrToPole(1.5, -10.0),
+    heading: pdrHeading([1.5, -10.0], [7.0, 9.0]),
+    z: PDR_Z_0,
   },
   {
     id: 'carmen',
