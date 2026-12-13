@@ -1,0 +1,305 @@
+/* GIOIA 4K Intro + Interactive Avatar Hero layered cleanly above Our Little World */
+.gioia-landing {
+  --gioia-bg: #000000;
+  --gioia-bg-intro: #030304;
+  --gioia-ink: #f1eeec;
+  --gioia-muted: rgba(241, 238, 236, 0.48);
+  --gioia-terracotta: #e07855;
+  font-family: var(--sans);
+  color: var(--gioia-ink);
+}
+
+/* ======================================================
+   ACT 0: 4K INTRO SPLASH
+   ====================================================== */
+.gioia-landing .gioia-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 220;
+  background: var(--gioia-bg-intro);
+  display: grid;
+  place-items: center;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.95s ease;
+}
+
+.gioia-landing .gioia-splash.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.gioia-landing .gioia-splash video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.gioia-landing .gioia-splash-skip {
+  position: fixed;
+  right: 32px;
+  top: 26px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 12, 14, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.84);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.25s ease, color 0.25s ease;
+}
+
+.gioia-landing .gioia-splash-skip:hover {
+  border-color: rgba(255, 255, 255, 0.52);
+  color: #fff;
+}
+
+.gioia-landing .gioia-splash-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.gioia-landing .gioia-splash-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--gioia-terracotta);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+/* ======================================================
+   ACT 1: INTERACTIVE GIOIA HERO + SCROLL TRANSITION
+   ====================================================== */
+.gioia-landing .gioia-hero-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  overflow: hidden;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.gioia-landing .gioia-hero-stage.is-entered {
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.gioia-landing .gioia-layer-avatar {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: var(--gioia-bg);
+  isolation: isolate;
+  will-change: opacity;
+}
+
+.gioia-landing .gioia-hub {
+  --size: min(76vh, 52vw, 760px);
+  --head-top: 19vh;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  will-change: transform, opacity;
+}
+
+.gioia-landing .gioia-hub-title {
+  position: absolute;
+  inset: 7.2vh auto auto 50%;
+  margin: 0;
+  width: max-content;
+  padding-inline: 0.1em;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: min(26vw, 45vh);
+  font-weight: 900;
+  letter-spacing: -0.078em;
+  line-height: 0.9;
+  background: linear-gradient(177deg, #5f5c5c 7%, #9b9797 50%, #dedbda 93%);
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  transform: translateX(-52%) scaleX(1.16);
+  user-select: none;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.gioia-landing .gioia-hub-avatar {
+  position: absolute;
+  inset: var(--head-top) auto auto 50%;
+  margin: 0;
+  width: var(--size);
+  height: var(--size);
+  transform: translateX(-50%);
+  cursor: pointer;
+  z-index: 4;
+  will-change: transform, opacity;
+}
+
+.gioia-landing .gioia-hub-avatar canvas {
+  position: absolute;
+  inset: -7%;
+  width: 114%;
+  height: 114%;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+.gioia-landing .gioia-replay-top {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  transform: translateX(-50%);
+  z-index: 12;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(12, 12, 14, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(241, 238, 236, 0.78);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.25s ease, color 0.25s ease;
+}
+
+.gioia-landing .gioia-replay-top:hover {
+  border-color: rgba(224, 120, 85, 0.65);
+  color: #fff;
+}
+
+.gioia-landing .gioia-bottom-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  will-change: opacity, transform;
+}
+
+.gioia-landing .gioia-smile-quote {
+  margin: 0;
+  min-height: 28px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 24px;
+  color: rgba(241, 238, 236, 0.84);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.gioia-landing .gioia-smile-quote.visible {
+  opacity: 1;
+}
+
+.gioia-landing .gioia-scroll-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 0;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gioia-muted);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.25s ease;
+}
+
+.gioia-landing .gioia-scroll-hint:hover {
+  color: var(--gioia-ink);
+}
+
+.gioia-landing .gioia-scroll-hairline {
+  width: 1px;
+  height: 30px;
+  background: linear-gradient(to bottom, rgba(241, 238, 236, 0.75), transparent);
+  animation: gioiaHairlinePulse 1.9s ease-in-out infinite;
+}
+
+@keyframes gioiaHairlinePulse {
+  0%, 100% { transform: scaleY(0.4); opacity: 0.35; transform-origin: top; }
+  50% { transform: scaleY(1); opacity: 1; transform-origin: top; }
+}
+
+.gioia-landing .gioia-iris-ring {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: radial-gradient(
+    circle at 50% 44%,
+    rgba(226, 189, 133, 0.58) 0%,
+    rgba(224, 120, 85, 0.36) 36%,
+    rgba(12, 9, 7, 0.92) 72%
+  );
+  clip-path: circle(0% at 50% 44%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: clip-path, opacity;
+}
+
+/* Return button visible once inside Our Little World */
+.gioia-landing .gioia-back-btn {
+  position: fixed;
+  left: 22px;
+  top: 18px;
+  z-index: 40;
+  height: 34px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 234, 219, 0.18);
+  background: rgba(18, 13, 10, 0.52);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(243, 234, 219, 0.78);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity 0.45s ease, visibility 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, color 0.25s ease;
+}
+
+.gioia-landing .gioia-back-btn.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.gioia-landing .gioia-back-btn:hover {
+  border-color: rgba(226, 189, 133, 0.65);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gioia-landing .gioia-scroll-hairline { animation: none; }
+}

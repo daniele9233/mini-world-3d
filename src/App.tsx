@@ -27,6 +27,7 @@ import { MemoryCard } from './ui/MemoryCard';
 import { Pause } from './ui/Pause';
 import { Perf } from './ui/Perf';
 import { FlyInHint, Loading, Title } from './ui/Screens';
+import { GioiaLanding } from './ui/GioiaLanding';
 import { Touch } from './ui/Touch';
 
 // Soft shadows of the world (PCSS on the basic depth map): before the first shader is compiled.
@@ -78,6 +79,7 @@ export function App() {
       <Pause />
       <Perf />
       <Loading />
+      <GioiaLanding />
     </>
   );
 }
