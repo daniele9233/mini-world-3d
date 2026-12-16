@@ -57,6 +57,15 @@ test('the v2 in the piazza, the Nuova 4 after flying to Corralejo, the v2 again 
   expect((await character()).source).toBe('/models/gioia.glb');
 });
 
+test('the white tank top in Campo di Mare after flying home, the v2 again after flying back', async () => {
+  await expect.poll(async () => (await character()).loaded, { timeout: 60_000 }).toContain('campodimare');
+  await fly('campo_di_mare');
+  await expect.poll(async () => (await character()).look, { timeout: 30_000 }).toBe('campodimare');
+  expect((await character()).source).toBe('/models/gioia_campodimare.glb');
+  await fly('piazza');
+  await expect.poll(async () => (await character()).look, { timeout: 5_000 }).toBe('v2');
+});
+
 test('a teleport changes her at once (the camera cuts); a step across the edge in sight dissolves in half a second', async () => {
   // On the white road that comes into the dunes from the south (Corralejo local x 0); the edge of Corralejo is at y -72.
   const go = async (cy: number) => {

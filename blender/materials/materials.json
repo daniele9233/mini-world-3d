@@ -421,6 +421,11 @@
   "rough": 0.04,
   "m": "depth"
  },
+ "SEATYR": {
+  "fam": "seatyr",
+  "rough": 0.05,
+  "m": "depth"
+ },
  "SIGN": {
   "fam": "sign",
   "tex": "signs_c.png",
@@ -450,5 +455,14 @@
   "tex": "signs_porta_di_roma_c.png",
   "rough": 0.44,
   "m": "none"
+ },
+ "BRICKWARM": {
+  "fam": "std",
+  "set": "brick",
+  "uv": 0.45,
+  "rough": 1.0,
+  "n": 1.0,
+  "neutral": 1,
+  "m": "dirt"
  }
 }

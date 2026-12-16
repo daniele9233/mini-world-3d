@@ -286,10 +286,12 @@ cams = [
     ('pdr_ingresso_sud',  (6.0, 1.5),   (6.1, 13.5),   (5.8, -2.5, 5.10),    (7.6, 12.0, 8.8),    58, RP.Z_0),
     # 3. Piazzale Decathlon looking South-West toward Leroy Merlin (green ramp, Garden Center, 3D rooftop letters & pyramid)!
     ('pdr_leroy_merlin',  (3.0, -3.5),  (-9.0, -16.8), (5.5, -3.0, 5.45),    (-10.5, -16.8, 6.2), 62, RP.Z_0),
-    # 4. Piazzale Decathlon looking West-North-West across parapet toward Piano -1, descending escalator & IKEA!
-    ('pdr_ikea_parapet',  (0.5, -4.5),  (-18.0, 9.5),  (1.5, -5.5, 5.35),    (-17.0, 8.0, 5.8),   62, RP.Z_0),
-    # 5. Piano -1 Piazzale IKEA looking North-East at IKEA facade, descending escalator & Leroy Merlin glass pyramid!
-    ('pdr_piano_m1',      (-18.5, -4.0),(-15.0, 9.5),  (-22.8, -11.5, 2.35), (-13.5, 6.5, 5.2),   64, RP.Z_M1),
+    # 4. Piazzale IKEA (Piano -1) facing the covered stairs: Leroy Merlin gable on the right, Decathlon on the left, IKEA behind
+    ('pdr_piazzale_scale', (-20.5, -1.0), (-11.8, -0.3), (-21.2, 2.2, 2.45),  (-11.0, -3.2, 3.6),   74, RP.Z_M1),
+    # 5. Leroy Merlin entrance gable from the piazzale
+    ('pdr_leroy_ingresso', (-18.1, -6.0), (-18.1, -13.8),(-15.6, 3.2, 2.6),    (-18.4, -14.0, 6.4),  58, RP.Z_M1),
+    # 5b. Turning round: the long blue IKEA wall behind
+    ('pdr_ikea_spalle',    (-15.5, 0.5),  (-24.4, 2.0),  (-12.9, -3.0, 2.6),   (-24.4, 4.0, 6.0),    66, RP.Z_M1),
     # 6. Piano +1 East Promenade looking North straight at the Slanted Tower, Ingresso Principale Nord & Fratelli La Bufala!
     ('pdr_promenade_p1',  (18.6, 1.5),  (17.0, 15.8),  (18.5, -4.5, 9.25),   (17.6, 15.8, 12.6),  62, RP.Z_P1),
     # 7. Piano +1 Cinema Terrace looking West-North-West at UCI Cinemas IMAX brise-soleil + IKEA beyond!

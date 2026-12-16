@@ -2,12 +2,14 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { applyAtmo, mixAtmo, GOLDEN, U, type Atmo } from './atmosphere';
+import { applyAtmo, mixAtmo, goldenTowards, GOLDEN, SEA_DAY, U, type Atmo } from './atmosphere';
 import { setAnisotropy, useKTX2 } from './materials';
 import { loadArea, loadStatic, type Area } from './piazza';
 import { AreaSuns, loadPlanetLayout } from './planetLayout';
 import { makeSky, type SkyIslands } from './sky';
 import { corralejoFrame, islandWeight, localAxes, type IslandFrame } from './islands';
+import { CDM_NEAR, cdmLocal } from '../story/campoDiMare';
+import { R as PLANET_R } from '../physics/planet';
 
 /** The scooter can reflect its surroundings while parked near the fountain. */
 export const piazzaReflection: { texture: THREE.Texture | null } = { texture: null };
@@ -65,7 +67,7 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
   const { gl, scene, camera } = useThree();
   const [area, setArea] = useState<Area | null>(null); const [extras, setExtras] = useState<THREE.Group[]>([]);
   // planet layout (public/world/planet.json, optional): one sun and moon per area, blended at the focus; inside the piazza the approved ones as they are
-  const suns = useRef<{ s: AreaSuns; piazza: number; sun0: THREE.Vector3 } | null>(null);
+  const suns = useRef<{ s: AreaSuns; piazza: number; cdm: number; sun0: THREE.Vector3 } | null>(null);
   const isl = useRef<{ f: IslandFrame; s: AreaSuns; v: SkyIslands } | null>(null);       // Lobos and Lanzarote seen from Corralejo
   const atmo = useRef<Atmo>({ ...GOLDEN }); const sky = useMemo(makeSky, []); const sun = useRef<THREE.DirectionalLight>(null!); const sunDir = useRef(new THREE.Vector3(-0.8, 0.45, 0.36).normalize());
   const env = useRef<{ t: number; rt: THREE.WebGLRenderTarget | null; sun: THREE.Vector3; up: THREE.Vector3 }>({ t: -9, rt: null, sun: new THREE.Vector3(), up: new THREE.Vector3() }); const pr = useRef<PiazzaProbe | null>(null);
@@ -74,7 +76,7 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
     const layout = loadPlanetLayout().then(async L => { if (!L) return null; const g = await Promise.all((L.files?.areas ?? []).map(f => loadDistrict(f).catch(() => null))); return { L, groups: g.filter((x): x is THREE.Group => x !== null) }; });
     Promise.all([loadArea('piazza', onProgress), layout]).then(([a, lay]) => {
       if (dead) return; sunDir.current.fromArray(a.meta.sun).normalize();
-      if (lay) { const s = new AreaSuns(lay.L); suns.current = { s, piazza: s.index('piazza'), sun0: sunDir.current.clone() }; const fr = corralejoFrame(lay.L); isl.current = fr ? { f: fr, s, v: { w: 0, n: new THREE.Vector3(), e: new THREE.Vector3() } } : null; setExtras(lay.groups); }
+      if (lay) { const s = new AreaSuns(lay.L); suns.current = { s, piazza: s.index('piazza'), cdm: s.index('campo_di_mare'), sun0: sunDir.current.clone() }; const fr = corralejoFrame(lay.L); isl.current = fr ? { f: fr, s, v: { w: 0, n: new THREE.Vector3(), e: new THREE.Vector3() } } : null; setExtras(lay.groups); }
       if (probe) {
         const R = a.meta.R, up = new THREE.Vector3(0, 1, 0), fx = 0, fy = 0.5, z = 1.9, d = Math.hypot(fx, fy), th = d / R, k = Math.sin(th) / d, h = R + z;   // fountain centre, local (0, .5)
         const pos = new THREE.Vector3(fx * k * h, Math.cos(th) * h, -fy * k * h); const p = new PiazzaProbe(pos); void up; const seen = new Set<THREE.Material>();
@@ -87,7 +89,12 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
   }, [gl, scene]);
   useEffect(() => () => { piazzaReflection.texture = null; pr.current?.env?.dispose(); pr.current?.rt.dispose(); env.current.rt?.dispose(); }, []);
   useFrame(({ clock }) => {
+    // Campo di Mare and Corralejo face each other across the south pole: with the camera low in one, the other is hidden (never in flight)
+    const cp = camera.position, cl = cp.length() - PLANET_R < 30 ? cdmLocal(cp) : null;
+    const hideCorr = !!cl && cl[3] <= CDM_NEAR, hideCdm = !!cl && cl[3] > CDM_NEAR && cl[1] > 60;
     for (const district of extras) {
+      if (district.name.startsWith('corralejo_')) district.visible = !hideCorr;
+      else if (district.name.startsWith('roma_campo_di_mare')) district.visible = !hideCdm;
       const detail = district.userData.detailLayer as THREE.Group | undefined;
       if (detail) {
         const bounds = detail.userData.bounds as THREE.Sphere;
@@ -99,10 +106,13 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
       const i = ls.s.at(f, 'sun', SV); if (i === ls.piazza) sunDir.current.copy(ls.sun0); else { sunDir.current.copy(SV); local = true; }
       const j = ls.s.at(f, 'moon', SV); if (j === ls.piazza) U.uMoonDir.value.copy(MOON0); else { U.uMoonDir.value.copy(SV); local = true; }
     }
+    // Campo di Mare: a sunny day at the sea instead of the golden hour (its weight is 0 everywhere else, which keeps GOLDEN as it is)
+    const wSea = ls && ls.cdm >= 0 ? ls.s.w[ls.cdm] : 0;
+    U.uClear.value = wSea * Math.max(0, 1 - t);
     const flight = space?.() ?? -1;
     const orbit = Math.max(0, flight);
     U.uOrbit.value = orbit;
-    mixAtmo(t, atmo.current);
+    mixAtmo(t, atmo.current, goldenTowards(SEA_DAY, wSea));
     if (orbit > 0) {
       // Preserve terrain colour and warm windows against the deep sky, even on the unlit hemisphere.
       atmo.current.skyI += 1.08 * orbit;

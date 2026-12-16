@@ -102,6 +102,12 @@ CORR = Frame(CORR_S * math.cos(math.radians(CORR_AZ)), CORR_S * math.sin(math.ra
 # Their local south faces the piazza (where the road arrives).
 RES = [('riserva_1', 95.0, 112.0), ('riserva_2', 150.0, 112.0), ('riserva_3', 200.0, 112.0), ('riserva_4', 30.0, 112.0)]   # name, bearing, distance
 RESERVED = {n: Frame(s * math.cos(math.radians(a)), s * math.sin(math.radians(a)), a - 90.0) for n, a, s in RES}
+# 16/12/2026: Campo di Mare (Marina di Cerveteri), the neighbourhood where Daniele and Gioia live. Daniele: «mettilo sempre
+# a Roma, più distante di Corralejo, più vicino alla Mangiatoia o Porta di Roma ma non proprio attaccato». Beyond La Mangiatoia
+# (riserva_1) on the same bearing, on the far side of the planet from Corralejo; the planet is open sea there, so the area
+# brings its own ground (olw/roma_campo_di_mare.py) and a white road to the Mangiatoia plateau. Local north = the sea.
+CDM_AZ, CDM_S = 95.0, 210.0
+CDM = Frame(CDM_S * math.cos(math.radians(CDM_AZ)), CDM_S * math.sin(math.radians(CDM_AZ)), CDM_AZ - 90.0)
 RES_HALF = 20.0                                                  # half size of a reserved square
 RES_MARGIN = 7.0                                                 # flat walkable border around it
 
@@ -258,6 +264,9 @@ PIAZZA_LOCAL_SUN = (math.degrees(math.asin(PIAZZA_SUN[2])), math.degrees(math.at
 for n, f in RESERVED.items(): ANCHORS.append(_anchor(n, f, (0, 0), 22.0, 34.0, PIAZZA_LOCAL_SUN))
 # The moved north keeps the light it was approved with: the town sun carried north by C_DY with it, weighted around the moved part.
 _nord = _anchor('corralejo_nord', CORR, (-4, 30 + C_DY), 18.0, 22.0, (13.0, 258.0)); _nord['c'] = unit(CORR.to_planet([[-4.0, 78.0, 0.0]])[0]); ANCHORS.append(_nord)
+# Campo di Mare: a sun close to La Mangiatoia's (they blend over the white road), a little more to the south so that the
+# fronts on Via delle Gerbere (their home) are in the light and the sea is lit from behind the viewer.
+ANCHORS.append(_anchor('campo_di_mare', CDM, (0, 8), 58.0, 26.0, (50.0, 226.0)))   # sunny day at the sea: high sun from the street side, a little from the west for relief, the facades and the sea lit (photos 25-28)
 MIN_ELEV = 6.0          # the engine never lets the blended sun (or moon) go lower than this above the local horizon
 
 def weights(D):
@@ -281,4 +290,4 @@ def sun_at(D, key='sun', clamp=True):
 def layout_json(yup):
     """What the engine needs (three.js axes through `yup`)."""
     return dict(R=R, anchors=[dict(name=a['name'], c=yup(a['c']).tolist(), core=a['core'], fall=a['fall'], sun=yup(a['sun']).tolist(), moon=yup(a['moon']).tolist()) for a in ANCHORS],
-                areas=dict(piazza=dict(x=0.0, y=0.0, yaw=0.0), corralejo=dict(x=CORR.x, y=CORR.y, yaw=CORR.yaw), **{n: dict(x=f.x, y=f.y, yaw=f.yaw) for n, f in RESERVED.items()}))
+                areas=dict(piazza=dict(x=0.0, y=0.0, yaw=0.0), corralejo=dict(x=CORR.x, y=CORR.y, yaw=CORR.yaw), campo_di_mare=dict(x=CDM.x, y=CDM.y, yaw=CDM.yaw), **{n: dict(x=f.x, y=f.y, yaw=f.yaw) for n, f in RESERVED.items()}))

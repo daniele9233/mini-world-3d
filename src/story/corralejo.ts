@@ -8,6 +8,7 @@ import { R, projectOnTangent, upAt } from '../physics/planet';
 import { romaHeading, romaToPole, worldToRoma } from './roma';
 import { juveniaHeading, juveniaToPole, worldToJuvenia } from './juvenia';
 import { PDR_Z_0, pdrHeading, pdrToPole, worldToPortaDiRoma } from './portaDiRoma';
+import { CDM_HOME_DOOR, CDM_Z_SW, cdmHeading, cdmToPole, worldToCampoDiMare } from './campoDiMare';
 import type { Seat } from './seats';
 
 const CORR_AZ = (-75 * Math.PI) / 180;
@@ -139,6 +140,11 @@ export function zoneNameAt(pos: Vector3): string | null {
       return 'Galleria Porta di Roma · Piazzale Decathlon';
     }
   }
+  const cdm = worldToCampoDiMare(pos);
+  if (cdm) {
+    const name = campoDiMareZone(cdm[0], cdm[1]);
+    if (name) return name;
+  }
   const c = worldToCorr(pos);
   if (!c) return null;
   const [cx, cy] = c;
@@ -150,6 +156,23 @@ export function zoneNameAt(pos: Vector3): string | null {
   return 'Corralejo';
 }
 
+/** Campo di Mare zones along their walk to the sea (local metres of roma_campo_di_mare.py). */
+function campoDiMareZone(x: number, y: number): string | null {
+  const inIsthmus = y >= -76 && y < -56 && Math.abs(x) <= 8;
+  if (!inIsthmus && (x < -52 || x > 58 || y < -56 || y > 92)) return null;
+  if (inIsthmus) return 'Campo di Mare';
+  if (y > 58.8) return 'Spiaggia di Campo di Mare';
+  if (y > 42.6) return 'Lungomare · Campo di Mare';
+  if (x >= 20.0 && x <= 37.0 && y >= -16.0) return 'Viale Adriatico';
+  if (y >= -11.5 && y <= -3.0) return 'Via degli Eucalipti';
+  if (x <= -39.4 && y > -37.4 && y < -11.0) return 'Via delle Peonie';
+  if (y <= -33.6 && x <= 22.0) {
+    const d = Math.hypot(x - CDM_HOME_DOOR[0], y - CDM_HOME_DOOR[1]);
+    return d < 9 ? 'Casa nostra · Via delle Gerbere' : 'Via delle Gerbere';
+  }
+  return 'Campo di Mare';
+}
+
 export type WorldRegion = 'piazza' | 'roma' | 'corralejo';
 
 /** Current macro-region of the miniature planet, used by the compact flight menu. */
@@ -159,7 +182,7 @@ export function regionAt(pos: Vector3): WorldRegion | null {
     const poleArc = Math.acos(Math.max(-1, Math.min(1, pos.y / L))) * R;
     if (poleArc < 44) return 'piazza';
   }
-  if (worldToRoma(pos) || worldToJuvenia(pos) || worldToPortaDiRoma(pos)) return 'roma';
+  if (worldToRoma(pos) || worldToJuvenia(pos) || worldToPortaDiRoma(pos) || worldToCampoDiMare(pos)) return 'roma';
   if (worldToCorr(pos)) return 'corralejo';
   return null;
 }
@@ -246,6 +269,24 @@ export const WORLD_PLACES: PlaceTarget[] = [
     pole: pdrToPole(1.5, -10.0),
     heading: pdrHeading([1.5, -10.0], [7.0, 9.0]),
     z: PDR_Z_0,
+  },
+  {
+    id: 'campo_di_mare',
+    region: 'roma',
+    label: 'Casa nostra',
+    subtitle: 'Campo di Mare · Via delle Gerbere',
+    pole: cdmToPole(CDM_HOME_DOOR[0], -38.4),
+    heading: cdmHeading([CDM_HOME_DOOR[0], -38.4], CDM_HOME_DOOR),
+    z: 0,
+  },
+  {
+    id: 'campo_di_mare_mare',
+    region: 'roma',
+    label: 'Il mare di Campo di Mare',
+    subtitle: 'Lungomare · Spiaggia',
+    pole: cdmToPole(28.0, 55.6),
+    heading: cdmHeading([28.0, 55.6], [28.0, 80.0]),
+    z: CDM_Z_SW,
   },
   {
     id: 'carmen',

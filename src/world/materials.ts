@@ -139,6 +139,47 @@ const FRAG_SHALLOW_N = /* glsl */ `
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec3 tt = normalize(q0 - normal*dot(q0, normal)), bb = cross(normal, tt);
     normal = normalize(normal + tt*sl.x + bb*sl.y); }
 `;
+// Tyrrhenian sea at Campo di Mare: flat sea with small waves over dark volcanic sand. Light turquoise on the shore, deep blue
+// towards the horizon, white swash foam and thin breaking lines moving in, sun sparkles. vTint.a = signed depth / 3 m + .1 (so the
+// waterline falls where it really is between two vertices), vTint.r = edge fade.
+const FRAG_SEATYR = /* glsl */ `
+  { float dpt = vTint.a - .1; float edge = clamp(vTint.r, 0., 1.); float t = uTime;
+    vec3 up = normalize(vWP); vec3 ax = normalize(cross(up, vec3(0.,0.,1.))); vec3 ay = cross(up, ax); vec2 p = vec2(dot(vWP, ax), dot(vWP, ay));
+    float g1 = texture2D(tG, p*.061 + vec2(t*.004, 0.)).b, g2 = texture2D(tG, p*.19 + .31).g, g3 = texture2D(tG, p*.033 - vec2(0., t*.003)).r;
+    vec3 shal = vec3(.050, .235, .215), mid = vec3(.016, .105, .165), deep = vec3(.006, .040, .105);
+    vec3 col = mix(shal, mid, smoothstep(.03, .32, dpt)); col = mix(col, deep, smoothstep(.30, .80, dpt));
+    col *= .90 + .20*g3;                                              // slow patches of colour, as wind on the water
+    vec3 sandW = vec3(.060, .052, .044);                              // wet dark sand seen through the first centimetres
+    col = mix(sandW, col, smoothstep(.0, .05, dpt));
+    // swash: the water slides up and back on the sand, a lacy white ribbon at its edge
+    float sw = .010*sin(t*.85 + p.x*.31 + g2*2.4) + .004*sin(t*1.7 + p.y*.6);
+    float fBand = (1. - smoothstep(.006, .060, max(dpt + sw, 0.))) * smoothstep(-.012, .002, dpt + sw);
+    float lace = smoothstep(.25, .70, g2*.6 + .4*(.5 + .5*sin(p.x*3.7 - t*.8 + g1*6.)));
+    float foam = fBand*(.55 + .6*lace) + (1. - smoothstep(.0, .11, max(dpt + sw*1.6, 0.)))*smoothstep(-.006, .01, dpt)*lace*.35;
+    // small waves breaking: thin lines on the depth contours that move in towards the shore and fade
+    float ph = dpt*70. + t*1.25 + g1*1.6; float wl = smoothstep(.86, .985, sin(ph)) * smoothstep(.17, .04, dpt) * smoothstep(.0, .025, dpt) * smoothstep(.22, .55, g2*.7 + g1*.5);
+    foam = clamp(foam + wl*.85, 0., 1.);
+    float dayK = clamp(dot(uSunC, vec3(.3, .5, .2))*.6, 0., 1.);       // at dusk the foam is grey, not a glowing line
+    col = mix(col, vec3(.86, .88, .86)*mix(.30, 1., dayK), foam*mix(.7, .92, dayK));
+    // sun sparkles on the ripples (sparse, twinkling, only by day)
+    vec2 cell = floor(p*3.2); float h = fract(sin(dot(cell, vec2(127.1, 311.7)))*43758.5); float tw = .5 + .5*sin(t*(2.2 + h*4.) + h*40.);
+    vec2 cf = fract(p*3.2) - .5; float spark = step(.955, h) * smoothstep(.22, .0, length(cf)) * tw*tw;
+    float dc = length(vWP - cameraPosition); spark *= smoothstep(2., 5., dc) * (1. - smoothstep(30., 60., dc)) * smoothstep(.04, .2, dpt) * clamp(dot(uSunDir, up)*2., 0., 1.);
+    totalEmissiveRadiance += uSunC * spark * .16;
+    float waterA = smoothstep(-.002, .035, dpt + sw) * mix(.80, 1., smoothstep(.04, .25, dpt));
+    diffuseColor.rgb = col; diffuseColor.a = clamp(max(waterA, foam*.95) * edge, 0., 1.);
+    olwRough = mix(.05, .7, foam); olwMetal = 0.; }
+`;
+const FRAG_SEATYR_N = /* glsl */ `
+  { vec3 p = vWP*1.1; float t = uTime;
+    vec2 d1 = vec2(cos(p.x*1.2 + t*1.05 + p.z*.5), cos(p.z*1.0 - t*.85 + p.y*.35));
+    vec2 d2 = vec2(cos(p.y*2.9 - t*1.6 + p.x*1.1), cos(p.x*2.6 + t*1.4 - p.z*.8));
+    vec2 d3 = vec2(cos(p.z*6.3 + t*2.3 + p.x*.4), cos(p.y*5.7 - t*2.0));
+    float dc = length(vWP - cameraPosition); float fadeW = clamp(1. - dc/110., .12, 1.) * smoothstep(.004, .05, vTint.a - .1);
+    vec2 sl = (d1*.050 + d2*.032 + d3*.018)*fadeW;
+    vec3 q0 = dFdx(-vViewPosition); vec3 tt = normalize(q0 - normal*dot(q0, normal)), bb = cross(normal, tt);
+    normal = normalize(normal + tt*sl.x + bb*sl.y); }
+`;
 // shop signs: the atlas painted in tools (blender/scripts/olw/signs.py), uv = atlas coordinates
 const FRAG_SIGN = /* glsl */ `
   { vec2 m = vUvM;
@@ -183,6 +224,7 @@ export function makeMaterial(key: string, o: MatOpts = {}): THREE.Material {
   else if (hasTex && fam === 'std') { defines.OLW_GRUNGE = ''; uni.tG = { value: tex('grunge.png') }; }
   if (fam === 'leaf') { defines.OLW_LEAF = ''; defines.OLW_WIND = ''; uni.uTrans = { value: d.trans ?? 0.4 }; }
   if (fam === 'ground') { Object.assign(uni, { tG: { value: tex('grunge.png') }, tS: { value: tex('soilfine_c.jpg', true) }, tSa: { value: tex('sand_c.jpg', true) } }); }
+  if (fam === 'seatyr') { defines.OLW_SHALLOW = ''; uni.tG = { value: tex('grunge.png') }; m.transparent = true; m.depthWrite = false; }
   if (fam === 'shallow') { defines.OLW_SHALLOW = ''; uni.tG = { value: tex('grunge.png') }; m.transparent = true; m.depthWrite = false; }
   if (fam === 'sign') { defines.OLW_SIGN = ''; uni.tSign = { value: tex(d.tex ?? 'signs_c.png', true) }; }
   const glass = fam === 'glass';
@@ -194,12 +236,13 @@ export function makeMaterial(key: string, o: MatOpts = {}): THREE.Material {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_MAIN).replace('#include <project_vertex>', '#include <project_vertex>\n' + VERT_WIND);
     if (!s.vertexShader.includes('attribute vec2 uv;')) s.vertexShader = s.vertexShader.replace('attribute vec4 _tint;', 'attribute vec4 _tint;');
     let f = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_PARS);
-    let map = fam === 'window' ? FRAG_WINDOW : fam === 'ground' ? FRAG_GROUND : fam === 'beachsand' ? FRAG_BEACHSAND : fam === 'dunesand' ? FRAG_DUNESAND : fam === 'water' ? FRAG_WATER : fam === 'shallow' ? FRAG_SHALLOW : fam === 'sign' ? FRAG_SIGN : fam === 'pool' ? FRAG_POOL : FRAG_MAP;
+    let map = fam === 'window' ? FRAG_WINDOW : fam === 'ground' ? FRAG_GROUND : fam === 'beachsand' ? FRAG_BEACHSAND : fam === 'dunesand' ? FRAG_DUNESAND : fam === 'water' ? FRAG_WATER : fam === 'shallow' ? FRAG_SHALLOW : fam === 'seatyr' ? FRAG_SEATYR : fam === 'sign' ? FRAG_SIGN : fam === 'pool' ? FRAG_POOL : FRAG_MAP;
     if (fam === 'lamp') map = 'diffuseColor.rgb = vTint.rgb*.25; totalEmissiveRadiance += vTint.rgb*vTint.a*uGlow*2.2; olwRough = .4;';
     f = f.replace('#include <map_fragment>', map).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = olwRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = olwMetal;').replace('#include <normal_fragment_maps>', FRAG_NORMAL).replace('#include <lights_fragment_maps>', FRAG_LIGHTS_MAPS).replace('#include <fog_fragment>', FRAG_FOG);
     if (fam === 'ground') f = f.replace('#include <normal_fragment_maps>', '');
     if (fam === 'water') f = f.replace(FRAG_NORMAL, FRAG_WATER_N);
     if (fam === 'shallow') f = f.replace(FRAG_NORMAL, FRAG_SHALLOW_N);
+    if (fam === 'seatyr') f = f.replace(FRAG_NORMAL, FRAG_SEATYR_N).replace('*vis*uEnvK; }', '*vis*uEnvK*mix(vec3(1.), vec3(.50, .68, .92), clamp(dot(uSunC, vec3(.3, .5, .2))*.6, 0., 1.)); }');   // by day the sea mirrors a deeper blue than the hazy horizon
     if (fam === 'pool') f = f.replace(FRAG_NORMAL, FRAG_POOL_N).replace('#include <opaque_fragment>', POOL_OUT);
     if (fam === 'leaf') f = f.replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + LEAF_DIRECT);
     if (glass) f = f.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.rgb = totalSpecular*.55 + totalDiffuse*opacity; gl_FragColor.a = clamp(opacity + dot(totalSpecular, vec3(.3,.5,.2))*.3, 0., 1.);');

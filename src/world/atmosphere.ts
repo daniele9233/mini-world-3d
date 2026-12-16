@@ -36,15 +36,34 @@ export const NIGHT: Atmo = {
   exposure: 1.75, saturation: 1.1, contrast: 0.5, lift: [0.0, 0.002, 0.008], gain: [1.0, 1.0, 1.03], shaft: 0, bloom: 0.9,
 };
 
+// Campo di Mare only (WorldVisual blends it in by the area's weight): a sunny summer day at the sea, high warm-white sun,
+// clear saturated blue sky with few clouds, crisp shadows. Blue hour and night stay the shared ones.
+export const SEA_DAY: Atmo = {
+  sun: c('#fff3e2'), sunI: 5.4, sky: c('#9ec2ee'), skyI: 0.85, lobe: c('#fff0dc'), lobeI: 0.35, bounceI: 1.0, lamp: c('#ffb466'), lampI: 0.12, glow: 0.4, windows: 0.06,
+  fogCool: c('#a9c3e6', 0.7), fogWarm: c('#fff0d8', 1.0), fogD: 0.0026,
+  zenith: c('#2a6cd0'), mid: c('#7fb2ec'), horizon: c('#d4e6f8'), sunGlow: c('#fff3e0', 1.25), sunDisc: 1, clouds: c('#ffffff', 1.3), cloudShade: c('#a9bad6', 0.95), stars: 0,
+  exposure: 0.95, saturation: 1.3, contrast: 0.62, lift: [0.0, 0.0, 0.003], gain: [1.0, 1.0, 1.0], shaft: 0.2, bloom: 0.3,
+};
+
 const lerpV = (a: number[], b: number[], t: number) => a.map((x, i) => x + (b[i] - x) * t);
-export function mixAtmo(t: number, out: Atmo = { ...GOLDEN }): Atmo {
-  const a = t <= 1 ? GOLDEN : BLUE, b = t <= 1 ? BLUE : NIGHT, k = THREE.MathUtils.clamp(t <= 1 ? t : t - 1, 0, 1), s = k * k * (3 - 2 * k);
+const _g: Atmo = { ...GOLDEN };
+/** GOLDEN moved towards `b` by k. With k = 0 it is GOLDEN itself, so every other area stays exactly as it was. */
+export function goldenTowards(b: Atmo, k: number): Atmo {
+  if (k <= 0) return GOLDEN;
+  for (const key of Object.keys(GOLDEN) as (keyof Atmo)[]) {
+    const x = GOLDEN[key], y = b[key];
+    (_g as unknown as Record<string, unknown>)[key] = Array.isArray(x) ? lerpV(x, y as number[], k) : (x as number) + ((y as number) - (x as number)) * k;
+  }
+  return _g;
+}
+export function mixAtmo(t: number, out: Atmo = { ...GOLDEN }, g: Atmo = GOLDEN): Atmo {
+  const a = t <= 1 ? g : BLUE, b = t <= 1 ? BLUE : NIGHT, k = THREE.MathUtils.clamp(t <= 1 ? t : t - 1, 0, 1), s = k * k * (3 - 2 * k);
   for (const key of Object.keys(a) as (keyof Atmo)[]) {
     const x = a[key], y = b[key];
     (out as unknown as Record<string, unknown>)[key] = Array.isArray(x) ? lerpV(x, y as number[], s) : (x as number) + ((y as number) - (x as number)) * s;
   }
   // the direct light crosses zero at blue hour: sun before, moon after
-  out.sunI = t <= 1 ? GOLDEN.sunI * Math.max(0, 1 - t * 1.6) : NIGHT.sunI * Math.max(0, (t - 1.3) / 0.7);
+  out.sunI = t <= 1 ? g.sunI * Math.max(0, 1 - t * 1.6) : NIGHT.sunI * Math.max(0, (t - 1.3) / 0.7);
   return out;
 }
 
@@ -55,7 +74,7 @@ export const U = {
   uGlow: { value: 1 }, uWindows: { value: 0 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() },
   uFogCool: { value: new THREE.Color() }, uFogWarm: { value: new THREE.Color() }, uOrbit: { value: 0 }, uFogD: { value: 0.005 }, uEnvK: { value: 1 },
   uZenith: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSunGlow: { value: new THREE.Color() }, uSunDisc: { value: 1 },
-  uCloud: { value: new THREE.Color() }, uCloudSh: { value: new THREE.Color() }, uStars: { value: 0 }, uMoonDir: { value: new THREE.Vector3(0.45, 0.66, -0.6).normalize() }, uNightK: { value: 0 },
+  uCloud: { value: new THREE.Color() }, uClear: { value: 0 }, uCloudSh: { value: new THREE.Color() }, uStars: { value: 0 }, uMoonDir: { value: new THREE.Vector3(0.45, 0.66, -0.6).normalize() }, uNightK: { value: 0 },
 };
 
 export function applyAtmo(a: Atmo, t: number, sunDir: THREE.Vector3) {

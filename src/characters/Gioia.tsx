@@ -10,7 +10,7 @@ import { runtime } from '../store/runtime';
 import { globeFlight } from '../story/globeFlight';
 import { vespa } from '../story/vespa';
 import { parseAnimMeta } from './clips';
-import { LOOKS, lookAt, type LookName } from './looks';
+import { LOOKS, WARDROBE, lookAt, type LookName } from './looks';
 import { GioiaRig } from './rig';
 
 /**
@@ -66,7 +66,11 @@ export function Gioia() {
 
     /** The other outfits, in the background once the game is on: the loading screen does not get longer. */
     async function loadWardrobe() {
-      const look: LookName = 'corralejo';
+      for (const look of WARDROBE) await loadLook(look);
+    }
+
+    async function loadLook(look: LookName) {
+      if (dead) return;
       const l = LOOKS[look];
       const gltf = await loadGltf(l.model).catch(() => null);
       if (!gltf || dead) return;

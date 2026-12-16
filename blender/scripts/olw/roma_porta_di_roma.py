@@ -21,6 +21,7 @@ Authored flat in `L.RESERVED['riserva_3']`, bent onto the R = 90 m planet by `bu
 import math
 import numpy as np
 from .core import *
+from .core import TAU
 from . import (
     town as TN,
     signs_porta_di_roma as SP,
@@ -39,6 +40,11 @@ Z_M1  = 0.14   # Piano -1: Piazzale IKEA & Piramide Leroy Merlin
 Z_0   = 3.14   # Piano 0 : Piazzale Decathlon & Ingresso Sud (Delta = +3.00 m above P-1)
 Z_P1  = 7.24   # Piano +1: Terrazza Superiore, Promenade & Ingresso Principale Nord sotto la Torre (Delta = +4.10 m above P0)
 
+# Piazzale IKEA / Leroy Merlin (Piano -1), as in Daniele's Google Earth photos (16/12): facing the covered stairs (east),
+# Leroy Merlin's gable is on the right (south), the long blue IKEA wall is behind (west), Decathlon closes the left (north).
+M1_X0, M1_X1, M1_Y0, M1_Y1 = -24.4, -11.8, -16.8, 21.0
+GARD = (-17.6, -13.0, 11.4, 18.6)      # sunken garden beside the garage portal (x0, x1, y0, y1)
+
 # ------------------------------------------------------------------ Shared Material Palette
 OCHRE_CONC   = hexc('#b79a6d', 0.14)
 OCHRE_DARK   = hexc('#9b8058', 0.18)
@@ -53,6 +59,7 @@ WHITE_CLEAN  = hexc('#eeeff0', 0.06)
 WHITE_CREAM  = hexc('#ebe6dc', 0.08)
 IKEA_BLUE    = hexc('#0e4f96', 0.10)
 IKEA_YELLOW  = hexc('#efc618', 0.06)
+IKEA_BAND    = hexc('#ffe24a', 0.04)   # brighter: the entrance band and door sit in the facade's shade
 DECA_BLUE    = hexc('#0072ba', 0.08)
 DECA_MESH    = hexc('#0b82c8', 0.10)
 LEROY_GREEN  = hexc('#2a943a', 0.08)
@@ -85,6 +92,30 @@ def _sanpietrini_slab(x0, x1, y0, y1, z, seed=101, step=0.65):
     tint = np.concatenate([tint_rgb, np.full((nx, ny, 1), 0.22)], axis=-1)
     g = grid(P, 'COBBLEFAR', tint, 'arc').facing(np.array([0, 0, 1.0]))
     return g
+
+
+def _rhombus_slab(x0, x1, y0, y1, z, step=0.22):
+    """Beige-pink piazzale paving with light diagonal stripes drawing big rhombuses and a light border (Google Earth photos).
+    The pattern is in absolute coordinates, so pieces laid around the sunken garden match up."""
+    nx = max(4, int(round((x1 - x0) / step)) + 1)
+    ny = max(4, int(round((y1 - y0) / step)) + 1)
+    X, Y = np.meshgrid(np.linspace(x0, x1, nx), np.linspace(y0, y1, ny), indexing='ij')
+    P = np.stack([X, Y, np.full_like(X, z)], -1)
+    n = fbm(P.reshape(-1, 3) * 0.3 + 4.1, 3, 233).reshape(X.shape)
+    th = math.radians(58.0)
+    per, half = 6.8, 0.26
+    def stripe(u):
+        f = np.abs(((u + 1.3) / per + 0.5) % 1.0 - 0.5) * per
+        return np.clip(1.0 - (f - half) / 0.12, 0.0, 1.0)
+    band = np.maximum(stripe(X * math.cos(th) + Y * math.sin(th)), stripe(-X * math.cos(th) + Y * math.sin(th)))
+    # light frame strip 1.1 m inside the piazzale edge
+    de = np.minimum.reduce([X - M1_X0, M1_X1 - X, Y - M1_Y0, M1_Y1 - Y])
+    frame = np.clip(1.0 - np.abs(de - 1.1) / 0.32, 0.0, 1.0)
+    band = np.maximum(band, frame)
+    c0 = np.array(hexc('#c7ab9c')[:3]); c1 = np.array(hexc('#e2d6ca')[:3])
+    rgb = np.clip((c0 * (1 - band[:, :, None]) + c1 * band[:, :, None]) * (0.95 + 0.07 * n[:, :, None]), 0.3, 0.92)
+    t = np.concatenate([rgb, np.full(X.shape + (1,), 0.14)], axis=-1)
+    return grid(P, 'SLABS', t, 'arc').facing(np.array([0, 0, 1.0]))
 
 
 def _parapet(g, p0, p1, z_bot, z_top, thick=0.38, mat='STONE', tint=OCHRE_CONC, cap=True):
@@ -304,6 +335,26 @@ def _escalator_assembly(sk, x0, y0, z0, x1, y1, z1, width=2.8, canopy='silver', 
                 g.merge(rod([[px, sy, pz], [px, sy, pz + canopy_h - 0.06]], 0.055, 'METAL', CHARCOAL, 8))
         # Continuous warm linear soffit LED strip under canopy
         g.merge(rbox(diag * 0.86, 0.14, 0.03, 0.004, 'LAMP', LAMP_WARM, (0, 0, -0.10)), cm)
+    elif canopy == 'pitched':
+        # White pitched metal roof on posts, like the covered stairs of the piazzale (Google Earth photos)
+        cw = width + 0.9
+        cl = diag + 2.2
+        cm = T(run * 0.5 + 0.35, 0, rise * 0.5 + canopy_h) @ Ry(-slope)
+        tilt = 0.30
+        hw = cw * 0.27
+        for sgn in (-1, 1):
+            g.merge(rbox(cl, cw * 0.56, 0.08, 0.012, 'PAINTMETAL', hexc('#eef0f0', 0.06), (0, 0, 0)),
+                    cm @ T(0, sgn * hw * math.cos(tilt), 0.30 - hw * math.sin(tilt)) @ Rx(-sgn * tilt))
+            for rib in np.linspace(-cl * 0.48, cl * 0.48, 9):
+                g.merge(rbox(0.06, cw * 0.56, 0.05, 0.006, 'METAL', hexc('#c9cfd3', 0.08), (rib, 0, 0.06)),
+                        cm @ T(0, sgn * hw * math.cos(tilt), 0.30 - hw * math.sin(tilt)) @ Rx(-sgn * tilt))
+            g.merge(rbox(cl, 0.08, 0.22, 0.008, 'PAINTMETAL', hexc('#dfe3e5', 0.06), (0, sgn * cw * 0.5, 0.30 - cw * 0.5 * math.tan(tilt) - 0.12)), cm)
+        g.merge(rbox(cl + 0.04, 0.16, 0.08, 0.008, 'METAL', hexc('#b9c0c5', 0.08), (0, 0, 0.36)), cm)
+        for u_p in (0.06, 0.38, 0.70, 1.02):
+            px, pz = u_p * run, min(rise, u_p * rise)
+            for sy in (-cw * 0.44, cw * 0.44):
+                g.merge(rod([[px, sy, pz], [px, sy, pz + canopy_h + 0.02]], 0.055, 'METAL', STEEL_GALV, 8))
+        g.merge(rbox(diag * 0.86, 0.12, 0.03, 0.004, 'LAMP', LAMP_WARM, (0, 0, 0.05)), cm)
     else:
         # Curved dark-steel & glazed canopy on slender cylindrical posts (Piano 0 -> Piano -1 IKEA escalator, commerciale9!)
         cw = width + 0.82
@@ -411,32 +462,47 @@ def build(seed=2007):
     # =========================================================================
     # 1. PIAZZA 1 · PIANO -1 (Z_M1 = 0.14 m) — PIAZZALE RIBASSATO IKEA
     # =========================================================================
-    # Pale warm travertine/stone paving with iconic pale diagonal bands (commerciale1 & aerial)
-    X1, Y1 = np.meshgrid(np.linspace(-25.2, -11.6, 18), np.linspace(-17.0, 9.6, 30), indexing='ij')
-    P1 = np.stack([X1, Y1, np.full_like(X1, Z_M1)], -1)
-    n1 = fbm(P1.reshape(-1, 3) * 0.25 + 1.3, 3, 211).reshape(X1.shape)
-    # Two pale diagonal stone accent strips crossing Piano -1
-    band1 = np.exp(-((X1 * 0.72 + Y1 * 0.69 + 14.2) / 0.65) ** 2)
-    band2 = np.exp(-((X1 * 0.68 - Y1 * 0.73 + 9.8) / 0.65) ** 2)
-    band = np.clip(band1 + band2, 0.0, 1.0)
-    c_base1 = np.array(hexc('#bdb19f')[:3])
-    c_band1 = np.array(hexc('#dfd6c6')[:3])
-    rgb1 = np.clip((c_base1 * (1 - band[:, :, None]) + c_band1 * band[:, :, None]) * (0.95 + 0.08 * n1[:, :, None]), 0.3, 0.92)
-    t1 = np.concatenate([rgb1, np.full(X1.shape + (1,), 0.15)], axis=-1)
-    sk.g.merge(grid(P1, 'SLABS', t1, 'arc').facing(np.array([0, 0, 1.0])))
-    _flat_floor_collider(sk, 'pdr_piazza_m1', -25.2, -11.6, -17.0, 9.6, Z_M1)
-    # Level walkway linking South Apron -> Piano -1 on the West edge (x = -25.4..-22.4, y = -26.2..-16.6)
-    _walkable_ramp_collider(sk, 'pdr_south_to_m1', -23.8, -26.2, 0.04, -23.8, -16.6, Z_M1, 3.2)
+    # Beige-pink paving with light rhombus stripes, laid around the sunken garden (Google Earth photos, 16/12)
+    gx0, gx1, gy0, gy1 = GARD
+    for ax0, ax1, ay0, ay1 in ((M1_X0, M1_X1, M1_Y0, gy0), (M1_X0, M1_X1, gy1, M1_Y1),
+                               (M1_X0, gx0, gy0, gy1), (gx1, M1_X1, gy0, gy1)):
+        sk.g.merge(_rhombus_slab(ax0, ax1, ay0, ay1, Z_M1))
+    _flat_floor_collider(sk, 'pdr_piazza_m1', M1_X0, M1_X1, M1_Y0, M1_Y1, Z_M1)
+    # Substructure under the piazzale up to the IKEA wall (seals the old apron edge)
+    sk.g.merge(rbox(M1_X1 - M1_X0, M1_Y1 - M1_Y0, Z_M1 + 0.1, 0.01, 'STONE', OCHRE_DARK,
+                    ((M1_X0 + M1_X1) * 0.5, (M1_Y0 + M1_Y1) * 0.5, (Z_M1 - 0.1) * 0.5 - 0.06), sub=(6, 14, 1)))
 
-    # Low stone edge curb on far West perimeter of Piano -1
-    _parapet(sk.g, (-25.2, -16.8), (-25.2, 9.6), Z_GND - 0.1, Z_M1 + 0.95, 0.36)
-    col_box(sk, 'hull_stone_pdr_m1_west_wall', (-25.2, -3.6, Z_M1 + 0.55), (0.45, 26.6, 1.4))
+    # Sunken garden with trees beside the garage portal: low wall + railing round it, lawn 0.8 m below the piazzale
+    z_g = Z_M1 - 0.80
+    Xg2, Yg2 = np.meshgrid(np.linspace(gx0, gx1, 8), np.linspace(gy0, gy1, 12), indexing='ij')
+    sk.g.merge(grid(np.stack([Xg2, Yg2, np.full_like(Xg2, z_g)], -1), 'GRASS', hexc('#5f7a3c', 0.40), 'arc').facing(np.array([0, 0, 1.0])))
+    for (pa, pb) in (((gx0, gy0), (gx1, gy0)), ((gx1, gy0), (gx1, gy1)), ((gx1, gy1), (gx0, gy1)), ((gx0, gy1), (gx0, gy0))):
+        _parapet(sk.g, pa, pb, z_g, Z_M1 + 0.48, 0.30, tint=OCHRE_LIGHT)
+        pa_, pb_ = np.array(pa, float), np.array(pb, float)
+        sk.g.merge(rod([[pa_[0], pa_[1], Z_M1 + 1.02], [pb_[0], pb_[1], Z_M1 + 1.02]], 0.03, 'METAL', STEEL_GALV, 6))
+        for u_r in np.linspace(0.0, 1.0, max(2, int(np.linalg.norm(pb_ - pa_) / 1.2)) + 1):
+            q = pa_ + (pb_ - pa_) * u_r
+            sk.g.merge(rod([[q[0], q[1], Z_M1 + 0.55], [q[0], q[1], Z_M1 + 1.02]], 0.022, 'METAL', STEEL_GALV, 6))
+    col_box(sk, 'hull_stone_pdr_garden', ((gx0 + gx1) * 0.5, (gy0 + gy1) * 0.5, Z_M1 + 0.5), (gx1 - gx0 + 0.3, gy1 - gy0 + 0.3, 1.2))
 
     # Retaining wall separating Piano -1 (x < -11.8) from Piano 0 (x >= -11.8) — mitered cleanly at corners!
     _parapet(sk.g, (-11.8, -17.0), (-11.8, -2.05), Z_M1 - 0.1, Z_0 + 1.05, 0.44)
     _parapet(sk.g, (-11.8, 1.45), (-11.8, 9.5), Z_M1 - 0.1, Z_0 + 1.05, 0.44)
     col_box(sk, 'hull_stone_pdr_m1_ret_s', (-11.8, -9.5, (Z_M1 + Z_0 + 1.1) * 0.5), (0.50, 14.6, Z_0 + 1.15 - Z_M1))
     col_box(sk, 'hull_stone_pdr_m1_ret_n', (-11.8, 5.5, (Z_M1 + Z_0 + 1.1) * 0.5), (0.50, 7.8, Z_0 + 1.15 - Z_M1))
+    # Tall wall north of it, up to the Piano +1 terrace (where IKEA used to stand), with the garage portal
+    _parapet(sk.g, (-11.8, 9.5), (-11.8, M1_Y1), Z_M1 - 0.1, Z_P1 + 1.05, 0.44)
+    col_box(sk, 'hull_stone_pdr_m1_ret_nn', (-11.8, (9.5 + M1_Y1) * 0.5, (Z_M1 + Z_P1 + 1.1) * 0.5), (0.50, M1_Y1 - 9.5, Z_P1 + 1.15 - Z_M1))
+    sk.g.merge(rbox(0.06, 4.0, 2.9, 0.008, 'IRON', hexc('#15181c', 0.10), (-12.05, 15.0, Z_M1 + 1.45)))
+    sk.g.merge(rbox(0.22, 4.4, 0.30, 0.01, 'STONE', OCHRE_DARK, (-12.10, 15.0, Z_M1 + 3.05)))
+    for yy_g in (12.85, 17.15):
+        sk.g.merge(rbox(0.22, 0.30, 3.0, 0.01, 'STONE', OCHRE_DARK, (-12.10, yy_g, Z_M1 + 1.5)))
+    _add_sign_panel(sk.g, 1.05, 1.05, rects['garage_sign'], T(-12.24, 15.0, Z_M1 + 3.9) @ Rz(-math.pi / 2), depth=0.05, frame_tint=STEEL_GALV)
+    # Planter troughs on top of the raised terrace walls (Kiko / Marella terraces in the photos)
+    for py_t in (-14.2, -10.6, -7.0, 4.2, 7.4):
+        sk.g.merge(rbox(0.9, 2.6, 0.55, 0.015, 'STONE', OCHRE_CONC, (-11.0, py_t, Z_0 + 0.28)))
+        sk.g.merge(rbox(0.75, 2.45, 0.08, 0.01, 'SOIL', hexc('#4a3c2e', 0.30), (-11.0, py_t, Z_0 + 0.53)))
+        col_box(sk, f'hull_stone_pdr_trough_{int(py_t * 10)}', (-11.0, py_t, Z_0 + 0.3), (0.95, 2.65, 0.6))
 
     # =========================================================================
     # 2. PIAZZA 2 · PIANO 0 (Z_0 = 3.14 m) — PIAZZALE DECATHLON (C-SHAPED!)
@@ -497,7 +563,7 @@ def build(seed=2007):
     # 3. BOTH ICONIC COVERED ESCALATORS + FLANKING STAIRS (100% WALKABLE!)
     # =========================================================================
     # Escalator 1: Piano -1 (x=-11.8, y=-0.3) -> Piano 0 (x=-4.4, y=-0.3) — curved dark canopy!
-    _escalator_assembly(sk, -11.8, -0.3, Z_M1, -4.4, -0.3, Z_0, width=2.35, canopy='dark', stairs_side=0, name='m1_to_p0')
+    _escalator_assembly(sk, -11.8, -0.3, Z_M1, -4.4, -0.3, Z_0, width=2.35, canopy='pitched', stairs_side=0, name='m1_to_p0')
 
     # Escalator 2: Piano 0 (x=13.0, y=-0.2) -> Piano +1 (x=13.0, y=9.4) — open-air slot x=11.8..15.8!
     # Twin escalators at x=11.8..14.2 + parallel open stairs & lower awning on East (stairs_side=-1 -> x=14.25..15.85)!
@@ -807,81 +873,235 @@ def build(seed=2007):
         sk.g.merge(rbox(0.55, 0.03, 1.05, 0.005, 'FABRIC', hexc(fc_hex, 0.35), (fx - 0.30 - fi * 0.55, fy, Z_P1 + 9.45)))
 
     # =========================================================================
-    # 9. IKEA (North-West, Piano -1 — x = -25.8..-11.2, y = +9.5..+25.4)
+    # 9. IKEA — long blue wall closing the piazzale on the WEST (behind you when you face the covered stairs)
     # =========================================================================
-    ix0, ix1, iy0, iy1 = -25.8, -11.2, 9.5, 25.4
+    ix0, ix1, iy0, iy1 = -29.4, M1_X0, M1_Y0, 25.6
     iz_top = Z_M1 + 11.40
-    # Main royal-blue vertically corrugated steel volume
-    sk.g.merge(rbox(ix1 - ix0, iy1 - iy0, iz_top - Z_M1, 0.02, 'PAINTMETAL', IKEA_BLUE, ((ix0 + ix1) * 0.5, (iy0 + iy1) * 0.5, (Z_M1 + iz_top) * 0.5), sub=(8, 6, 4)))
-    # Real 3D vertical metal corrugation ribs along south (-y) and east (+x) IKEA facades
-    for rx_i in np.arange(ix0 + 0.35, ix1 - 0.2, 0.52):
-        sk.g.merge(rbox(0.11, 0.12, iz_top - Z_M1 - 0.2, 0.01, 'PAINTMETAL', hexc('#145ba8', 0.10), (rx_i, iy0 - 0.04, (Z_M1 + iz_top) * 0.5)))
+    icx, icy = (ix0 + ix1) * 0.5, (iy0 + iy1) * 0.5
+    sk.g.merge(rbox(ix1 - ix0, iy1 - iy0, iz_top - Z_M1 + 0.3, 0.02, 'PAINTMETAL', IKEA_BLUE, (icx, icy, (Z_M1 - 0.3 + iz_top) * 0.5), sub=(3, 16, 4)))
+    # Vertical corrugation ribs on the east facade (facing the piazzale) and on the north end
+    ent_y0, ent_y1 = -5.0, 10.0      # entrance group (Daniele's photos, 16/12): yellow band, canopy, doors
     for ry_i in np.arange(iy0 + 0.35, iy1 - 0.2, 0.52):
-        sk.g.merge(rbox(0.12, 0.11, iz_top - Z_M1 - 0.2, 0.01, 'PAINTMETAL', hexc('#145ba8', 0.10), (ix1 + 0.04, ry_i, (Z_M1 + iz_top) * 0.5)))
-    # Top parapet coping rim
-    sk.g.merge(rbox(ix1 - ix0 + 0.20, iy1 - iy0 + 0.20, 0.24, 0.015, 'METAL', CHARCOAL, ((ix0 + ix1) * 0.5, (iy0 + iy1) * 0.5, iz_top + 0.08)))
-
-    # Iconic golden-yellow horizontal glazed entrance band on IKEA south facade (x = -24.6..-15.2)
-    sk.g.merge(rbox(9.6, 0.22, 3.85, 0.015, 'PAINTMETAL', IKEA_YELLOW, (-19.9, iy0 - 0.05, Z_M1 + 4.35), sub=(6, 1, 2)))
-    _glazed_storefront_bay(sk.g, -24.2, -15.6, iy0 - 0.26, Z_M1 + 3.05, Z_M1 + 5.65, facing='-y', n_bays=7, lit=0.68)
-    # Recessed IKEA Piano -1 ground-level entrance canopy & doors
-    sk.g.merge(rbox(9.6, 1.65, 0.26, 0.015, 'IRON', CHARCOAL, (-19.9, iy0 - 0.85, Z_M1 + 2.82), sub=(6, 1, 1)))
-    _glazed_storefront_bay(sk.g, -23.4, -16.4, iy0 - 0.16, Z_M1, Z_M1 + 2.70, facing='-y', n_bays=4, lit=0.80)
-    sk.lights.append(light((-19.9, iy0 - 1.2, Z_M1 + 2.55), 130.0, hexc('#fff2d2')[:3], 0.40))
-
-    # Bold 'IKEA Arredamenti' signage on East-South front facing both Piano -1 & Piano 0!
-    _add_sign_panel(sk.g, 4.6, 3.05, rects['ikea_logo'], T(-13.6, iy0 - 0.12, Z_M1 + 7.65), depth=0.06, frame_tint=IKEA_BLUE)
-    _add_sign_panel(sk.g, 4.6, 3.05, rects['ikea_logo'], T(ix1 + 0.12, 15.2, Z_M1 + 7.65) @ Rz(math.pi / 2), depth=0.06, frame_tint=IKEA_BLUE)
-
-    # Rooftop Photovoltaic Solar Panel Arrays covering the IKEA roof (verified in commerciale3 & annotated aerial!)
+        zr0 = Z_M1 + 7.45 if ent_y0 - 0.7 < ry_i < ent_y1 + 0.7 else Z_M1 + 0.1   # above the yellow band only
+        sk.g.merge(rbox(0.12, 0.11, iz_top - zr0 - 0.1, 0.01, 'PAINTMETAL', hexc('#145ba8', 0.10), (ix1 + 0.04, ry_i, (zr0 + iz_top - 0.1) * 0.5)))
+    for rx_i in np.arange(ix0 + 0.35, ix1 - 0.2, 0.52):
+        sk.g.merge(rbox(0.11, 0.12, iz_top - Z_M1 - 0.2, 0.01, 'PAINTMETAL', hexc('#145ba8', 0.10), (rx_i, iy1 + 0.04, (Z_M1 + iz_top) * 0.5)))
+    sk.g.merge(rbox(ix1 - ix0 + 0.20, iy1 - iy0 + 0.20, 0.24, 0.015, 'METAL', CHARCOAL, (icx, icy, iz_top + 0.08), sub=(3, 16, 1)))
+    # ENTRANCE as in Daniele's photos (16/12). Built in a local frame: x = world y (left -> right for a viewer facing IKEA),
+    # -y = out of the wall (world +x), then turned onto the facade line x = ix1.
+    fac = Geo()
+    zb0, zb1 = Z_M1 + 3.35, Z_M1 + 7.40          # big yellow band above the canopy
+    fac.merge(rbox(ent_y1 - ent_y0, 0.26, zb1 - zb0, 0.01, 'PAINTMETAL', IKEA_BAND, ((ent_y0 + ent_y1) * 0.5, -0.13, (zb0 + zb1) * 0.5), sub=(10, 1, 3)))
+    # front faces painted with the plain yellow of the 'entrata' sign, so band, door and sign are the same IKEA yellow
+    eu0, ev0, eu1, ev1 = rects['ikea_entrata']
+    YUV = [eu0 + 0.004 * (eu1 - eu0), ev1 - 0.10 * (ev1 - ev0), eu0 + 0.03 * (eu1 - eu0), ev1 - 0.03 * (ev1 - ev0)]
+    def ylw(x0_, x1_, z0_, z1_, yy, n=1, nz=3):
+        # light is baked per vertex: keep the quads small and their corners off the canopy / floor
+        for i_ in range(n):
+            xa_, xb_ = x0_ + (x1_ - x0_) * i_ / n, x0_ + (x1_ - x0_) * (i_ + 1) / n
+            for j_ in range(nz):
+                za_, zb_ = z0_ + (z1_ - z0_) * j_ / nz, z0_ + (z1_ - z0_) * (j_ + 1) / nz
+                SP.sign_quad(fac, [xa_, yy, za_], [xb_, yy, za_], [xb_, yy, zb_], [xa_, yy, zb_], YUV)
+    ylw(ent_y0, ent_y1, zb0 + 0.04, zb1 - 0.02, -0.266, 20, 6)
+    GRIDC = hexc('#d9dcdc', 0.10)
+    for gx_ in np.arange(ent_y0, ent_y1 + 0.01, 1.5):                 # white/grey panel grid lines
+        fac.merge(rbox(0.06, 0.04, zb1 - zb0, 0.004, 'PAINTMETAL', GRIDC, (gx_, -0.27, (zb0 + zb1) * 0.5)))
+    for gz_ in (zb0 + 0.02, zb0 + 1.08, zb1 - 0.95, zb1 - 0.02):
+        fac.merge(rbox(ent_y1 - ent_y0, 0.04, 0.06, 0.004, 'PAINTMETAL', GRIDC, ((ent_y0 + ent_y1) * 0.5, -0.27, gz_), sub=(10, 1, 1)))
+    # glazed strip in the middle of the yellow band, white mullion grid over the glass
+    gs0, gs1, gz0, gz1 = ent_y0 + 1.5, ent_y1 - 1.5, zb0 + 1.20, zb1 - 1.05
+    fac.merge(rbox(gs1 - gs0, 0.03, gz1 - gz0, 0.002, 'WINDOW', hexc('#e9d6b2', 0.45), ((gs0 + gs1) * 0.5, -0.28, (gz0 + gz1) * 0.5), sub=(8, 1, 2)))
+    fac.merge(rbox(gs1 - gs0, 0.02, gz1 - gz0, 0.002, 'GLASS', GLASS_COOL, ((gs0 + gs1) * 0.5, -0.31, (gz0 + gz1) * 0.5), sub=(8, 1, 2)))
+    for mx_ in np.arange(gs0, gs1 + 0.01, 0.75):
+        fac.merge(rbox(0.07, 0.06, gz1 - gz0, 0.004, 'PAINTMETAL', WHITE_CLEAN, (mx_, -0.34, (gz0 + gz1) * 0.5)))
+    for mz_ in np.linspace(gz0, gz1, 4):
+        fac.merge(rbox(gs1 - gs0, 0.06, 0.07, 0.004, 'PAINTMETAL', WHITE_CLEAN, ((gs0 + gs1) * 0.5, -0.34, mz_), sub=(8, 1, 1)))
+    # long dark grey canopy sticking out over the walkway
+    cdp = 2.3
+    fac.merge(rbox(ent_y1 - ent_y0 + 1.2, cdp, 0.36, 0.015, 'PAINTMETAL', hexc('#4a4f55', 0.12), ((ent_y0 + ent_y1) * 0.5, -cdp * 0.5, Z_M1 + 3.17), sub=(10, 2, 1)))
+    for lx_c in np.arange(ent_y0 + 0.9, ent_y1, 2.2):
+        fac.merge(revolve([(0.13, 0), (0.13, 0.02), (0.001, 0.02)], 'LAMP', LAMP_WARM, 10), T(lx_c, -cdp * 0.55, Z_M1 + 2.96))
+    # 'entrata' in red on the canopy edge, above the yellow door
+    dx0_, dx1_ = 1.6, 4.8                                   # yellow door portal (about 3 m wide)
+    _add_sign_panel(fac, 3.1, 0.87, rects['ikea_entrata'], T((dx0_ + dx1_) * 0.5, -cdp + 0.06, Z_M1 + 3.35 + 0.44), depth=0.04, frame_tint=IKEA_YELLOW)
+    # yellow box portal with glass sliding doors, as tall as the canopy
+    pd = 0.75
+    for px_ in (dx0_ + 0.2, dx1_ - 0.2):
+        fac.merge(rbox(0.4, pd, Z_M1 + 3.0, 0.015, 'PAINTMETAL', IKEA_BAND, (px_, -pd * 0.5, (Z_M1 + 3.0) * 0.5)))
+    fac.merge(rbox(dx1_ - dx0_, pd, 0.42, 0.015, 'PAINTMETAL', IKEA_BAND, ((dx0_ + dx1_) * 0.5, -pd * 0.5, Z_M1 + 2.79)))
+    _glazed_storefront_bay(fac, dx0_ + 0.4, dx1_ - 0.4, -0.08, Z_M1, Z_M1 + 2.58, facing='-y', n_bays=2, lit=0.85)
+    for px_ in (dx0_ + 0.2, dx1_ - 0.2):
+        ylw(px_ - 0.2, px_ + 0.2, Z_M1 + 0.03, Z_M1 + 2.98, -pd - 0.006, 1, 5)
+    ylw(dx0_ + 0.4, dx1_ - 0.4, Z_M1 + 2.6, Z_M1 + 2.98, -pd - 0.006, 4, 1)
+    # dark navy wall with '(<-) cambi & resi', and a glazed door further left
+    fac.merge(rbox(dx0_ + 3.2, 0.10, 3.0, 0.008, 'PAINTMETAL', hexc('#1a2746', 0.12), ((dx0_ - 3.2 + dx0_) * 0.5, -0.05, Z_M1 + 1.5), sub=(3, 1, 2)))
+    _add_sign_panel(fac, 2.5, 0.61, rects['ikea_cambi'], T(dx0_ - 1.6, -0.11, Z_M1 + 2.15), depth=0.0)
+    _glazed_storefront_bay(fac, ent_y0 + 0.2, dx0_ - 3.3, -0.06, Z_M1, Z_M1 + 2.6, facing='-y', n_bays=2, lit=0.75)
+    # kids' play corner right of the door: low green fence of cartoon trees + a red and yellow slide
+    kx0, kx1, kd = dx1_ + 0.8, ent_y1 - 0.4, 2.4
+    for kx_ in np.linspace(kx0, kx1, 7):
+        fac.merge(rod([[kx_, -kd, Z_M1], [kx_, -kd, Z_M1 + 0.42]], 0.05, 'WOODPAINT', hexc('#7a5634', 0.20), 6))
+        fac.merge(rbox(0.52, 0.07, 0.55, 0.03, 'PAINTMETAL', hexc('#3fa34a', 0.10), (kx_, -kd, Z_M1 + 0.68)))
+    for kd_ in (0.9, 1.65):
+        for kx_ in (kx0, kx1):
+            fac.merge(rod([[kx_, -kd_, Z_M1], [kx_, -kd_, Z_M1 + 0.42]], 0.05, 'WOODPAINT', hexc('#7a5634', 0.20), 6))
+            fac.merge(rbox(0.07, 0.52, 0.55, 0.03, 'PAINTMETAL', hexc('#3fa34a', 0.10), (kx_, -kd_, Z_M1 + 0.68)))
+    sx_s = (kx0 + kx1) * 0.5 - 0.6
+    fac.merge(rbox(0.75, 0.75, 1.05, 0.02, 'PAINTMETAL', hexc('#d23a2c', 0.10), (sx_s, -1.2, Z_M1 + 0.52)))
+    fac.merge(rbox(0.85, 0.85, 0.08, 0.01, 'PAINTMETAL', hexc('#e8c21e', 0.10), (sx_s, -1.2, Z_M1 + 1.09)))
+    fac.merge(rbox(1.7, 0.55, 0.08, 0.02, 'PAINTMETAL', hexc('#efc618', 0.08), (0, 0, 0)), T(sx_s + 1.15, -1.2, Z_M1 + 0.62) @ Ry(0.52))
+    for sgn in (-1, 1):
+        fac.merge(rbox(1.7, 0.05, 0.16, 0.01, 'PAINTMETAL', hexc('#d23a2c', 0.10), (0, sgn * 0.28, 0.10)), T(sx_s + 1.15, -1.2, Z_M1 + 0.62) @ Ry(0.52))
+    # blue steel truss propping the top of the blue wall at the right end
+    tr_x = ent_y1 + 0.5
+    for tx_ in (tr_x, tr_x + 0.9):
+        fac.merge(rod([[tx_, -0.1, iz_top - 0.6], [tx_, -3.0, Z_M1]], 0.12, 'PAINTMETAL', hexc('#1a5aa8', 0.10), 8))
+        fac.merge(rod([[tx_, -0.1, Z_M1 + 5.4], [tx_, -3.0, Z_M1]], 0.09, 'PAINTMETAL', hexc('#1a5aa8', 0.10), 8))
+        for u_t in (0.3, 0.55, 0.8):
+            za = Z_M1 + (iz_top - 0.6 - Z_M1) * (1 - u_t); ya = -0.1 - 2.9 * u_t
+            zb = Z_M1 + 5.4 * (1 - u_t); yb = -0.1 - 2.9 * u_t
+            fac.merge(rod([[tx_, -0.1, za], [tx_, yb, zb]], 0.05, 'PAINTMETAL', hexc('#1a5aa8', 0.10), 6))
+    fac.merge(rod([[tr_x, -3.0, Z_M1 + 0.1], [tr_x + 0.9, -3.0, Z_M1 + 0.1]], 0.08, 'PAINTMETAL', hexc('#1a5aa8', 0.10), 6))
+    fac.merge(rbox(1.5, 0.7, 0.12, 0.01, 'IRON', CHARCOAL, (tr_x + 0.45, -3.0, Z_M1 + 0.06)))
+    # 'IKEA Arredamenti' on the blue wall right of the yellow band (+ a second one further south)
+    _add_sign_panel(fac, 6.2, 4.12, rects['ikea_logo'], T(ent_y1 + 4.6, -0.12, Z_M1 + 6.9), depth=0.06, frame_tint=IKEA_BLUE)
+    _add_sign_panel(fac, 4.6, 3.05, rects['ikea_logo'], T(-10.6, -0.12, Z_M1 + 7.9), depth=0.06, frame_tint=IKEA_BLUE)
+    # facade built facing -y along local x = world y, turned to face +x on the line x = ix1
+    sk.g.merge(fac, T(ix1, 0, 0) @ Rz(math.pi / 2))
+    sk.lights.append(light((ix1 + 1.2, (dx0_ + dx1_) * 0.5, Z_M1 + 2.6), 140.0, hexc('#fff2d2')[:3], 0.40))
+    sk.lights.append(light((ix1 + 1.2, dx0_ - 2.5, Z_M1 + 2.6), 100.0, hexc('#fff2d2')[:3], 0.40))
+    # grey stone setts along the IKEA walkway
+    sk.g.merge(_sanpietrini_slab(ix1 + 0.02, ix1 + 3.4, ent_y0 - 0.8, ent_y1 + 1.6, Z_M1 + 0.012, seed=311, step=0.5))
+    # white panel and two flagpoles in front of the IKEA wall
+    fpx = ix1 + 3.9
+    sk.g.merge(rbox(0.14, 1.5, 2.1, 0.02, 'PAINTMETAL', WHITE_CLEAN, (fpx, ent_y1 + 1.6, Z_M1 + 1.25)))
+    for ly_ in (ent_y1 + 1.15, ent_y1 + 2.05):
+        sk.g.merge(rod([[fpx, ly_, Z_M1], [fpx, ly_, Z_M1 + 0.2]], 0.05, 'METAL', STEEL_GALV, 6))
+    for k_f, fy_ in enumerate((ent_y1 + 2.9, ent_y1 + 3.8)):
+        sk.g.merge(revolve([(0.07, 0), (0.06, 0.5), (0.04, 7.6), (0.06, 7.7), (0.001, 7.75)], 'METAL', STEEL_GALV, 10), T(fpx, fy_, Z_M1))
+        sk.g.merge(rbox(0.03, 1.1, 0.75, 0.005, 'FABRIC', hexc('#1659a8' if k_f == 0 else '#f2c418', 0.35), (fpx, fy_ - 0.58, Z_M1 + 7.2)))
+        col_box(sk, f'hull_metal_pdr_ikea_flag_{k_f}', (fpx, fy_, Z_M1 + 1.2), (0.2, 0.2, 2.4))
+    # colliders: door portal posts, kids' corner, truss foot, white panel
+    for px_ in (dx0_ + 0.2, dx1_ - 0.2):
+        col_box(sk, f'hull_metal_pdr_ikea_door_{int(px_ * 10)}', (ix1 + pd * 0.5, px_, Z_M1 + 1.5), (pd, 0.45, 3.0))
+    col_box(sk, 'hull_metal_pdr_ikea_kids', (ix1 + kd * 0.5 + 0.2, (kx0 + kx1) * 0.5, Z_M1 + 0.5), (kd + 0.2, kx1 - kx0 + 0.3, 1.0))
+    col_box(sk, 'hull_metal_pdr_ikea_truss', (ix1 + 1.6, tr_x + 0.45, Z_M1 + 1.2), (2.9, 1.3, 2.4))
+    col_box(sk, 'hull_metal_pdr_ikea_panel', (fpx, ent_y1 + 1.6, Z_M1 + 1.2), (0.3, 1.6, 2.4))
+    # Rooftop photovoltaic arrays
     for sy_pv in np.arange(iy0 + 1.4, iy1 - 1.2, 2.2):
-        for sx_pv in np.arange(ix0 + 1.4, ix1 - 1.2, 2.5):
+        for sx_pv in np.arange(ix0 + 1.3, ix1 - 1.0, 2.5):
             sk.g.merge(rbox(2.05, 1.35, 0.08, 0.008, 'PAINTMETAL', hexc('#1c2a44', 0.08), (0, 0, 0)),
                        T(sx_pv, sy_pv, iz_top + 0.48) @ Rx(0.24))
             sk.g.merge(rbox(1.90, 0.08, 0.38, 0.005, 'METAL', STEEL_GALV, (sx_pv, sy_pv + 0.35, iz_top + 0.26)))
+    col_box(sk, 'hull_stone_pdr_ikea', (icx, icy, (Z_M1 + iz_top) * 0.5), (ix1 - ix0 + 0.3, iy1 - iy0 + 0.3, iz_top - Z_M1 + 0.5))
 
-    # P GARAGE sign & subtle landscaped corner between IKEA & Decathlon
-    _add_sign_panel(sk.g, 1.05, 1.05, rects['garage_sign'], T(-12.2, 8.8, Z_M1 + 2.45), depth=0.05, frame_tint=STEEL_GALV)
-    # 3 crisp cream café parasols along IKEA lower apron (visible in commerciale4!)
-    for px_u in (-23.2, -20.8, -18.4):
-        sk.g.merge(rod([[px_u, iy0 - 2.3, Z_M1], [px_u, iy0 - 2.3, Z_M1 + 2.35]], 0.032, 'METAL', STEEL_GALV, 8))
-        sk.g.merge(revolve([(1.05, 0.0), (0.62, 0.24), (0.02, 0.42)], 'FABRIC', WHITE_CREAM, 8), T(px_u, iy0 - 2.3, Z_M1 + 2.08))
-    col_box(sk, 'hull_stone_pdr_ikea', ((ix0 + ix1) * 0.5, (iy0 + iy1) * 0.5, (Z_M1 + iz_top) * 0.5), (ix1 - ix0 + 0.3, iy1 - iy0 + 0.3, iz_top - Z_M1 + 0.5))
+    # Decathlon side block closing the piazzale on the NORTH (blue facade facing Leroy Merlin, photo 1)
+    dx0, dx1, dy0, dy1 = M1_X0, -11.6, M1_Y1, 25.6
+    dz_top = Z_P1 + 2.6
+    sk.g.merge(rbox(dx1 - dx0, dy1 - dy0, dz_top - Z_M1, 0.02, 'STONE', OCHRE_CONC, ((dx0 + dx1) * 0.5, (dy0 + dy1) * 0.5, (Z_M1 + dz_top) * 0.5), sub=(6, 2, 3)))
+    sk.g.merge(rbox(dx1 - dx0 - 0.6, 0.30, dz_top - Z_M1 - 2.9, 0.015, 'PAINTMETAL', DECA_BLUE, ((dx0 + dx1) * 0.5, dy0 - 0.10, Z_M1 + 2.75 + (dz_top - Z_M1 - 2.9) * 0.5), sub=(6, 1, 3)))
+    for dx_m in np.arange(dx0 + 0.6, dx1 - 0.5, 0.62):
+        sk.g.merge(rbox(0.06, 0.36, dz_top - Z_M1 - 3.0, 0.008, 'PAINTMETAL', DECA_MESH, (dx_m, dy0 - 0.14, Z_M1 + 2.75 + (dz_top - Z_M1 - 2.9) * 0.5)))
+    _add_sign_panel(sk.g, 8.2, 1.12, rects['decathlon_sign'], T((dx0 + dx1) * 0.5, dy0 - 0.30, Z_M1 + 6.4), depth=0.06, frame_tint=DECA_BLUE, lit_trim=True)
+    _glazed_storefront_bay(sk.g, dx0 + 1.6, dx0 + 7.2, dy0 - 0.12, Z_M1, Z_M1 + 2.6, facing='-y', n_bays=4, lit=0.74)
+    sk.g.merge(rbox(6.0, 1.3, 0.18, 0.012, 'IRON', CHARCOAL, (dx0 + 4.4, dy0 - 0.75, Z_M1 + 2.72)))
+    sk.lights.append(light((dx0 + 4.4, dy0 - 1.2, Z_M1 + 2.4), 110.0, hexc('#e8f4ff')[:3], 0.35))
+    col_box(sk, 'hull_stone_pdr_deca_block', ((dx0 + dx1) * 0.5, (dy0 + dy1) * 0.5, (Z_M1 + dz_top) * 0.5), (dx1 - dx0 + 0.3, dy1 - dy0 + 0.5, dz_top - Z_M1 + 0.4))
 
     # =========================================================================
-    # 10. LEROY MERLIN (South-West Autonomous Building — x = -24.5..-2.6, y = -24.6..-16.8)
+    # 10. LEROY MERLIN — on the RIGHT of the covered stairs: white wings, GARDEN CENTER signs, green gable entrance
     # =========================================================================
-    lx0, lx1, ly0, ly1 = -24.5, -2.6, -24.6, -16.8
-    lz_top = Z_0 + 5.85  # ~8.99 m total height
-    # Main crisp white corrugated Leroy Merlin building box
-    sk.g.merge(rbox(lx1 - lx0, ly1 - ly0, lz_top - Z_M1, 0.02, 'WHITEWASH', WHITE_CLEAN, ((lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5, (Z_M1 + lz_top) * 0.5), sub=(8, 3, 3)))
-    # Green parapet crown ribbon along the top edge
-    sk.g.merge(rbox(lx1 - lx0 + 0.16, ly1 - ly0 + 0.16, 0.22, 0.01, 'PAINTMETAL', LEROY_GREEN, ((lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5, lz_top + 0.08)))
-    # Pitched white greenhouse tent canopies over the Garden Center roof (aerial photo commerciale3!)
-    for gx_t in np.linspace(lx0 + 2.2, lx1 - 2.2, 6):
-        sk.g.merge(lathe([(2.0, 0.0), (0.04, 1.35)], 'FABRIC', WHITE_CLEAN, n=4, a0=math.pi / 4, a1=math.pi / 4 + TAU),
-                   T(gx_t, (ly0 + ly1) * 0.5, lz_top + 0.15) @ S(0.88, 1.75, 1.0))
+    lx0, lx1, ly0, ly1 = M1_X0, -2.6, -24.6, -16.8
+    lz_top = Z_0 + 5.85    # east wing over Piano 0 (~8.99 m)
+    lz_w = Z_M1 + 6.0      # lower west wing on the piazzale, so the gable stands out as in the photos
+    sk.g.merge(rbox(-11.8 - lx0, ly1 - ly0, lz_w - Z_M1, 0.02, 'WHITEWASH', WHITE_CLEAN, ((lx0 - 11.8) * 0.5, (ly0 + ly1) * 0.5, (Z_M1 + lz_w) * 0.5), sub=(6, 3, 3)))
+    sk.g.merge(rbox(lx1 + 11.8, ly1 - ly0, lz_top - Z_M1, 0.02, 'WHITEWASH', WHITE_CLEAN, ((lx1 - 11.8) * 0.5, (ly0 + ly1) * 0.5, (Z_M1 + lz_top) * 0.5), sub=(5, 3, 3)))
+    sk.g.merge(rbox(-11.8 - lx0 + 0.16, ly1 - ly0 + 0.16, 0.22, 0.01, 'PAINTMETAL', LEROY_GREEN, ((lx0 - 11.8) * 0.5, (ly0 + ly1) * 0.5, lz_w + 0.08)))
+    sk.g.merge(rbox(lx1 + 11.8 + 0.16, ly1 - ly0 + 0.16, 0.22, 0.01, 'PAINTMETAL', LEROY_GREEN, ((lx1 - 11.8) * 0.5, (ly0 + ly1) * 0.5, lz_top + 0.08)))
+    # White tent-like greenhouse roofs behind the facade (Garden Center)
+    for gx_t in np.linspace(lx0 + 2.2, lx1 - 2.2, 7):
+        if -22.6 < gx_t < -13.6:
+            continue   # the entrance gable roof runs back here
+        zt_ = lz_w if gx_t < -11.8 else lz_top
+        sk.g.merge(lathe([(1.9, 0.0), (0.04, 1.30)], 'FABRIC', WHITE_CLEAN, n=4, a0=math.pi / 4, a1=math.pi / 4 + TAU),
+                   T(gx_t, (ly0 + ly1) * 0.5 - 0.6, zt_ + 0.15) @ S(0.88, 1.65, 1.0))
 
-    # GARDEN CENTER + BRICOLAGE green signage fascia cleanly positioned to the right of the green ramp (commerciale4/5!)
-    _add_sign_panel(sk.g, 6.2, 1.45, rects['leroy_garden'], T(-11.4, ly1 + 0.10, Z_0 + 4.45) @ Rz(math.pi), depth=0.05, frame_tint=WHITE_CLEAN)
-    # Small ground-level service windows along Piano 0
-    for wx_l in (-11.6, -10.5, -9.4):
-        sk.g.merge(rbox(0.72, 0.08, 0.92, 0.01, 'GLASS', GLASS_COOL, (wx_l, ly1 + 0.06, Z_0 + 1.45)))
-        sk.g.merge(rbox(0.80, 0.10, 1.00, 0.01, 'METAL', STEEL_GALV, (wx_l, ly1 + 0.04, Z_0 + 1.45)))
+    # Green 'GARDEN CENTER' + 'BRICOLAGE · DECORAZIONE · ARREDO BAGNO · GIARDINAGGIO' signs on both wings, small square windows
+    for sx_g in (-23.0, -13.2):
+        _add_sign_panel(sk.g, 2.5, 0.49, rects['leroy_garden'], T(sx_g, ly1 + 0.08, Z_M1 + 4.55) @ Rz(math.pi), depth=0.05, frame_tint=WHITE_CLEAN)
+        for wx_l in (sx_g - 0.62, sx_g + 0.62):
+            sk.g.merge(rbox(0.62, 0.08, 0.62, 0.01, 'GLASS', hexc('#5d6f78', 0.20), (wx_l, ly1 + 0.06, Z_M1 + 2.6)))
+            sk.g.merge(rbox(0.72, 0.10, 0.72, 0.01, 'PAINTMETAL', LEROY_GREEN, (wx_l, ly1 + 0.04, Z_M1 + 2.6)))
+    _add_sign_panel(sk.g, 5.6, 1.10, rects['leroy_garden'], T(-7.2, ly1 + 0.10, Z_0 + 4.35) @ Rz(math.pi), depth=0.05, frame_tint=WHITE_CLEAN)
+    for wx_l in (-4.4, -3.4):
+        sk.g.merge(rbox(0.62, 0.08, 0.62, 0.01, 'GLASS', hexc('#5d6f78', 0.20), (wx_l, ly1 + 0.06, Z_0 + 3.2)))
+        sk.g.merge(rbox(0.72, 0.10, 0.72, 0.01, 'PAINTMETAL', LEROY_GREEN, (wx_l, ly1 + 0.04, Z_0 + 3.2)))
+
+    # ENTRANCE GABLE (photo 4): green-framed opening, 'PORTA DI ROMA' green band, white sloped bands 'LEROY' / 'MERLIN'
+    gw, gcx = 7.0, -18.1
+    gxa, gxb = gcx - gw * 0.5, gcx + gw * 0.5
+    gyf, gyb = ly1 + 3.0, ly1 - 3.4          # front plane (into the piazzale) and back end of the roof prism
+    z_op = Z_M1 + 4.46                       # top of the opening = bottom of the band
+    z_bd = z_op + 0.86                       # top of the band = base of the triangle
+    z_ap = z_bd + 4.80                       # apex (same proportions as the painted gable)
+    pil = 0.62
+    for xp in (gxa + pil * 0.5, gxb - pil * 0.5):
+        sk.g.merge(rbox(pil, gyf - ly1, z_op - Z_M1, 0.015, 'PAINTMETAL', LEROY_GREEN, (xp, (gyf + ly1) * 0.5, (Z_M1 + z_op) * 0.5), sub=(1, 2, 3)))
+        col_box(sk, f'hull_metal_pdr_leroy_pil_{int(xp * 10)}', (xp, (gyf + ly1) * 0.5, (Z_M1 + z_op) * 0.5), (pil + 0.1, gyf - ly1 + 0.1, z_op - Z_M1))
+    sk.g.merge(rbox(gw, gyf - ly1, z_bd - z_op, 0.015, 'PAINTMETAL', LEROY_DARK, (gcx, (gyf + ly1) * 0.5, (z_op + z_bd) * 0.5), sub=(5, 2, 1)))
+    # inner green frame lip, soffit and dark recess with lit glass doors
+    sk.g.merge(rbox(gw - 2 * pil, 0.30, 0.22, 0.01, 'PAINTMETAL', LEROY_GREEN, (gcx, gyf - 0.15, z_op - 0.11), sub=(4, 1, 1)))
+    sk.g.merge(rbox(gw - 2 * pil, gyf - ly1, 0.06, 0.008, 'PLASTER', hexc('#e9ece8', 0.04), (gcx, (gyf + ly1) * 0.5, z_op - 0.25), sub=(4, 2, 1)))
+    sk.g.merge(rbox(gw - 2 * pil, 0.12, z_op - Z_M1, 0.01, 'IRON', hexc('#23292b', 0.12), (gcx, ly1 + 0.20, (Z_M1 + z_op) * 0.5), sub=(4, 1, 2)))
+    _glazed_storefront_bay(sk.g, gcx - 2.3, gcx + 2.3, ly1 + 0.36, Z_M1, Z_M1 + 3.0, facing='+y', n_bays=4, lit=0.85)
+    sk.g.merge(rbox(gw - 2 * pil - 0.2, 0.10, 0.9, 0.01, 'PAINTMETAL', LEROY_GREEN, (gcx, ly1 + 0.34, Z_M1 + 3.55)))
+    for lx_p in (gcx - 1.6, gcx, gcx + 1.6):
+        sk.g.merge(revolve([(0.14, 0), (0.14, 0.02), (0.001, 0.02)], 'LAMP', LAMP_WARM, 10), T(lx_p, (gyf + ly1) * 0.5, z_op - 0.29))
+    sk.lights.append(light((gcx, (gyf + ly1) * 0.5, z_op - 0.6), 150.0, hexc('#fff0cf')[:3], 0.45))
+    col_box(sk, 'hull_stone_pdr_leroy_doors', (gcx, ly1 + 0.25, (Z_M1 + z_op) * 0.5), (gw, 0.5, z_op - Z_M1))
+    col_box(sk, 'hull_stone_pdr_leroy_gable', (gcx, (gyf + gyb) * 0.5, (z_op + z_ap) * 0.5), (gw, gyf - gyb, z_ap - z_op))
+    # painted front: band + triangle, cut in vertical strips so the R = 90 m bend stays smooth
+    u0, v0, u1, v1 = rects['leroy_gable']
+    vb = v0 + SP.GABLE_BAND * (v1 - v0)
+    yfr = gyf + 0.02
+    nst = 8
+    q = Geo()
+    for i in range(nst):
+        xa_ = gxb - i * gw / nst; xb_ = gxb - (i + 1) * gw / nst          # viewer from +y: left = +x
+        ua_ = u0 + i / nst * (u1 - u0); ub_ = u0 + (i + 1) / nst * (u1 - u0)
+        SP.sign_quad(q, [xa_, yfr, z_op], [xb_, yfr, z_op], [xb_, yfr, z_bd], [xa_, yfr, z_bd], [ua_, v0, ub_, vb])
+        ht = lambda x: z_bd + (z_ap - z_bd) * (1.0 - abs(x - gcx) / (gw * 0.5))
+        vt = lambda x: vb + (v1 - vb) * (1.0 - abs(x - gcx) / (gw * 0.5))
+        V = np.array([[xa_, yfr, z_bd], [xb_, yfr, z_bd], [xb_, yfr, ht(xb_)], [xa_, yfr, ht(xa_)]], float)
+        UV = np.array([[[ua_, vb], [ub_, vb], [ub_, vt(xb_)], [ua_, vt(xa_)]]], float)
+        q.add(V, np.array([[0, 1, 2, 3]], int), 'SIGN_PORTA_DI_ROMA', np.tile(np.array([1.0, 1.0, 1.0, 0.0]), (4, 1)), UV)
+    sk.g.merge(q)
+    # roof prism behind the gable: grey-green sloped panels, white back gable
+    ov = 0.18
+    for sgn in (-1, 1):
+        xe = gcx + sgn * (gw * 0.5 + ov)
+        ze = z_bd - ov * (z_ap - z_bd) / (gw * 0.5)
+        Vr = np.array([[xe, gyf + 0.06, ze], [xe, gyb, ze], [gcx, gyb, z_ap + 0.04], [gcx, gyf + 0.06, z_ap + 0.04]], float)
+        Fr = np.array([[0, 1, 2, 3]] if sgn > 0 else [[3, 2, 1, 0]], int)
+        sk.g.add(Vr, Fr, 'METAL', np.tile(hexc('#a9b8b0', 0.10), (4, 1)))
+        Vr2 = Vr + np.array([0, 0, -0.10])
+        sk.g.add(Vr2, Fr[:, ::-1], 'PAINTMETAL', np.tile(WHITE_CLEAN, (4, 1)))
+    sk.g.add(np.array([[gxa, gyb, z_bd], [gxb, gyb, z_bd], [gcx, gyb, z_ap], [gcx, gyb, z_ap]], float), np.array([[1, 0, 3, 2]], int), 'WHITEWASH', np.tile(WHITE_CLEAN, (4, 1)))
+    sk.g.merge(rbox(gw, gyf - gyb, 0.10, 0.01, 'WHITEWASH', WHITE_CLEAN, (gcx, (gyf + gyb) * 0.5, z_bd - 0.02), sub=(4, 3, 1)))
 
     # Giant 3D Freestanding Rooftop Letters 'LEROY MERLIN' mounted on steel roof truss facing North (+y) into Piazzale Decathlon!
     ltr_g = Geo()
     word = 'LEROY MERLIN'
-    x_cur = -5.6
+    x_cur = -4.3
     for ch in word:
         if ch == ' ':
-            x_cur += 0.65
+            x_cur += 0.50
             continue
-        _rooftop_letter(ltr_g, ch, x_cur, 0.0, 0.92, h=1.55, depth=0.22, tint=LEROY_TEAL)
-        x_cur += 1.06
-    ltr_g.merge(rbox(12.4, 0.08, 0.08, 0.008, 'METAL', STEEL_GALV, (0.0, 0.14, 0.25), sub=(8, 1, 1)))
-    ltr_g.merge(rbox(12.4, 0.08, 0.08, 0.008, 'METAL', STEEL_GALV, (0.0, 0.14, 1.45), sub=(8, 1, 1)))
-    sk.g.merge(ltr_g, T(-8.8, ly1 - 0.35, lz_top + 0.16) @ Rz(math.pi))
+        _rooftop_letter(ltr_g, ch, x_cur, 0.0, 0.80, h=1.25, depth=0.20, tint=LEROY_TEAL)
+        x_cur += 0.84
+    ltr_g.merge(rbox(9.4, 0.08, 0.08, 0.008, 'METAL', STEEL_GALV, (0.0, 0.14, 0.22), sub=(6, 1, 1)))
+    ltr_g.merge(rbox(9.4, 0.08, 0.08, 0.008, 'METAL', STEEL_GALV, (0.0, 0.14, 1.20), sub=(6, 1, 1)))
+    sk.g.merge(ltr_g, T(-7.2, ly1 - 0.35, lz_top + 0.16) @ Rz(math.pi))
 
     # Iconic Green Covered Escalator Ramp + Steel Truss Stairs ('Entrata') hugging north face of Leroy Merlin (commerciale4/5!)
     # Cohesive enclosed glass-and-emerald bridge climbing smoothly from East (x=-2.9, z=Z_0) up to West landing (x=-8.1, z=Z_0+2.15)!
@@ -912,42 +1132,6 @@ def build(seed=2007):
     col_box(sk, 'hull_stone_pdr_leroy_main', ((lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5, (Z_M1 + lz_top) * 0.5), (lx1 - lx0 + 0.3, ly1 - ly0 + 0.3, lz_top - Z_M1 + 0.5))
     col_box(sk, 'hull_metal_pdr_leroy_ramp', (-7.2, ly1 + 1.10, Z_0 + 1.8), (9.4, 2.25, 3.8))
 
-    # ICONIC TRIANGULAR A-FRAME GLASS & GREEN PRISM PAVILION ('LEROY MERLIN / PORTA DI ROMA') — rebuilt clean & crisp!
-    # Standing proudly at the NW corner of Leroy Merlin overlooking BOTH Piano -1 & Piano 0 (x=-18.4..-12.8, y=-16.8..-12.0)!
-    px0, px1, py0, py1 = -18.4, -12.8, -16.8, -12.0
-    pcx, pcy = (px0 + px1) * 0.5, (py0 + py1) * 0.5
-    pz0, pz1 = Z_M1, Z_M1 + 8.65
-    # Tapered A-frame prism: full width at base, crisp truncated ridge at top (commerciale4/5/9!)
-    Vp = np.array([
-        [px0, py0, pz0], [px1, py0, pz0], [px1, py1, pz0], [px0, py1, pz0],
-        [pcx - 0.62, py0, pz1], [pcx + 0.62, py0, pz1], [pcx + 0.62, py1, pz1], [pcx - 0.62, py1, pz1],
-    ], float)
-    # Solid white gable faces (North & South) + ridge cap
-    sk.g.add(Vp, np.array([[2, 3, 7, 6], [0, 1, 5, 4], [4, 5, 6, 7]], int), 'WHITEWASH', np.tile(WHITE_CLEAN, (8, 1)))
-    # Sloped West & East glazed skylights (dark-tinted WINDOW inner backing + crisp GLASS outer skin!)
-    sk.g.add(Vp, np.array([[3, 0, 4, 7], [1, 2, 6, 5]], int), 'WINDOW', np.tile(hexc('#dce8ee', 0.35), (8, 1)))
-    # Clean flush steel skylight rafters lying strictly on the sloped West & East planes (NO crisscross!)
-    slope_w = math.atan2(pz1 - pz0, (pcx - 0.62) - px0)
-    slope_len = math.hypot(pz1 - pz0, (pcx - 0.62) - px0)
-    for my_p in np.linspace(py0 + 0.25, py1 - 0.25, 6):
-        # West sloped rafter
-        sk.g.merge(rbox(slope_len, 0.09, 0.12, 0.01, 'METAL', WHITE_CLEAN, (0, 0, 0)),
-                   T((px0 + pcx - 0.62) * 0.5, my_p, (pz0 + pz1) * 0.5) @ Ry(-slope_w))
-        # East sloped rafter
-        sk.g.merge(rbox(slope_len, 0.09, 0.12, 0.01, 'METAL', WHITE_CLEAN, (0, 0, 0)),
-                   T((px1 + pcx + 0.62) * 0.5, my_p, (pz0 + pz1) * 0.5) @ Ry(slope_w))
-    # Horizontal purlin rungs along the sloped glass skylight (classic greenhouse glazing grid!)
-    for u_h in (0.28, 0.52, 0.76):
-        z_h = pz0 + u_h * (pz1 - pz0)
-        xw_h = px0 + u_h * ((pcx - 0.62) - px0)
-        xe_h = px1 + u_h * ((pcx + 0.62) - px1)
-        sk.g.merge(rbox(0.08, py1 - py0, 0.08, 0.008, 'METAL', STEEL_GALV, (xw_h, pcy, z_h)))
-        sk.g.merge(rbox(0.08, py1 - py0, 0.08, 0.008, 'METAL', STEEL_GALV, (xe_h, pcy, z_h)))
-    # Iconic green triangle 'LEROY MERLIN / PORTA DI ROMA' panel flush on the North gable facing Piano -1 & Piano 0!
-    _add_sign_panel(sk.g, 4.4, 3.6, rects['leroy_pyramid'], T(pcx, py1 + 0.09, Z_0 + 2.15) @ Rz(math.pi), depth=0.04, frame_tint=LEROY_GREEN)
-    # Green base wrap plinth around the pyramid base
-    sk.g.merge(rbox(px1 - px0 + 0.14, py1 - py0 + 0.14, 1.05, 0.015, 'PAINTMETAL', LEROY_GREEN, (pcx, pcy, Z_0 + 0.25)))
-    col_box(sk, 'hull_stone_pdr_leroy_pyramid', (pcx, pcy, (pz0 + pz1) * 0.5), (px1 - px0 + 0.3, py1 - py0 + 0.3, pz1 - pz0))
 
     # =========================================================================
     # 11. ARCHITECTURAL STREET FURNITURE, LIGHT POLES & MEDITERRANEAN BOTANICALS
@@ -962,6 +1146,7 @@ def build(seed=2007):
         # Piano -1 — Piazzale IKEA
         (-16.5, -4.5, Z_M1, 6.4, 2, 0.0),
         (-21.2,  3.5, Z_M1, 6.4, 2, 0.3),
+        (-20.6, 14.8, Z_M1, 6.4, 2, 0.0),
         # Piano +1 — Promenade Superiore (aligned cleanly along west parapet edge so Tower vista is 100% unobstructed!)
         (16.45, -9.5, Z_P1, 5.6, 2, math.pi / 2),
         (16.45,  2.5, Z_P1, 5.6, 2, math.pi / 2),
@@ -1008,6 +1193,12 @@ def build(seed=2007):
     add_plant(sk, PT2.olive_tree(seed=825, h=3.6, density=0.68), T(-13.4, 7.6, Z_M1 + 0.02))
     add_plant(sk, PT2.olive_tree(seed=826, h=3.2, density=0.66), T(-13.2, -4.2, Z_M1 + 0.02))
     add_plant(sk, PSH.oleander(seed=827, h=1.6, color='#f2efe8', density=0.64), T(-12.6, 3.2, Z_M1 + 0.02))
+    # (e2) Sunken garden beside the garage portal
+    add_plant(sk, PT2.stone_pine(seed=840, h=6.2, density=0.66), T(-15.0, 14.2, Z_M1 - 0.80))
+    add_plant(sk, PT2.olive_tree(seed=841, h=3.4, density=0.66), T(-16.4, 17.2, Z_M1 - 0.80))
+    add_plant(sk, PT2.olive_tree(seed=842, h=3.0, density=0.64), T(-14.0, 12.4, Z_M1 - 0.80))
+    for k_b, (bx_b, by_b) in enumerate(((-16.9, 12.2), (-13.7, 17.8), (-16.8, 15.0), (-13.6, 15.6))):
+        add_plant(sk, PSH.boxwood(seed=845 + k_b, r=0.55, shape='ball', density=0.70), T(bx_b, by_b, Z_M1 - 0.80))
     # (f) Welcoming Mediterranean olives & rosemary flanking the South arrival steps from La Piazza!
     add_plant(sk, PT2.olive_tree(seed=830, h=3.8, density=0.68), T(9.4, -22.2, 0.04))
     add_plant(sk, PT2.olive_tree(seed=831, h=3.6, density=0.68), T(-3.4, -25.4, 0.04))

@@ -134,11 +134,11 @@ def ikea_logo(im, x0, y0, w, h):
     ty1 = y0 + int(h * 0.08) - t1
     d.text((tx1 + 4, ty1 + 4), 'IKEA', font=f1, fill=(8, 46, 98))
     d.text((tx1, ty1), 'IKEA', font=f1, fill=(250, 210, 24))
-    f2, (l2, t2, r2, b2) = _fit(d, 'Arredamenti', 'DejaVuSans-Bold.ttf', int(w * 0.68), int(h * 0.24), 78)
+    f2, (l2, t2, r2, b2) = _fit(d, 'Arredamenti', 'DejaVuSans-BoldOblique.ttf', int(w * 0.74), int(h * 0.26), 90)
     tx2 = x0 + (w - (r2 - l2)) // 2 - l2
-    ty2 = y0 + int(h * 0.68) - t2
-    d.text((tx2 + 2, ty2 + 2), 'Arredamenti', font=f2, fill=(8, 46, 98))
-    d.text((tx2, ty2), 'Arredamenti', font=f2, fill=(246, 248, 252))
+    ty2 = y0 + int(h * 0.66) - t2
+    d.text((tx2 + 3, ty2 + 3), 'Arredamenti', font=f2, fill=(8, 46, 98))
+    d.text((tx2, ty2), 'Arredamenti', font=f2, fill=(250, 210, 24))
     _grain(im, x0, y0, w, h, 904, amp=2.2)
 
 
@@ -160,33 +160,44 @@ def leroy_garden(im, x0, y0, w, h):
     _grain(im, x0, y0, w, h, 905, amp=1.8)
 
 
-def leroy_pyramid(im, x0, y0, w, h):
-    """Leroy Merlin iconic triangular gable panel: white field, bright emerald triangle, 'LEROY MERLIN' + 'PORTA DI ROMA'."""
-    from PIL import ImageDraw
+GABLE_BAND = 0.152   # bottom share of the 'leroy_gable' rect taken by the PORTA DI ROMA band (rest = triangle, apex top centre)
+
+
+def leroy_gable(im, x0, y0, w, h):
+    """Leroy Merlin Porta di Roma entrance gable (Google Earth photos): a triangle with thick white sloped bands carrying
+    'LEROY' (up the left band) and 'MERLIN' (down the right band) in black, a green triangle inside, and below it a green
+    band with 'PORTA DI ROMA' in white. Mapped on a triangle + band in 3D, so the corners outside the triangle are unused."""
+    from PIL import Image, ImageDraw
+    G1, G2, WH, BK = (64, 156, 62), (38, 128, 50), (246, 248, 246), (18, 22, 20)
     d = ImageDraw.Draw(im)
-    d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(246, 248, 246))
-    # Giant green triangle in center
-    base_y = y0 + int(h * 0.80)
-    apex_y = y0 + int(h * 0.14)
-    tri = [(x0 + int(w * 0.50), apex_y), (x0 + int(w * 0.10), base_y), (x0 + int(w * 0.90), base_y)]
-    d.polygon(tri, fill=(44, 152, 58))
-    # Bold white-outlined dark text centered across the triangle
-    f1, (l1, t1, r1, b1) = _fit(d, 'LEROY', 'DejaVuSans-Bold.ttf', int(w * 0.66), int(h * 0.18), 88)
-    f2, (l2, t2, r2, b2) = _fit(d, 'MERLIN', 'DejaVuSans-Bold.ttf', int(w * 0.74), int(h * 0.18), 88)
-    tx1 = x0 + (w - (r1 - l1)) // 2 - l1
-    ty1 = y0 + int(h * 0.38) - t1
-    tx2 = x0 + (w - (r2 - l2)) // 2 - l2
-    ty2 = y0 + int(h * 0.56) - t2
-    for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
-        d.text((tx1 + ox, ty1 + oy), 'LEROY', font=f1, fill=(248, 252, 248))
-        d.text((tx2 + ox, ty2 + oy), 'MERLIN', font=f2, fill=(248, 252, 248))
-    d.text((tx1, ty1), 'LEROY', font=f1, fill=(20, 34, 28))
-    d.text((tx2, ty2), 'MERLIN', font=f2, fill=(20, 34, 28))
-    # Green base fascia: PORTA DI ROMA
-    d.rectangle([x0, base_y + 4, x0 + w - 1, y0 + h - 1], fill=(38, 138, 52))
-    f3, (l3, t3, r3, b3) = _fit(d, 'PORTA DI ROMA', 'DejaVuSans-Bold.ttf', int(w * 0.80), int(h * 0.13), 48)
-    d.text((x0 + (w - (r3 - l3)) // 2 - l3, base_y + (y0 + h - base_y - (b3 - t3)) // 2 - t3), 'PORTA DI ROMA', font=f3, fill=(250, 252, 250))
-    _grain(im, x0, y0, w, h, 906, amp=1.8)
+    d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=G1)
+    yb = y0 + int(round(h * (1.0 - GABLE_BAND)))      # triangle base (pixel row)
+    cx, Ht, W2 = x0 + w / 2.0, yb - y0, w / 2.0
+    L = math.hypot(W2, Ht); sa, ca = Ht / L, W2 / L     # sin / cos of the slope angle
+    d.polygon([(cx, y0), (x0, yb), (x0 + w, yb)], fill=WH)
+    b = h * 0.165                                       # white band thickness (perpendicular)
+    b2 = b * 0.30                                       # thin white line above the green band
+    iy_top = y0 + b / ca
+    iy_bot = yb - b2
+    ihw = (iy_bot - y0) / Ht * W2 - b / sa
+    d.polygon([(cx, iy_top), (cx - ihw, iy_bot), (cx + ihw, iy_bot)], fill=G1)
+    ang = math.degrees(math.atan2(Ht, W2))
+    for word, sgn in (('LEROY', 1), ('MERLIN', -1)):
+        f, (l, t, r, bb) = _fit(d, word, 'DejaVuSans-Bold.ttf', int(L * 0.60), int(b * 0.60), 140)
+        tw, th = r - l, bb - t
+        ti = Image.new('L', (tw + 8, th + 8), 0)
+        ImageDraw.Draw(ti).text((4 - l, 4 - t), word, font=f, fill=255)
+        ti = ti.rotate(sgn * ang, resample=Image.BICUBIC, expand=True)
+        # centre of the band, a bit above the middle of the slope
+        mx = cx - sgn * W2 * 0.56
+        my = y0 + Ht * 0.56
+        mx += sgn * sa * b * 0.5
+        my += ca * b * 0.5
+        im.paste(Image.new('RGB', ti.size, BK), (int(mx - ti.size[0] / 2), int(my - ti.size[1] / 2)), ti)
+    d.rectangle([x0, yb, x0 + w - 1, y0 + h - 1], fill=G2)
+    f3, (l3, t3, r3, b3) = _fit(d, 'PORTA DI ROMA', 'DejaVuSans-Bold.ttf', int(w * 0.62), int((y0 + h - yb) * 0.62), 60)
+    d.text((x0 + (w - (r3 - l3)) // 2 - l3, yb + (y0 + h - yb - (b3 - t3)) // 2 - t3), 'PORTA DI ROMA', font=f3, fill=WH)
+    _grain(im, x0, y0, w, h, 906, amp=1.6)
 
 
 def leroy_entrata(im, x0, y0, w, h):
@@ -308,6 +319,34 @@ def garage_sign(im, x0, y0, w, h):
     _grain(im, x0, y0, w, h, 912, amp=1.8)
 
 
+def ikea_entrata(im, x0, y0, w, h):
+    """IKEA 'entrata': big red lowercase letters standing on the canopy, seen against the yellow band (Daniele's photos)."""
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(im)
+    d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(239, 198, 24))
+    f, (l, t, r, b) = _fit(d, 'entrata', 'DejaVuSans-Bold.ttf', int(w * 0.92), int(h * 0.86), 120)
+    tx, ty = x0 + (w - (r - l)) // 2 - l, y0 + (h - (b - t)) - t - 2
+    d.text((tx + 2, ty + 2), 'entrata', font=f, fill=(150, 24, 24))
+    d.text((tx, ty), 'entrata', font=f, fill=(222, 36, 32))
+    _grain(im, x0, y0, w, h, 913, amp=1.4)
+
+
+def ikea_cambi(im, x0, y0, w, h):
+    """IKEA '(<-) cambi & resi' on the dark navy wall left of the yellow door (Daniele's photos)."""
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(im)
+    d.rectangle([x0, y0, x0 + w - 1, y0 + h - 1], fill=(22, 34, 64))
+    c = (206, 212, 222)
+    r = int(h * 0.30)
+    cx, cy = x0 + int(h * 0.50), y0 + h // 2
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=c, width=max(3, r // 6))
+    d.line([(cx + r * 0.5, cy), (cx - r * 0.5, cy)], fill=c, width=max(3, r // 5))
+    d.polygon([(cx - r * 0.62, cy), (cx - r * 0.12, cy - r * 0.42), (cx - r * 0.12, cy + r * 0.42)], fill=c)
+    f, (l, t, rr, b) = _fit(d, 'cambi & resi', 'DejaVuSans.ttf', int(w - h * 1.15), int(h * 0.50), 80)
+    d.text((x0 + int(h * 0.98) - l, cy - (b - t) // 2 - t), 'cambi & resi', font=f, fill=c)
+    _grain(im, x0, y0, w, h, 914, amp=1.4)
+
+
 SIGNS = {
     'porta_fascia':      (porta_fascia,       (0,    0,    1340, 260)),
     'porta_nord_transom':(porta_nord_transom, (0,    272,  1340, 228)),
@@ -316,11 +355,13 @@ SIGNS = {
     'leroy_entrata':     (leroy_entrata,      (0,    1056, 980,  220)),
     'ikea_logo':         (ikea_logo,          (1356, 0,    692,  460)),
     'uci_logo':          (uci_logo,           (1356, 476,  692,  460)),
-    'leroy_pyramid':     (leroy_pyramid,      (1356, 952,  692,  560)),
+    'leroy_gable':       (leroy_gable,        (1356, 952,  692,  560)),
     'totem_front':       (totem_front,        (996,  1056, 344,  976)),
     'billboard_clean':   (billboard_clean,    (0,    1292, 980,  740)),
     'fratelli_blade':    (fratelli_blade,     (1356, 1528, 340,  504)),
     'garage_sign':       (garage_sign,        (1712, 1528, 336,  336)),
+    'ikea_entrata':      (ikea_entrata,       (1712, 1866, 336,  94)),
+    'ikea_cambi':        (ikea_cambi,         (1712, 1964, 336,  82)),
 }
 
 

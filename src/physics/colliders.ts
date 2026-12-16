@@ -114,14 +114,70 @@ export function buildFromScene(rapier: Rapier, world: RAPIER.World, root: Object
       return;
     }
     const index = o.geometry.getIndex();
-    const idx = index ? Uint32Array.from(index.array) : Uint32Array.from({ length: pos.count }, (_, i) => i);
+    const flat = index ? Uint32Array.from(index.array) : Uint32Array.from({ length: pos.count }, (_, i) => i);
+    // Plain boxes (8 corners) are exported with one side only: walk on their top, laid on the curve. The terrain and
+    // the other meshes already follow the ground.
+    const [bpts, idx] = pos.count === 8 ? bendToPlanet(...boxTop(pts)) : [pts, flat];
     set.triangles += idx.length / 3;
-    add(set, world, rapier.ColliderDesc.trimesh(pts, idx), tag, nocam);
+    add(set, world, rapier.ColliderDesc.trimesh(bpts, idx), tag, nocam);
     names.push(name);
   });
   set.names = names;
   addMissing(rapier, world, set, names);
   return set;
+}
+
+/**
+ * Large flat walkable boxes (Corralejo's avenida is one box of 25 x 46 m) are chords of the planet: in the middle they
+ * fall below the ground and she walks on the terrain, centimetres under the drawn pavement. Split every triangle into
+ * pieces of about BEND_EDGE metres laid on the curve (direction and height above the centre interpolated). Dense
+ * meshes, like the piazza's, are left as they are.
+ */
+const BEND_EDGE = 1;
+/** The 4 upper corners of an 8-corner box (farther from the planet centre), as two triangles. */
+function boxTop(pts: Float32Array): [Float32Array, Uint32Array] {
+  const P = Array.from({ length: 8 }, (_, i) => new Vector3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]));
+  const top = P.sort((p, q) => q.length() - p.length()).slice(0, 4);
+  const c = top.reduce((s, p) => s.add(p), new Vector3()).multiplyScalar(0.25);
+  const up = c.clone().normalize();
+  const e1 = top[0]!.clone().sub(c).projectOnPlane(up).normalize();
+  const e2 = up.clone().cross(e1);
+  top.sort((p, q) => {
+    const dp = p.clone().sub(c), dq = q.clone().sub(c);
+    return Math.atan2(dp.dot(e2), dp.dot(e1)) - Math.atan2(dq.dot(e2), dq.dot(e1));
+  });
+  return [Float32Array.from(top.flatMap((p) => [p.x, p.y, p.z])), Uint32Array.from([0, 1, 2, 0, 2, 3])];
+}
+function bendToPlanet(pts: Float32Array, idx: Uint32Array): [Float32Array, Uint32Array] {
+  const P = (i: number) => new Vector3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
+  const outP: number[] = [];
+  const outI: number[] = [];
+  const _d = new Vector3();
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = P(idx[t]!), b = P(idx[t + 1]!), c = P(idx[t + 2]!);
+    const n = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / BEND_EDGE);
+    const base = outP.length / 3;
+    if (n <= 1) {
+      outP.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+      outI.push(base, base + 1, base + 2);
+      continue;
+    }
+    const la = a.length(), lb = b.length(), lc = c.length();
+    const row = (i: number) => base + (i * (i + 1)) / 2; // vertex (i, j), 0 <= j <= i, on a triangular grid
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j <= i; j++) {
+        const u = 1 - i / n, v = (i - j) / n, w = j / n;
+        _d.set(0, 0, 0).addScaledVector(a, u).addScaledVector(b, v).addScaledVector(c, w);
+        _d.setLength(u * la + v * lb + w * lc);
+        outP.push(_d.x, _d.y, _d.z);
+      }
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j <= i; j++) {
+        outI.push(row(i) + j, row(i + 1) + j, row(i + 1) + j + 1);
+        if (j < i) outI.push(row(i) + j, row(i + 1) + j + 1, row(i) + j + 1);
+      }
+  }
+  return [Float32Array.from(outP), Uint32Array.from(outI)];
 }
 
 /**

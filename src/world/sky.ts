@@ -4,7 +4,7 @@ import { U } from './atmosphere';
 import { ISLANDS_GLSL, horizonDip } from './islands';
 
 const VS = /* glsl */ `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }`;
-const FS = /* glsl */ `precision highp float; varying vec3 vD; uniform vec3 uZenith,uMid,uHorizon,uSunGlow,uSunDir,uCloud,uCloudSh,uUp,uMoonDir; uniform float uSpace,uSunDisc,uStars,uTime,uNightK,uDip; uniform vec3 uIslN,uIslE; uniform float uIsl,uHorDeg;
+const FS = /* glsl */ `precision highp float; varying vec3 vD; uniform vec3 uZenith,uMid,uHorizon,uSunGlow,uSunDir,uCloud,uCloudSh,uUp,uMoonDir; uniform float uSpace,uSunDisc,uStars,uTime,uNightK,uDip,uClear; uniform vec3 uIslN,uIslE; uniform float uIsl,uHorDeg;
 ${ISLANDS_GLSL}
 float h3(vec3 p){ p = fract(p*vec3(.1031,.1030,.0973)); p += dot(p, p.yxz+33.33); return fract((p.x+p.y)*p.z); }
 float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -13,9 +13,9 @@ void main(){ vec3 d = normalize(vD); float e = dot(d, uUp) + uDip; float sd = do
   vec3 c = mix(uMid, uZenith, smoothstep(.05, .75, e)); float warm = pow(clamp(sd*.5+.5,0.,1.), 2.2); vec3 hz = mix(mix(uMid, uHorizon, .45), uHorizon, warm); c = mix(hz, c, smoothstep(-.02, .34 + .16*warm, e)); c = mix(c, hz*.82, smoothstep(0., -.5, e));
   c += uSunGlow*(pow(max(sd,0.), 6.)*.18 + pow(max(sd,0.), 40.)*.30 + pow(max(sd,0.), 400.)*.9*uSunDisc);
   if(e > -.12){ vec3 t = normalize(cross(abs(uUp.x)<.9?vec3(1,0,0):vec3(0,0,1), uUp)), b = cross(uUp, t); float ee = max(e + .16, .06); vec2 q = vec2(dot(d,t), dot(d,b))/ee; float far = smoothstep(.0, .16, e+.06);
-    vec3 p = vec3(q*.55 + uTime*.0022, 0.); float w = fbm(p*1.1 + 3.); float f = fbm(p*vec3(1.2,.85,1.) + w*1.4); float big = fbm(p*.45 + 11.); float cov = smoothstep(.50, .74, f*.72 + big*.42); float f2 = fbm(p*vec3(1.2,.85,1.) + w*1.4 + vec3(dot(uSunDir,t), dot(uSunDir,b), 0.)*.16);
+    vec3 p = vec3(q*.55 + uTime*.0022, 0.); float w = fbm(p*1.1 + 3.); float f = fbm(p*vec3(1.2,.85,1.) + w*1.4); float big = fbm(p*.45 + 11.); float cov = smoothstep(.50 + .17*uClear, .74 + .10*uClear, f*.72 + big*.42); float f2 = fbm(p*vec3(1.2,.85,1.) + w*1.4 + vec3(dot(uSunDir,t), dot(uSunDir,b), 0.)*.16);
     float lit = clamp(.55 + (f - f2)*3.2, 0., 1.); float th = smoothstep(.55, .95, f*.72 + big*.42); vec3 cc = mix(uCloudSh, uCloud, lit*.75 + .25*warm); cc += uSunGlow*pow(max(sd,0.), 8.)*(1.-th)*.5; c = mix(c, cc, cov*far*.86);
-    float ci = smoothstep(.52,.80, fbm(vec3(q.x*.35+uTime*.0011, q.y*1.6, 5.))); c = mix(c, mix(uMid, uCloud, .6), ci*.22*far*(1.-cov)); }
+    float ci = smoothstep(.52,.80, fbm(vec3(q.x*.35+uTime*.0011, q.y*1.6, 5.))); c = mix(c, mix(uMid, uCloud, .6), ci*.22*(1. - .6*uClear)*far*(1.-cov)); }
   if(uStars > .01){ vec3 g = d*170.; vec3 id = floor(g); float r = h3(id); if(r > .985){ vec3 o = fract(g)-.5; float s = smoothstep(.34, .0, length(o)); c += vec3(.9,.95,1.1)*s*(r-.985)*66.*uStars*(.65+.35*sin(uTime*(1.+r*3.)+r*90.))*smoothstep(-.05,.25,e); }
     float md = dot(d, uMoonDir); float disc = smoothstep(.99925,.9994,md); c += vec3(.75,.82,1.)*(disc*(.75+.25*n3(d*90.)) + pow(max(md,0.),300.)*.18 + pow(max(md,0.),24.)*.05)*uNightK*1.6; }
   // Lobos and Lanzarote (islands.ts) on Corralejo's sea horizon: land seen through the haze of the sky behind it
