@@ -46,3 +46,6 @@ strada.mp4
 
 # Regenerable aircraft texture cache
 blender/cache/
+
+# avatar di prova (solo in locale: immagini di Gioia, mai nel repository pubblico)
+public/avatar_prove/

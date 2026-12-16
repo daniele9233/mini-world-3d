@@ -56,6 +56,10 @@ export function DevHooks() {
         rig.third.alignBehind();
         rig.cut();
       },
+      /** Hold her eyelids: 0 open .. 1 closed; null gives the blink back to her. */
+      blink(v: number | null) {
+        if (gioia.rig) gioia.rig.forceBlink = v;
+      },
       setTime(t: number, instant = true) {
         game().setTimeOfDay(t);
         if (instant) runtime.timeOfDay = game().timeOfDay;
@@ -173,6 +177,9 @@ export function DevHooks() {
           character: r
             ? {
                 source: gioia.source,
+                look: gioia.look,
+                swapping: gioia.swapping,
+                loaded: [...gioia.loaded],
                 clips: r.animator.clipNames,
                 playing: r.animator.playing,
                 sitting: r.animator.sitting,

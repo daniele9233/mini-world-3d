@@ -11,7 +11,7 @@ import { globeFlight } from '../story/globeFlight';
 import { vespa } from '../story/vespa';
 import { Animator, type Motion } from './animator';
 import { prepareClips, type AnimMeta, type ClipName } from './clips';
-import { gioiaState, makeGioiaMaterial, partOf } from './gioiaMaterial';
+import { makeGioiaMaterial, makeGioiaState, partOf, type GioiaEyes } from './gioiaMaterial';
 import { lookChain, makeLeg, probeGround, rotateWorld, solveTwoBone, type Leg, type TwoBoneChain } from './ik';
 
 const _q = new Quaternion();
@@ -44,12 +44,16 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
 export interface GioiaOptions {
   hairShadow: boolean;
+  /** Eyelids for models without the approved face projection (see GioiaEyes). */
+  eyes?: GioiaEyes | null;
 }
 
 export class GioiaRig {
   readonly root = new Group();
   readonly animator: Animator;
   readonly bones: Record<string, Bone> = {};
+  /** This Gioia's own shader state (blink, fade, outfit change). */
+  readonly state = makeGioiaState();
   private readonly legs: Leg[] = [];
   private readonly arms: Partial<Record<'Left' | 'Right', TwoBoneChain>> = {};
   private readonly look: (Bone | null)[];
@@ -74,6 +78,8 @@ export class GioiaRig {
   /** Seat height minus the 0.45 m the sit clips were made for: the hips go up or down by this much. */
   seatOffset = 0;
   forceBlink: number | null = null;
+  /** No footstep, jump or landing sounds (the Gioia fading out during an outfit change). */
+  muted = false;
 
   constructor(gltf: GLTF, meta: AnimMeta, opts: GioiaOptions) {
     const model = gltf.scene;
@@ -91,7 +97,7 @@ export class GioiaRig {
         const n = mesh.geometry.getAttribute('position').count;
         mesh.geometry.setAttribute('color', new BufferAttribute(new Float32Array(n * 4), 4));
       }
-      mesh.material = makeGioiaMaterial(part, src.map ?? null, src.normalMap ?? null);
+      mesh.material = makeGioiaMaterial(part, src.map ?? null, src.normalMap ?? null, this.state, opts.eyes ?? null);
       src.dispose();
       mesh.castShadow = part !== 'hair' || opts.hairShadow;
       mesh.receiveShadow = true;
@@ -120,6 +126,41 @@ export class GioiaRig {
     for (const h of this.hair) h.castShadow = on;
   }
 
+  /** Outfit change: 1 appearing, -1 going away, 0 none; `t` 0..1 through the dotted dissolve. */
+  setSwap(side: -1 | 0 | 1, t: number): void {
+    this.state.uSwapIn.value = side;
+    this.state.uSwapT.value = t;
+  }
+
+  /** Take the place of another Gioia (outfit change): same step, lean, gaze, blink, feet on the ground. */
+  copyStateFrom(o: GioiaRig): void {
+    this.animator.copyFrom(o.animator);
+    this.lean = o.lean;
+    this.pitchLean = o.pitchLean;
+    this.lastSpeed = o.lastSpeed;
+    this.accel = o.accel;
+    this.ikW = o.ikW;
+    this.drop = o.drop;
+    this.yaw = o.yaw;
+    this.pitch = o.pitch;
+    this.lookW = o.lookW;
+    this.blinkIn = o.blinkIn;
+    this.blinkT = o.blinkT;
+    this.sway.copy(o.sway);
+    this.swayV.copy(o.swayV);
+    this.time = o.time;
+    this.speedS = o.speedS;
+    this.interest = o.interest;
+    this.seatOffset = o.seatOffset;
+    this.forceBlink = o.forceBlink;
+    this.legs.forEach((leg, i) => {
+      const from = o.legs[i];
+      if (!from) return;
+      leg.lift = from.lift;
+      leg.normal.copy(from.normal);
+    });
+  }
+
   play(name: ClipName, opts?: Parameters<Animator['play']>[1]): boolean {
     return this.animator.play(name, opts);
   }
@@ -145,7 +186,7 @@ export class GioiaRig {
       landed: riding ? 0 : (c?.landed ?? 0),
       turnRate: riding ? 0 : p.turnRate,
     };
-    if (c?.jumped) emit('jump', { surface: p.surface });
+    if (c?.jumped && !this.muted) emit('jump', { surface: p.surface });
     if (c) {
       // Smooth continuous turning while walking (Abeto Messenger style), never freezing on the spot.
       c.turnClips = false;
@@ -178,6 +219,7 @@ export class GioiaRig {
     // ---- animation
     this.animator.update(dt, motion);
     for (const e of this.animator.events) {
+      if (this.muted) continue;
       if (e.type === 'step') emit('step', { foot: e.foot, strength: e.strength, surface: p.surface });
       else if (e.type === 'land') emit('land', { strength: e.strength, surface: p.surface });
     }
@@ -191,8 +233,8 @@ export class GioiaRig {
     // ---- shader state
     this.blink(dt);
     this.swayHair(dt);
-    gioiaState.uUp.value.copy(p.up);
-    gioiaState.uFade.value = smooth(0.42, 0.85, runtime.camera.distance);
+    this.state.uUp.value.copy(p.up);
+    this.state.uFade.value = smooth(0.42, 0.85, runtime.camera.distance);
   }
 
   private procedural(dt: number, camera: PerspectiveCamera): void {
@@ -366,7 +408,7 @@ export class GioiaRig {
 
   private blink(dt: number): void {
     if (this.forceBlink !== null) {
-      gioiaState.uBlink.value = this.forceBlink;
+      this.state.uBlink.value = this.forceBlink;
       return;
     }
     this.blinkIn -= dt;
@@ -374,10 +416,10 @@ export class GioiaRig {
     if (this.blinkT >= 0) {
       this.blinkT += dt;
       const d = 0.17;
-      gioiaState.uBlink.value = Math.sin(Math.min(1, this.blinkT / d) * Math.PI);
+      this.state.uBlink.value = Math.sin(Math.min(1, this.blinkT / d) * Math.PI);
       if (this.blinkT >= d) {
         this.blinkT = -1;
-        gioiaState.uBlink.value = 0;
+        this.state.uBlink.value = 0;
         this.blinkIn = Math.random() < 0.15 ? 0.12 : 2 + Math.random() * 3;
       }
     }
@@ -395,7 +437,7 @@ export class GioiaRig {
     );
     this.swayV.addScaledVector(_v.sub(this.sway), 60 * dt).multiplyScalar(Math.exp(-6 * dt));
     this.sway.addScaledVector(this.swayV, dt);
-    gioiaState.uSway.value.copy(this.sway);
+    this.state.uSway.value.copy(this.sway);
   }
 
   dispose(): void {

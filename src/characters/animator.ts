@@ -327,6 +327,27 @@ export class Animator {
     this.mixer.update(dt);
   }
 
+  /**
+   * Take over from another Gioia (outfit change): the same step, blends and idle clock. One-shots are not copied: the
+   * change waits until none is playing and she is not seated.
+   */
+  copyFrom(o: Animator): void {
+    this.phase = o.phase;
+    this.runB = o.runB;
+    this.moveW = o.moveW;
+    this.backW = o.backW;
+    this.turnW = o.turnW;
+    this.airW = o.airW;
+    this.airPose = o.airPose;
+    this.idleFor = o.idleFor;
+    this.nextIdleLook = o.nextIdleLook;
+    for (const n of ['Idle', 'JumpLoop'] as const) {
+      const a = this.actions[n];
+      const b = o.actions[n];
+      if (a && b) a.time = b.time % a.getClip().duration;
+    }
+  }
+
   private set(name: ClipName, w: number): void {
     this.actions[name]?.setEffectiveWeight(w);
   }

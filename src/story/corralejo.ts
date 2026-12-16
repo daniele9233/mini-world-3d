@@ -109,6 +109,9 @@ export function worldToCorr(pos: Vector3): [number, number, number] | null {
   return [cx, cy, L - R];
 }
 
+/** Corralejo and its dunes in local metres: the arrival banners and Gioia's Corralejo outfit both use this box. */
+export const CORR_BOX = { x0: -64, x1: 48, y0: -72, y1: 78 } as const;
+
 /** Named area at a Three.js world position, for soft arrival banners when walking around the planet. */
 export function zoneNameAt(pos: Vector3): string | null {
   // North pole = approved Piazza
@@ -139,7 +142,7 @@ export function zoneNameAt(pos: Vector3): string | null {
   const c = worldToCorr(pos);
   if (!c) return null;
   const [cx, cy] = c;
-  if (cx < -64 || cx > 48 || cy < -72 || cy > 78) return null;
+  if (cx < CORR_BOX.x0 || cx > CORR_BOX.x1 || cy < CORR_BOX.y0 || cy > CORR_BOX.y1) return null;
   if (cy < 2.2) return 'Dune di Corralejo';
   if (cy > 46.2 || (cx > 23.0 && cy >= 4.5 && cy <= 46.5)) return 'Av. Marítima · Spiaggetta';
   if (cx > -2.5 && cx <= 23.0 && cy >= 28.0 && cy <= 46.2) return 'Tapas Oscar · Calle Iglesia';

@@ -1,6 +1,7 @@
 # OUR LITTLE WORLD — stato al 1/12/2026 (interrotto per limite di utilizzo)
 
 ## Fatto e verificato
+- **Una Gioia per luogo (16/12)**: v2 ovunque, Nuova 4 (`c4i2m`, top giallo) a Corralejo e sulle dune (`src/characters/looks.ts`, guardaroba in `Gioia.tsx`): caricata in sottofondo, cambio istantaneo in aereo o con un teletrasporto, dissolvenza a puntini di 0,5 s a vista, mai seduta, in Vespa o durante un gesto; palpebre a mandorla (ramo `OCCHI` di `gioiaMaterial.ts`), v2 identica. Test: `tests/unit/looks.test.ts`, `animatorCopy.test.ts`, `tests/e2e/looks.spec.ts`. Modello in `public/models/gioia_corralejo.glb` (+ `_anim.json`), nel repository per scelta di Daniele (16/12); le altre prove restano in `public/avatar_prove` (fuori da git).
 - **Ambiente**: Blender 5.3 (`D:\programms\Blender`), Node 24, RTX 4080 SUPER. Dipendenze npm installate con lockfile (`package-lock.json`).
 - **Blender MCP**: addon aggiornato (protocollo 17), telemetria spenta, prova reale riuscita: oggetto, bevel, materiale, trasformazioni, `blender/scenes/mcp_test.blend`, render OptiX 0,8 s.
 - **Skill Blender** (arjun988, EL4CTEO): gia' installate e riconosciute in `.claude/skills`.
