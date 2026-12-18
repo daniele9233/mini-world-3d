@@ -303,3 +303,18 @@
 @media (prefers-reduced-motion: reduce) {
   .gioia-landing .gioia-scroll-hairline { animation: none; }
 }
+
+/* Attesa: la hero page del te' (TeHero) mentre caricano video e mondo */
+.gioia-attesa {
+  position: fixed;
+  inset: 0;
+  z-index: 230;
+  background: #f9c9d4;
+  transition: opacity 0.9s ease, visibility 0s linear 0s;
+}
+.gioia-attesa.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.9s ease, visibility 0s linear 0.9s;
+}

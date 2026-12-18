@@ -3,9 +3,9 @@ import { boot, state, watch } from './helpers';
 
 test('loads without console errors or external requests, title, Inizia, fly-in to the piazza', async ({ page }) => {
   const seen = watch(page);
-  await boot(page, 'hud=1');
+  await boot(page, 'hud=1&intro=0');
   await expect(page.locator('.loading')).toHaveClass(/hidden/);
-  await expect(page.getByRole('button', { name: 'Inizia' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Inizia', exact: true })).toBeVisible();
   let s = await state(page);
   expect(s.phase).toBe('title');
   expect(s.activeCamera).toBe('overview');
@@ -15,7 +15,7 @@ test('loads without console errors or external requests, title, Inizia, fly-in t
   expect(g.colliderNames).toEqual(expect.arrayContaining(['col_grass_terrain', 'col_water_sea', 'hull_stone_fountain_basin']));
   expect(s.character?.clips.length).toBeGreaterThan(0);
 
-  await page.getByRole('button', { name: 'Inizia' }).click();
+  await page.getByRole('button', { name: 'Inizia', exact: true }).click();
   s = await state(page);
   expect(s.phase).toBe('flyin');
   // During the flight the camera is never inside anything and never under the ground.
@@ -39,8 +39,8 @@ test('loads without console errors or external requests, title, Inizia, fly-in t
 });
 
 test('the fly-in can be skipped with a key', async ({ page }) => {
-  await boot(page, 'hud=1');
-  await page.getByRole('button', { name: 'Inizia' }).click();
+  await boot(page, 'hud=1&intro=0');
+  await page.getByRole('button', { name: 'Inizia', exact: true }).click();
   await page.waitForTimeout(700);
   await page.keyboard.press('KeyX');
   await expect.poll(async () => (await state(page)).phase, { timeout: 5_000 }).toBe('play');

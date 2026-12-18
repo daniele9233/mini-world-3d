@@ -49,3 +49,7 @@ blender/cache/
 
 # avatar di prova (solo in locale: immagini di Gioia, mai nel repository pubblico)
 public/avatar_prove/
+
+# intermedi della prova di attesa 3D (si rifanno con build_attesa.py)
+blender/characters/_attesa_src.glb
+blender/characters/_test_attesa.glb
