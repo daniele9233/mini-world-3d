@@ -20,6 +20,7 @@ import { InputBinder } from './interactions/InputBinder';
 import { PhysicsWorld } from './physics/PhysicsWorld';
 import { installSoftShadows } from './shaders/olw';
 import { Director } from './story/DirectorSystem';
+import { useCopertura } from './store/copertura';
 import { useGame } from './store/game';
 import { Hints, Prompt, AreaName, MuteMark, ViewBar, FlightOverlay } from './ui/Hud';
 import { InspectorPanel } from './ui/InspectorPanel';
@@ -40,9 +41,10 @@ const CAMERA = { fov: 46, near: 0.08, far: 1200, position: [0, 380, 0] as [numbe
 export function App() {
   useAdaptiveDpr();
   const dpr = useGame((s) => s.dpr);
+  const ferma = useCopertura((s) => s.ferma);
   return (
     <>
-      <Canvas shadows={SHADOWS} dpr={dpr} gl={GL} camera={CAMERA} frameloop="always" tabIndex={0} aria-label="Il nostro piccolo mondo">
+      <Canvas shadows={SHADOWS} dpr={dpr} gl={GL} camera={CAMERA} frameloop={ferma ? 'never' : 'always'} tabIndex={0} aria-label="Il nostro piccolo mondo">
         <Suspense fallback={null}>
           <PhysicsWorld onReady={() => setDone('physics')}>
             <Gioia />

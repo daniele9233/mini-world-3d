@@ -62,6 +62,7 @@ from . import (
 )
 from .props_util import light, rng_, rbox, mulc, bar, rod, revolve, torus, along, circle, rect_section, fillet, age
 from .lungomare import col_mesh, col_box, add_plant, put_prop
+from .roma_suolo import ground as roma_ground
 
 
 def _clip_convex_rect(pts, x0, x1, y0, y1):
@@ -680,9 +681,10 @@ def build(seed=67):
         sk.g.merge(rbox(0.055, 0.032, 0.005, 0.002, 'LEAF', leaf_cols[kl % 4], (0, 0, 0)),
                    T(lx_f, ly_f, 0.045 if abs(ly_f + 16.1) < 2.8 else 0.090) @ Rz(float(rng.uniform(0, TAU))))
 
-    # Smooth flat walkable collider + overhead ceiling colliders
-    c_ground = box(44.0, 48.0, 0.20, 'STONE', WHITE, c=(0, -1.5, -0.05))
-    col_mesh(sk, 'col_stone_roma_ground', c_ground)
+    # Walkable ground that follows the curve of the planet (roma_suolo.py) + overhead ceiling colliders
+    Vg, Tg = roma_ground()
+    g_col = Geo(); g_col.add(Vg, np.c_[Tg, -np.ones(len(Tg), int)], 'STONE', WHITE)
+    col_mesh(sk, 'col_stone_roma_ground', g_col)
     col_box(sk, 'hull_stone_roma_ceil_tunnel', (0.0, -6.35, 3.55), (3.6, 7.0, 0.45))
     col_box(sk, 'hull_stone_roma_ceil_sala', (5.6, 2.0, 4.05), (21.0, 10.6, 0.55))
     col_box(sk, 'hull_stone_roma_ceil_veranda', (9.2, -6.7, 3.35), (13.6, 7.8, 0.55))

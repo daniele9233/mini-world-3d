@@ -4,6 +4,7 @@ import { CAMERA_VIEWS } from '../camera/thirdPerson';
 import { rig } from '../camera/rig';
 import { player } from '../physics/player';
 import { WORLD_PLACES, regionAt, type PlaceTarget } from '../story/corralejo';
+import { arrivata, chiedi, useZone } from '../world/zone';
 import { director } from '../story/director';
 import { runtime } from '../store/runtime';
 import { game, useGame, type CameraView } from '../store/game';
@@ -59,7 +60,9 @@ export function Pause() {
 }
 
 function Places({ back }: { back: () => void }) {
+  const mancano = useZone((s) => s.mancano);
   const go = (p: PlaceTarget) => {
+    if (!arrivata(mancano, p.id)) return chiedi(p.id);
     const cur = regionAt(runtime.player.pos);
     if (cur !== p.region) {
       director.flyTo(p);
@@ -79,7 +82,7 @@ function Places({ back }: { back: () => void }) {
       <div className="menu">
         {WORLD_PLACES.map((p) => (
           <button key={p.id} className="btn btn--quiet" type="button" onClick={() => go(p)}>
-            {p.label} · {p.subtitle}
+            {p.label} · {arrivata(mancano, p.id) ? p.subtitle : 'sta arrivando…'}
           </button>
         ))}
         <button className="btn btn--quiet" type="button" onClick={back}>

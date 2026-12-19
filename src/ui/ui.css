@@ -398,6 +398,9 @@ html, body, #root {
   background: var(--gold);
   box-shadow: 0 0 8px rgba(226, 189, 133, 0.7);
 }
+.flight-item[aria-disabled='true'] {
+  opacity: 0.55;
+}
 .flight-item__sub {
   font-size: 11px;
   color: rgba(243, 234, 219, 0.56);

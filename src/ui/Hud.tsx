@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { CAMERA_VIEWS } from '../camera/thirdPerson';
 import { input } from '../interactions/input';
 import { WORLD_PLACES, regionAt } from '../story/corralejo';
+import { arrivata, chiedi, useZone } from '../world/zone';
 import { director } from '../story/director';
 import { FREE_ALT_MAX, globeFlight } from '../story/globeFlight';
 import { vespa } from '../story/vespa';
@@ -76,6 +77,7 @@ export function ViewBar() {
   const setPickMode = useGame((s) => s.setPickMode);
   const flightMenuOpen = useGame((s) => s.flightMenuOpen);
   const setFlightMenuOpen = useGame((s) => s.setFlightMenuOpen);
+  const mancano = useZone((s) => s.mancano);
   const flying = useSyncExternalStore(
     (cb) => globeFlight.subscribe(cb),
     () => globeFlight.active,
@@ -158,6 +160,7 @@ export function ViewBar() {
                 <span className="flight-item__sub">Guida liberamente ovunque (E per salire)</span>
               </button>
               {WORLD_PLACES.map((p) => {
+                const qui = arrivata(mancano, p.id);
                 const here = curRegion === p.region && (p.id === 'piazza' || p.id === 'roma');
                 return (
                   <button
@@ -165,16 +168,18 @@ export function ViewBar() {
                     type="button"
                     role="menuitem"
                     className={`flight-item${here ? ' here' : ''}`}
+                    aria-disabled={!qui}
                     onClick={(e) => {
                       e.currentTarget.blur();
-                      director.flyTo(p);
+                      if (qui) director.flyTo(p);
+                      else chiedi(p.id);
                     }}
                   >
                     <span className="flight-item__name">
                       <span className="flight-item__dot" aria-hidden="true" />
                       {p.label}
                     </span>
-                    <span className="flight-item__sub">{p.subtitle}</span>
+                    <span className="flight-item__sub">{qui ? p.subtitle : 'Sta arrivando…'}</span>
                   </button>
                 );
               })}

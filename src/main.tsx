@@ -1,10 +1,6 @@
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './ui/ui.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// No StrictMode: in development it mounts everything twice, and the whole world (300 MB) was downloaded twice.
+createRoot(document.getElementById('root')!).render(<App />);

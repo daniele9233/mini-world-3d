@@ -4,36 +4,79 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import TABLE from '../../blender/materials/materials.json';
 import { FRAG_FOG, FRAG_LIGHTS_MAPS, FRAG_MAP, FRAG_NORMAL, FRAG_PARS, LEAF_DIRECT, VERT_MAIN, VERT_PARS, VERT_WIND } from '../shaders/olw';
 import { U } from './atmosphere';
+import { mezzaTexture, tagliata } from './pacchetti';
+import { scarica } from './scarica';
 
 interface Row { fam: string; set?: string; tex?: string; uv?: number; rough?: number; metal?: number; n?: number; neutral?: number; ds?: number; trans?: number; m?: string }
 const table = TABLE as unknown as Record<string, Row>;
 
-const cache = new Map<string, THREE.Texture>();
+/** One holder per texture, shared by every material that uses it: replacing its value changes them all at once. */
+type Posto = { value: THREE.Texture };
+const cache = new Map<string, Posto>();
 let loader: THREE.TextureLoader | null = null;
 export const texBase = { value: '/textures/', ext: { c: '.jpg', n: '.png', r: '.jpg' } as Record<string, string> };
 let maxAniso = 8;
-export const setAnisotropy = (n: number) => { maxAniso = n; cache.forEach(t => { t.anisotropy = n; t.needsUpdate = true; }); };
+export const setAnisotropy = (n: number) => { maxAniso = n; cache.forEach(({ value: t }) => { t.anisotropy = n; t.needsUpdate = true; }); };
 
 let ktx2: KTX2Loader | null = null;
+let renderer: THREE.WebGLRenderer | null = null;
+const chieste = new Map<string, Promise<void>>();                          // textures already asked for
+const daCompletare: { nome: string; parte: Uint8Array<ArrayBuffer> }[] = []; // shown at half size, waiting for the rest
 /** Compressed textures (KTX2 / UASTC -> BC7 on desktop): about a quarter of the video memory of JPG/PNG. Call once with the renderer. */
 export function useKTX2(gl: THREE.WebGLRenderer, on = true) {
+  renderer = gl; chieste.clear(); daCompletare.length = 0;
   if (!on) { ktx2 = null; return; }
   ktx2 = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(gl);
 }
 export const ktx2Active = () => ktx2 !== null;
-/** Loads every texture the material table can use (KTX2 only; JPG/PNG load lazily). */
-export async function preloadTextures(onProgress?: (f: number) => void) {
-  if (!ktx2) return; const names = new Set<string>(['grunge.png', 'under_c.jpg', 'under_n.png', 'brick_c.jpg', 'brick_n.png', 'soilfine_c.jpg', 'sand_c.jpg']);
-  for (const d of Object.values(table)) if (d.set) for (const k of ['c', 'n', 'r']) names.add(`${d.set}_${k}${texBase.ext[k]}`);
-  for (const d of Object.values(table)) if (d.tex) names.add(d.tex);
-  let done = 0; const all = [...names];
-  await Promise.all(all.map(async n => { const srgb = /_c\.(jpg|png)$/.test(n); try { const t = await ktx2!.loadAsync(texBase.value + n.replace(/\.(jpg|png)$/, '.ktx2')); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; cache.set(n, t); } catch { /* falls back to JPG/PNG */ } onProgress?.(++done / all.length); }));
+const FAM_SET = new Set(['std', 'plaster', 'leaf', 'ground', 'beachsand', 'dunesand']);
+/** The textures a material needs (same choices as makeMaterial). */
+export function texturesOf(key: string): string[] {
+  const d = table[key], out: string[] = []; if (!d) return out;
+  if (d.set && FAM_SET.has(d.fam)) for (const k of ['c', 'n', 'r']) out.push(`${d.set}_${k}${texBase.ext[k]}`);
+  if (d.fam === 'plaster') out.push('grunge.png', 'under_c.jpg', 'under_n.png', 'brick_c.jpg', 'brick_n.png');
+  if (['std', 'shallow', 'seatyr', 'ground'].includes(d.fam)) out.push('grunge.png');
+  if (d.fam === 'ground') out.push('soilfine_c.jpg', 'sand_c.jpg');
+  if (d.fam === 'sign') out.push(d.tex ?? 'signs_c.png');
+  return out;
 }
-export function tex(name: string, srgb = false, manager?: THREE.LoadingManager): THREE.Texture {
-  let t = cache.get(name); if (t) return t;
+const urlKtx2 = (nome: string) => texBase.value + nome.replace(/\.(jpg|png)$/, '.ktx2');
+async function apri(nome: string, dati: ArrayBuffer): Promise<THREE.Texture> {
+  const t = await new Promise<THREE.Texture>((ok, no) => void ktx2!.parse(dati, ok, no));
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = /_c\.(jpg|png)$/.test(nome) ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t;
+}
+async function carica(nome: string): Promise<void> {
+  try {
+    const b = await scarica(urlKtx2(nome) + 'a'); if (!b) return;       // falls back to JPG/PNG
+    const parte = new Uint8Array(b), meta = tagliata(parte);
+    cache.set(nome, { value: await apri(nome, meta ? mezzaTexture(parte).buffer : parte.slice().buffer) });
+    if (meta) daCompletare.push({ nome, parte });
+  } catch (e) { console.warn('olw: texture not available as KTX2', nome, e); }
+}
+/** Loads (once) the textures of these materials, at half size: enough to show them. KTX2 only; JPG/PNG load lazily. */
+export async function loadTextures(keys: Iterable<string>, onProgress?: (f: number) => void): Promise<void> {
+  if (!ktx2) { onProgress?.(1); return; }
+  const nomi = [...new Set([...keys].flatMap(texturesOf))]; let fatte = 0;
+  await Promise.all(nomi.map(async n => { let p = chieste.get(n); if (!p) { p = carica(n); chieste.set(n, p); } await p; onProgress?.(++fatte / nomi.length); }));
+}
+/** Brings the textures shown so far to their full size, in the background: from then on they are the original files. */
+export async function completeTextures(insieme = 3): Promise<void> {
+  await Promise.all(Array.from({ length: insieme }, async () => {
+    for (let x = daCompletare.shift(); x; x = daCompletare.shift()) {
+      try {
+        const b = await scarica(urlKtx2(x.nome) + 'b'); if (!b) continue;
+        const tutto = new Uint8Array(x.parte.byteLength + b.byteLength); tutto.set(x.parte); tutto.set(new Uint8Array(b), x.parte.byteLength);
+        const t = await apri(x.nome, tutto.buffer), posto = cache.get(x.nome)!, mezza = posto.value;
+        renderer?.initTexture(t); posto.value = t; mezza.dispose();
+      } catch (e) { console.warn('olw: texture stays at half size', x.nome, e); }
+    }
+  }));
+}
+export function tex(name: string, srgb = false, manager?: THREE.LoadingManager): Posto {
+  const c = cache.get(name); if (c) return c;
   if (ktx2) console.warn('olw: texture not preloaded', name);
   loader ??= new THREE.TextureLoader(manager);
-  t = loader.load(texBase.value + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; cache.set(name, t); return t;
+  const t = loader.load(texBase.value + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = maxAniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; const posto = { value: t }; cache.set(name, posto); return posto;
 }
 const setOf = (s: string) => ({ c: tex(s + '_c' + texBase.ext.c, true), n: tex(s + '_n' + texBase.ext.n), r: tex(s + '_r' + texBase.ext.r) });
 
@@ -219,14 +262,14 @@ export function makeMaterial(key: string, o: MatOpts = {}): THREE.Material {
   const defines: Record<string, string> = {}; const uni: Record<string, THREE.IUniform> = {};
   if (ktx2 && cache.size) defines.OLW_FLIPV = '';
   if (o.baked) defines.OLW_BAKED = ''; if (o.instanced) defines.OLW_INST = '';
-  if (hasTex) { const s = setOf(d.set!); if (fam !== 'ground') defines.OLW_TEX = ''; else defines.OLW_GROUNDTEX = ''; Object.assign(uni, { tC: { value: s.c }, tN: { value: s.n }, tR: { value: s.r }, uUv: { value: d.uv ?? 1 }, uNK: { value: d.n ?? 1 }, uNeutral: { value: d.neutral ?? 0 }, uRoughK: { value: d.rough ?? 1 }, uMetalK: { value: d.metal ?? 0 } }); }
-  if (fam === 'plaster') { defines.OLW_PLASTER = ''; Object.assign(uni, { tG: { value: tex('grunge.png') }, tUC: { value: tex('under_c.jpg', true) }, tUN: { value: tex('under_n.png') }, tBC: { value: tex('brick_c.jpg', true) }, tBN: { value: tex('brick_n.png') } }); }
-  else if (hasTex && fam === 'std') { defines.OLW_GRUNGE = ''; uni.tG = { value: tex('grunge.png') }; }
+  if (hasTex) { const s = setOf(d.set!); if (fam !== 'ground') defines.OLW_TEX = ''; else defines.OLW_GROUNDTEX = ''; Object.assign(uni, { tC: s.c, tN: s.n, tR: s.r, uUv: { value: d.uv ?? 1 }, uNK: { value: d.n ?? 1 }, uNeutral: { value: d.neutral ?? 0 }, uRoughK: { value: d.rough ?? 1 }, uMetalK: { value: d.metal ?? 0 } }); }
+  if (fam === 'plaster') { defines.OLW_PLASTER = ''; Object.assign(uni, { tG: tex('grunge.png'), tUC: tex('under_c.jpg', true), tUN: tex('under_n.png'), tBC: tex('brick_c.jpg', true), tBN: tex('brick_n.png') }); }
+  else if (hasTex && fam === 'std') { defines.OLW_GRUNGE = ''; uni.tG = tex('grunge.png'); }
   if (fam === 'leaf') { defines.OLW_LEAF = ''; defines.OLW_WIND = ''; uni.uTrans = { value: d.trans ?? 0.4 }; }
-  if (fam === 'ground') { Object.assign(uni, { tG: { value: tex('grunge.png') }, tS: { value: tex('soilfine_c.jpg', true) }, tSa: { value: tex('sand_c.jpg', true) } }); }
-  if (fam === 'seatyr') { defines.OLW_SHALLOW = ''; uni.tG = { value: tex('grunge.png') }; m.transparent = true; m.depthWrite = false; }
-  if (fam === 'shallow') { defines.OLW_SHALLOW = ''; uni.tG = { value: tex('grunge.png') }; m.transparent = true; m.depthWrite = false; }
-  if (fam === 'sign') { defines.OLW_SIGN = ''; uni.tSign = { value: tex(d.tex ?? 'signs_c.png', true) }; }
+  if (fam === 'ground') { Object.assign(uni, { tG: tex('grunge.png'), tS: tex('soilfine_c.jpg', true), tSa: tex('sand_c.jpg', true) }); }
+  if (fam === 'seatyr') { defines.OLW_SHALLOW = ''; uni.tG = tex('grunge.png'); m.transparent = true; m.depthWrite = false; }
+  if (fam === 'shallow') { defines.OLW_SHALLOW = ''; uni.tG = tex('grunge.png'); m.transparent = true; m.depthWrite = false; }
+  if (fam === 'sign') { defines.OLW_SIGN = ''; uni.tSign = tex(d.tex ?? 'signs_c.png', true); }
   const glass = fam === 'glass';
   if (fam === 'pool') { m.transparent = true; m.depthWrite = false; }
   if (glass) { m.transparent = true; m.opacity = 0.03; m.premultipliedAlpha = true; m.depthWrite = false; m.side = THREE.DoubleSide; }

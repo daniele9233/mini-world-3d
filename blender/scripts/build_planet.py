@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 """Builds, bakes and exports the planet with its layout (portion P0 of Corralejo: docs/PLANET_LAYOUT.md). Usage:
  blender -b --factory-startup --python-exit-code 1 -P build_planet.py -- [draft|full]
+planet.json and colliders.glb start again from zero: afterwards run build_corralejo, build_roma, build_juvenia, build_porta_di_roma and
+build_campo_di_mare, or those places disappear from the game (tests/unit/leggero.test.ts says which one is missing).
 The piazza is not rebuilt: piazza.glb, piazza_trans.glb, piazza_inst.glb and probes.bin stay the approved files.
 sea.glb is rebuilt on the new terrain (P3: the approved one had holes where the old land was; identical near the piazza).
 Reads the approved originals (blender/scenes/versions/piazza_approvata_2026-12-03/public_world) and the approved bake

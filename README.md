@@ -25,6 +25,17 @@ node tools/ktx2.mjs                                                             
 ```
 `draft` invece di `full` cuoce più in fretta (meno campioni). Le texture sorgenti si rigenerano con `python tools/build_textures.py`.
 
+## Come viaggiano i file pesanti
+Gli originali in `public/` non si toccano: li impacchetta da solo il plugin `tools/leggero.ts` (in sviluppo al volo, con copia in
+`node_modules/.cache/olw`; nella build dentro `dist/`), quindi dopo aver rigenerato il mondo non c'è niente in più da lanciare.
+- Modelli e mondo (`.glb`, `.bin`): `<file>z`, lo stesso file in gzip, identico byte per byte una volta aperto.
+- Texture (`.ktx2`): divise in `<file>a` (tutto tranne il livello a piena misura, circa un quarto del peso) e `<file>b`. Prima si mostra la
+  versione a metà misura, poi in sottofondo arriva il resto e la texture torna l'originale (`src/world/pacchetti.ts`, `materials.ts`).
+- Prima arrivano la piazza e le strade; Corralejo e i luoghi di Roma arrivano dopo, in sottofondo (`src/world/zone.ts`). Una zona nuova in
+  `planet.json` va aggiunta in `ORDINE` e `LUOGHI` di `zone.ts`, altrimenti si scarica subito insieme alla piazza.
+- `window.__olw.ready`: la piazza è pronta. `window.__olw.complete`: è arrivato tutto il mondo (lo aspettano gli strumenti per le foto).
+- `public/avatar_prove/` non finisce mai in `dist/`.
+
 ## Struttura
 - `blender/scripts/olw/` generatori: `core` (geometria numpy), `arch` + `town` (edifici), `piazza` (pianta della piazza), `ground` (selciato),
   `planet` (terreno e mare), `plants*` (vegetazione), `props*` (arredo), `dress*` (allestimento), `bake` (luce Cycles per vertice), `export` (GLB).

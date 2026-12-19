@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { mountGioiaPortrait, type GioiaPortraitController } from './gioiaPortrait';
+import { useCopertura } from '../store/copertura';
 import { useGame } from '../store/game';
+import { TeCarica } from './TeCarica';
 import { TeHero } from './TeHero';
+import { scaricaSequenza, type Sequenza } from './teSequenza';
 import './gioiaLanding.css';
 
-/** Schermata di attesa: almeno questo tempo, al massimo quello (poi si va avanti comunque). */
-const ATTESA_MIN_MS = 0;
-const ATTESA_MAX_MS = 45000;
+const TE_BASE = '/intro/te/bimbi/';
+/** Il mondo, una volta pronto, disegna ancora per questo tempo (le texture vanno sulla scheda video), poi si ferma. */
+const RODAGGIO_MS = 1200;
+/** Oltre questo tempo la pagina del te' si apre anche se il mondo non e' pronto (finisce di caricare dietro)... */
+const APRE_COMUNQUE_MS = 120_000;
+/** ...e oltre questo si puo' entrare comunque. */
+const ENTRA_COMUNQUE_MS = 240_000;
 
 const SMILE_LINES = [
   'Eccolo, quel sorriso.',
@@ -26,6 +33,9 @@ export function GioiaLanding() {
   const [splashDone, setSplashDone] = useState(false);
   const [waiting, setWaiting] = useState(true);
   const [attesaPronta, setAttesaPronta] = useState(false);
+  const [seq, setSeq] = useState<Sequenza | null>(null);
+  const [aperta, setAperta] = useState(false);
+  const [carico, setCarico] = useState(0);
   const entraRef = useRef<() => void>(() => {});
   const loadProgress = useGame((s) => s.loadProgress);
   const [entered, setEntered] = useState(false);
@@ -53,6 +63,7 @@ export function GioiaLanding() {
 
   useEffect(() => {
     if (skipLanding) return;
+    useCopertura.setState({ coperta: true });
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const avatarEl = avatarRef.current;
@@ -76,6 +87,7 @@ export function GioiaLanding() {
       if (splashClosedRef.current) return;
       splashClosedRef.current = true;
       splashVidRef.current?.pause();
+      useCopertura.setState({ ferma: false, coperta: false });
       setSplashDone(true);
       portrait.resume();
       portraitActiveRef.current = true;
@@ -100,44 +112,77 @@ export function GioiaLanding() {
     };
     const onEnded = () => closeSplash();
 
-    // Attesa: la hero page del te' (TeHero) finche' il video e il mondo non sono pronti; si entra col suo pulsante.
-    const resta = new URLSearchParams(window.location.search).get('attesa') === 'resta';
+    // Prima il caricamento (TeCarica): filmato del te', video e piazza. Poi la pagina del te', con il mondo
+    // fermo dietro (Daniele, 19/12); intanto arrivano in sottofondo le altre zone e le texture piene (world/zone.ts).
     const t0 = performance.now();
+    const annulla = new AbortController();
     let attesaTimer = 0;
+    let vivo = true;
+    let te = 0;
+    let filmato: Sequenza | null = null;
+    let senzaFilmato = false;
+    let massimo = 0;
+    let mondoDa = 0;
+    let aperto = false;
     const startVideo = () => {
       if (!vid) return closeSplash();
       vid.play().catch(closeSplash);
     };
+    const entra = () => {
+      entraRef.current = () => {};
+      setWaiting(false);
+      // Il mondo riparte dietro il video: le zone arrivate entrano in scena adesso, non visto.
+      useCopertura.setState({ ferma: false });
+      if (reduceMotion) closeSplash();
+      else startVideo();
+    };
+    const apri = async () => {
+      aperto = true;
+      if (!filmato || reduceMotion) return entra();
+      await filmato.prepara();
+      if (vivo) {
+        setSeq(filmato);
+        setAperta(true);
+      }
+    };
     const controllaAttesa = () => {
       const dt = performance.now() - t0;
-      const videoPronto = !vid || vid.readyState >= 4;
-      const mondoPronto = useGame.getState().phase !== 'loading';
-      const pronto = videoPronto && mondoPronto && dt >= ATTESA_MIN_MS;
-      // Si prosegue solo premendo (Daniele, 18/12): quando tutto e' pronto compare l'invito.
-      if ((pronto && !resta) || dt >= ATTESA_MAX_MS) {
+      const g = useGame.getState();
+      const mondo = g.phase !== 'loading';
+      const video = !vid || vid.readyState >= 4 ? 1 : 0;
+      if (mondo && !mondoDa) mondoDa = performance.now();
+      const pronto = mondoDa > 0 && performance.now() - mondoDa > RODAGGIO_MS && video === 1;
+      const tePronto = !!filmato || senzaFilmato;
+      massimo = Math.max(massimo, 0.2 * te + 0.02 * video + 0.7 * g.loadProgress + (mondo ? 0.08 : 0));
+      setCarico(pronto && tePronto ? 1 : Math.min(0.99, Math.round(massimo * 100) / 100));
+      if (pronto && !useCopertura.getState().ferma) useCopertura.setState({ ferma: true });
+      if (!aperto && tePronto && (pronto || dt > APRE_COMUNQUE_MS)) void apri();
+      // Si prosegue solo premendo (Daniele, 18/12).
+      if (tePronto && (pronto || dt > ENTRA_COMUNQUE_MS)) {
         setAttesaPronta(true);
-        let fatto = false;
-        entraRef.current = () => {
-          if (fatto) return;
-          fatto = true;
-          setWaiting(false);
-          startVideo();
-        };
         return;
       }
-      attesaTimer = window.setTimeout(controllaAttesa, 200);
+      attesaTimer = window.setTimeout(controllaAttesa, 120);
     };
+    entraRef.current = entra;
+    scaricaSequenza(TE_BASE, (f) => (te = f), annulla.signal).then(
+      (s) => {
+        if (vivo) filmato = s;
+        else s.chiudi();
+      },
+      (e: unknown) => {
+        if (!vivo) return;
+        console.warn('[olw] tea page not available', e);
+        te = 1;
+        senzaFilmato = true;
+      },
+    );
 
     if (vid) {
       vid.addEventListener('timeupdate', onTimeUpdate);
       vid.addEventListener('ended', onEnded);
     }
-    if (reduceMotion) {
-      setWaiting(false);
-      closeSplash();
-    } else {
-      controllaAttesa();
-    }
+    controllaAttesa();
 
     const applyProgress = (p: number) => {
       const k = Math.max(0, Math.min(1, p));
@@ -226,6 +271,10 @@ export function GioiaLanding() {
     }
 
     return () => {
+      vivo = false;
+      annulla.abort();
+      filmato?.chiudi();
+      useCopertura.setState({ ferma: false, coperta: false });
       cancelAnimationFrame(rafId);
       window.clearTimeout(attesaTimer);
       window.clearTimeout(quoteTimerRef.current);
@@ -243,12 +292,23 @@ export function GioiaLanding() {
     };
   }, [skipLanding]);
 
+  // Entrati: i fotogrammi del te' non servono piu', si libera la memoria quando la pagina e' sparita.
+  useEffect(() => {
+    if (waiting || !seq) return;
+    const t = window.setTimeout(() => {
+      seq.chiudi();
+      setSeq(null);
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [waiting, seq]);
+
   if (skipLanding) return null;
 
   const handleSkipSplash = () => {
     if (splashClosedRef.current) return;
     splashClosedRef.current = true;
     splashVidRef.current?.pause();
+    useCopertura.setState({ ferma: false, coperta: false });
     setSplashDone(true);
     portraitRef.current?.resume();
     portraitActiveRef.current = true;
@@ -261,6 +321,7 @@ export function GioiaLanding() {
   };
 
   const handleReplayIntro = () => {
+    useCopertura.setState({ coperta: true });
     splashClosedRef.current = false;
     enteredRef.current = false;
     targetPRef.current = 0;
@@ -309,14 +370,18 @@ export function GioiaLanding() {
         </div>
       </div>
 
-      {/* Attesa: la hero page del te' mentre caricano video e mondo */}
+      {/* Prima di tutto: il caricamento, poi la hero page del te' */}
       <div className={`gioia-attesa${waiting ? '' : ' done'}`} aria-hidden={!waiting}>
-        <TeHero
-          attivo={waiting}
-          pronto={attesaPronta}
-          progresso={loadProgress}
-          onEntra={() => entraRef.current()}
-        />
+        {seq && (
+          <TeHero
+            seq={seq}
+            attivo={waiting}
+            pronto={attesaPronta}
+            progresso={loadProgress}
+            onEntra={() => entraRef.current()}
+          />
+        )}
+        <TeCarica progresso={carico} via={aperta} />
       </div>
 
       {/* ACT 1: Interactive GIOIA Avatar Hero revealing Our Little World on scroll */}

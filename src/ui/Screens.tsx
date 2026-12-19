@@ -1,6 +1,7 @@
 /** Loading screen, title, fly-in hint. */
 import { director } from '../story/director';
 import { useGame } from '../store/game';
+import { useZone } from '../world/zone';
 
 export function Loading() {
   const phase = useGame((s) => s.phase);
@@ -21,6 +22,7 @@ export function Loading() {
 export function Title() {
   const phase = useGame((s) => s.phase);
   const on = phase === 'title';
+  const arrivo = useZone((s) => (s.totale ? Math.floor((100 * s.arrivati) / s.totale) : 100));
   return (
     <section className={`title${on ? '' : ' hidden'}`} aria-hidden={!on}>
       <div className="title__kicker">Una storia da attraversare</div>
@@ -33,7 +35,7 @@ export function Title() {
       <button className="btn" type="button" tabIndex={on ? 0 : -1} onClick={() => director.start()}>
         Inizia
       </button>
-      <div className="title__note">Meglio con l'audio acceso</div>
+      <div className="title__note">{arrivo < 100 ? `Il resto del mondo sta arrivando… ${arrivo}%` : "Meglio con l'audio acceso"}</div>
     </section>
   );
 }

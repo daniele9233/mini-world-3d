@@ -3,16 +3,20 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { applyAtmo, mixAtmo, goldenTowards, GOLDEN, SEA_DAY, U, type Atmo } from './atmosphere';
-import { setAnisotropy, useKTX2 } from './materials';
+import { completeTextures, setAnisotropy, useKTX2 } from './materials';
 import { loadArea, loadStatic, type Area } from './piazza';
 import { AreaSuns, loadPlanetLayout } from './planetLayout';
 import { makeSky, type SkyIslands } from './sky';
+import { Arrivi, zonaDi } from './zone';
 import { corralejoFrame, islandWeight, localAxes, type IslandFrame } from './islands';
 import { CDM_NEAR, cdmLocal } from '../story/campoDiMare';
 import { R as PLANET_R } from '../physics/planet';
 
 /** The scooter can reflect its surroundings while parked near the fountain. */
 export const piazzaReflection: { texture: THREE.Texture | null } = { texture: null };
+
+/** True when every town and every full-size texture is in place. */
+export const worldComplete = { value: false };
 
 export interface WorldProps { space?: () => number; time: () => number; focus?: () => THREE.Vector3; shadowSize?: number; onReady?: (a: Area) => void; onProgress?: (f: number) => void; onAtmo?: (a: Atmo) => void; probe?: boolean }
 
@@ -71,9 +75,11 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
   const isl = useRef<{ f: IslandFrame; s: AreaSuns; v: SkyIslands } | null>(null);       // Lobos and Lanzarote seen from Corralejo
   const atmo = useRef<Atmo>({ ...GOLDEN }); const sky = useMemo(makeSky, []); const sun = useRef<THREE.DirectionalLight>(null!); const sunDir = useRef(new THREE.Vector3(-0.8, 0.45, 0.36).normalize());
   const env = useRef<{ t: number; rt: THREE.WebGLRenderTarget | null; sun: THREE.Vector3; up: THREE.Vector3 }>({ t: -9, rt: null, sun: new THREE.Vector3(), up: new THREE.Vector3() }); const pr = useRef<PiazzaProbe | null>(null);
+  const arrivi = useRef<Arrivi | null>(null), intero = useRef(false);
   useEffect(() => {
     setAnisotropy(Math.min(12, gl.capabilities.getMaxAnisotropy())); useKTX2(gl, new URLSearchParams(location.search).get('tex') !== 'jpg'); let dead = false;
-    const layout = loadPlanetLayout().then(async L => { if (!L) return null; const g = await Promise.all((L.files?.areas ?? []).map(f => loadDistrict(f).catch(() => null))); return { L, groups: g.filter((x): x is THREE.Group => x !== null) }; });
+    // The piazza and the roads now; the far towns in the background, once the piazza can be walked (they join the scene in useFrame)
+    const layout = loadPlanetLayout().then(async L => { if (!L) return null; const files = L.files?.areas ?? []; const g = await Promise.all(files.filter(f => !zonaDi(f.name)).map(f => loadDistrict(f).catch(() => null))); return { L, far: files.filter(f => zonaDi(f.name)), groups: g.filter((x): x is THREE.Group => x !== null) }; });
     Promise.all([loadArea('piazza', onProgress), layout]).then(([a, lay]) => {
       if (dead) return; sunDir.current.fromArray(a.meta.sun).normalize();
       if (lay) { const s = new AreaSuns(lay.L); suns.current = { s, piazza: s.index('piazza'), cdm: s.index('campo_di_mare'), sun0: sunDir.current.clone() }; const fr = corralejoFrame(lay.L); isl.current = fr ? { f: fr, s, v: { w: 0, n: new THREE.Vector3(), e: new THREE.Vector3() } } : null; setExtras(lay.groups); }
@@ -84,11 +90,16 @@ export function WorldVisual({ time, space, focus, shadowSize = 4096, onReady, on
         pr.current = p;
       }
       setArea(a); onReady?.(a);
+      // Their shaders are compiled off screen too, so that a town never freezes the picture when it appears.
+      const far = new Arrivi(lay?.far ?? [], async f => { const g = await loadDistrict(f); if (!dead) await gl.compileAsync(g, camera, scene).catch(() => undefined); return g; }); arrivi.current = far;
+      void Promise.all([completeTextures(), far.avvia()]).then(() => completeTextures()).then(() => { intero.current = !dead; });
     });
-    return () => { dead = true; };
+    return () => { dead = true; if (arrivi.current) arrivi.current.fermo = true; };
   }, [gl, scene]);
   useEffect(() => () => { piazzaReflection.texture = null; pr.current?.env?.dispose(); pr.current?.rt.dispose(); env.current.rt?.dispose(); }, []);
   useFrame(({ clock }) => {
+    const town = arrivi.current?.prendi(performance.now()); if (town) setExtras(e => [...e, town]);
+    if (intero.current && arrivi.current?.finito) { intero.current = false; worldComplete.value = true; pr.current?.start(time()); }      // the piazza reflects the finished world
     // Campo di Mare and Corralejo face each other across the south pole: with the camera low in one, the other is hidden (never in flight)
     const cp = camera.position, cl = cp.length() - PLANET_R < 30 ? cdmLocal(cp) : null;
     const hideCorr = !!cl && cl[3] <= CDM_NEAR, hideCdm = !!cl && cl[3] > CDM_NEAR && cl[1] > 60;

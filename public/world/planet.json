@@ -228,6 +228,28 @@
     "meta": "p0_layout.json"
    },
    {
+    "name": "roma_mangiatoia",
+    "static": "roma_mangiatoia.glb",
+    "inst": "roma_mangiatoia_inst.glb",
+    "bin": "roma_mangiatoia_inst.bin",
+    "meta": "roma_mangiatoia.json"
+   },
+   {
+    "name": "roma_mangiatoia_trans",
+    "static": "roma_mangiatoia_trans.glb"
+   },
+   {
+    "name": "roma_juvenia",
+    "static": "roma_juvenia.glb",
+    "inst": "roma_juvenia_inst.glb",
+    "bin": "roma_juvenia_inst.bin",
+    "meta": "roma_juvenia.json"
+   },
+   {
+    "name": "roma_juvenia_trans",
+    "static": "roma_juvenia_trans.glb"
+   },
+   {
     "name": "corralejo_p2",
     "static": "corralejo_p2.glb",
     "inst": "corralejo_p2_inst.glb",

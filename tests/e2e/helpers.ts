@@ -37,9 +37,10 @@ export function watch(page: Page): { errors: string[]; external: string[] } {
   return out;
 }
 
+/** Opens the game and waits for the whole world: the far towns arrive after `ready`, and their memory must not look like a leak. */
 export async function boot(page: Page, query = 'auto=1&hud=0'): Promise<void> {
   await page.goto(`/?${query}`);
-  await page.waitForFunction(() => (window as unknown as { __olw?: { ready: boolean } }).__olw?.ready === true, null, {
+  await page.waitForFunction(() => (window as unknown as { __olw?: { complete: boolean } }).__olw?.complete === true, null, {
     timeout: 180_000,
     polling: 250,
   });

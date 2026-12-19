@@ -17,6 +17,7 @@ import { director } from '../story/director';
 import { globeFlight } from '../story/globeFlight';
 import { story } from '../story/memories';
 import { frameStats } from '../store/frameStats';
+import { worldComplete } from '../world/WorldVisual';
 import { probeState } from './WorldBridge';
 import { game, useGame, type CameraMode, type CameraView } from '../store/game';
 import { isQuality } from '../store/quality';
@@ -48,6 +49,10 @@ export function DevHooks() {
       get ready() {
         const p = game().phase;
         return p !== 'loading' && !!player.controller && !!gioia.rig;
+      },
+      /** The far towns and the full-size textures are in place too (they arrive after `ready`). */
+      get complete() {
+        return worldComplete.value;
       },
       teleport(x: number, y: number, heading = 0, z = 0) {
         director.cancelSeat();

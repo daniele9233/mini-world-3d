@@ -1,8 +1,7 @@
 // Loads a baked area (static GLB + transparent GLB + instanced sets) and returns a THREE.Group.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { familyOf, makeMaterial, preloadTextures } from './materials';
+import { familyOf, loadTextures, makeMaterial } from './materials';
+import { scarica, scaricaGltf } from './scarica';
 import { makeStreams, type Stream } from './streams';
 
 export interface InstMeta { name: string; count: number; offset: number; parts: string[]; radius: number; tris: number }
@@ -12,6 +11,11 @@ export interface Area { group: THREE.Group; meta: AreaMeta; probes: Uint8Array }
 
 const TINY = /^(grass_|weed_|moss_|petal_|flower_|stem_green|tendril|fruit_|bud_|head_)/;
 const NO_SHADOW = new Set(['GLASS', 'LAMP', 'WATER', 'SHALLOW', 'SOIL', 'COBBLE', 'STONEFINE', 'GROUND', 'BEACHSAND']);
+
+/** Materials of the piazza, its planet and its sea: their textures travel together with the geometry (kept right by tests/unit/leggero.test.ts). */
+export const PIAZZA_KEYS = ['BARK', 'BARKOLIVE', 'BARKPINE', 'BLOCKS', 'BRASS', 'BRICK', 'CERAMIC', 'COBBLE', 'FABRIC', 'FOOD', 'GLASS', 'GRASS', 'GROUND', 'IRON', 'LAMP', 'LEAF', 'METAL', 'PAPER', 'PETAL', 'PLANKS', 'PLASTER', 'POOL', 'ROOF', 'ROPE', 'SOIL', 'STONE', 'STONEFINE', 'TERRACOTTA', 'WATER', 'WICKER', 'WINDOW', 'WOOD', 'WOODPAINT'];
+/** Materials named by the meshes of a scene: MATERIAL__n for the baked ones, set__MATERIAL for the instanced parts. */
+function keysOf(root: THREE.Object3D | undefined, part: 0 | 1): string[] { const s = new Set<string>(); root?.traverse(o => { if ((o as THREE.Mesh).isMesh) { const k = o.name.split('__')[part]; if (k) s.add(k); } }); return [...s]; }
 
 /** Baked static meshes (one per material and sector, named MATERIAL__n) added to a group with the world materials. */
 function baked(group: THREE.Group) {
@@ -39,14 +43,13 @@ function addInstances(group: THREE.Group, instScene: THREE.Object3D, bin: ArrayB
 /** A baked static GLB of the planet layout (optionally with its own instanced foliage/props) as a group. */
 export async function loadStatic(file: string | { static: string; inst?: string; bin?: string; meta?: string }, base = '/world/'): Promise<THREE.Group> {
   const spec = typeof file === 'string' ? { static: file } : file;
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
   const [g, inst, bin, meta] = await Promise.all([
-    gl.loadAsync(`${base}${spec.static}`),
-    spec.inst ? gl.loadAsync(`${base}${spec.inst}`).catch(() => null) : Promise.resolve(null),
-    spec.bin ? fetch(`${base}${spec.bin}`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : Promise.resolve(null),
+    scaricaGltf(`${base}${spec.static}`),
+    spec.inst ? scaricaGltf(`${base}${spec.inst}`).catch(() => null) : Promise.resolve(null),
+    spec.bin ? scarica(`${base}${spec.bin}`).catch(() => null) : Promise.resolve(null),
     spec.meta && spec.inst ? fetch(`${base}${spec.meta}`).then(r => r.ok ? r.json() as Promise<{ instances?: InstMeta[] }> : null).catch(() => null) : Promise.resolve(null),
   ]);
-  await preloadTextures();
+  await loadTextures([...keysOf(g.scene, 0), ...keysOf(inst?.scene, 1)]);
   const group = new THREE.Group(); group.name = spec.static.replace(/\.glb$/, ''); g.scene.updateMatrixWorld(true);
   const { matFor, add } = baked(group); add(g.scene);
   if (inst && bin && meta?.instances?.length) addInstances(group, inst.scene, bin, meta.instances, matFor);
@@ -54,16 +57,20 @@ export async function loadStatic(file: string | { static: string; inst?: string;
 }
 
 export async function loadArea(name: string, onProgress?: (f: number) => void, base = '/world/'): Promise<Area> {
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
-  const prog: Record<string, number> = {}; const tick = (k: string) => (e: ProgressEvent) => { prog[k] = e.total ? e.loaded / e.total : 0; onProgress?.(Object.values(prog).reduce((a, b) => a + b, 0) / 4); };
-  const [meta, main, trans, inst, bin, probes] = await Promise.all([
-    fetch(`${base}${name}.json`).then(r => r.json() as Promise<AreaMeta>), gl.loadAsync(`${base}${name}.glb`, tick('main')), gl.loadAsync(`${base}${name}_trans.glb`, tick('trans')), gl.loadAsync(`${base}${name}_inst.glb`, tick('inst')),
-    fetch(`${base}${name}_inst.bin`).then(r => r.arrayBuffer()), fetch(`${base}probes.bin`).then(r => r.arrayBuffer()).then(b => new Uint8Array(b)),
+  const WEIGHT = { main: .6, inst: .06, trans: .04, tex: .3 }, prog = { main: 0, inst: 0, trans: 0, tex: 0 };
+  const tick = (k: keyof typeof prog) => (f: number) => { prog[k] = f; onProgress?.(prog.main * WEIGHT.main + prog.inst * WEIGHT.inst + prog.trans * WEIGHT.trans + prog.tex * WEIGHT.tex); };
+  const must = async (url: string) => { const b = await scarica(url); if (!b) throw new Error(`${url} not found`); return b; };
+  const [meta, main, trans, inst, bin, probes, ...extras] = await Promise.all([
+    fetch(`${base}${name}.json`).then(r => r.json() as Promise<AreaMeta>), scaricaGltf(`${base}${name}.glb`, tick('main')), scaricaGltf(`${base}${name}_trans.glb`, tick('trans')), scaricaGltf(`${base}${name}_inst.glb`, tick('inst')),
+    must(`${base}${name}_inst.bin`), must(`${base}probes.bin`).then(b => new Uint8Array(b)),
+    ...['planet', 'sea'].map(x => scaricaGltf(`${base}${x}.glb`).catch(() => null)),       // optional
+    loadTextures(PIAZZA_KEYS, tick('tex')).then(() => null),
   ]);
-  await preloadTextures();
+  const ground = extras.filter(x => x !== null);
+  await loadTextures([...[main, trans, ...ground].flatMap(x => keysOf(x.scene, 0)), ...keysOf(inst.scene, 1)]);
   const group = new THREE.Group(); group.name = name; const { matFor, add } = baked(group);
   main.scene.updateMatrixWorld(true); add(main.scene); add(trans.scene);
-  for (const extra of ['planet', 'sea']) { try { const g = await gl.loadAsync(`${base}${extra}.glb`); add(g.scene); } catch { /* optional */ } }
+  for (const g of ground) add(g.scene);
   if (meta.streams?.length) group.add(makeStreams(meta.streams));
   addInstances(group, inst.scene, bin, meta.instances, matFor);
   return { group, meta, probes };

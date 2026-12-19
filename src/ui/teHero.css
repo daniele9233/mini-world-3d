@@ -1,13 +1,19 @@
-/* Hero page del te' di Gioia: stile Cuore (pop, rosa e rosso), scelto da Daniele il 18/12 */
-.te-hero {
+/* Hero page del te' di Bimbi (stile Cuore: pop, rosa, viola e rosso) e il suo caricamento */
+.te-hero,
+.te-carica {
+  --te-rosso: #c8102e;
+  --te-vino: #6d0620;
+  --te-rosa: #f9c9d4;
+  --te-font: 'Arial Rounded MT Bold', 'Nunito', 'Segoe UI', var(--sans);
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #0d0806;
-  color: #f1dfb6;
-  font-family: var(--serif);
+  background: var(--te-rosa);
+  color: var(--te-vino);
+  font-family: var(--te-font);
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 .te-hero canvas {
   position: absolute;
@@ -20,9 +26,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 55%, transparent 42%, rgba(8, 4, 2, 0.55) 100%),
-    linear-gradient(to bottom, rgba(8, 4, 2, 0.45), transparent 22%, transparent 70%, rgba(8, 4, 2, 0.6));
+  background: linear-gradient(to bottom, rgba(109, 6, 32, 0.22), transparent 14%, transparent 80%, rgba(109, 6, 32, 0.2));
 }
 .te-top {
   position: absolute;
@@ -32,96 +36,78 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font: 500 12px/1 var(--sans);
-  letter-spacing: 0.32em;
+  font: 700 13px/1 var(--te-font);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(232, 199, 122, 0.85);
+  color: #fff;
+  text-shadow: 0 1px 6px rgba(109, 6, 32, 0.75);
   pointer-events: none;
 }
 .te-bar {
   display: block;
-  width: min(160px, 28vw);
-  height: 1px;
-  background: rgba(232, 199, 122, 0.25);
+  width: min(180px, 30vw);
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.4);
 }
 .te-bar b {
   display: block;
   height: 100%;
-  background: #e8c77a;
+  background: #fff;
   transform-origin: left center;
   transform: scaleX(0);
 }
+
+/* Scritte: bianche con il bordo vino, si leggono sul rosa, sul viola e sul rosso */
 .te-testo {
   position: absolute;
   top: 50%;
-  margin-top: -6vh;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
   will-change: opacity, transform;
 }
-.te-centro {
-  top: 7%;
-  margin-top: 0;
-  left: 0;
-  right: 0;
-  text-align: center;
-}
-.te-sx {
-  left: 7vw;
-  max-width: 30vw;
-}
-.te-dx {
-  right: 7vw;
-  max-width: 30vw;
-  text-align: right;
-}
-.te-hero h1 {
-  margin: 0;
-  font-weight: 400;
-  font-size: clamp(34px, 5.4vw, 92px);
-  line-height: 1;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, #f8e7b8 0%, #d9a94e 60%, #b98532 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+.te-hero h1,
 .te-riga {
-  margin: 0 0 0.12em;
-  font-style: italic;
-  font-size: clamp(30px, 4vw, 64px);
-  line-height: 1.08;
-  color: #f3e3bd;
+  margin: 0;
+  font-family: var(--te-font);
+  font-weight: 800;
+  font-style: normal;
+  letter-spacing: -0.01em;
+  color: #fff;
+  -webkit-text-stroke: 0.15em var(--te-vino);
+  paint-order: stroke fill;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0.06em 0 var(--te-vino));
 }
-.te-piccolo {
-  margin: 0 0 18px;
-  font: 500 12px/1.2 var(--sans);
-  letter-spacing: 0.36em;
-  text-transform: uppercase;
-  color: #e8c77a;
-}
+.te-hero h1 { font-size: clamp(58px, 7.6vw, 150px); line-height: 1.02; }
+.te-riga { font-size: clamp(52px, 6.6vw, 128px); line-height: 1.04; white-space: nowrap; }
+.te-titolo { left: 5vw; margin-top: -8.4vw; }
+.te-sx { left: 6vw; margin-top: -7vw; }
+.te-dx { right: 5vw; margin-top: -6vw; text-align: right; }
+.te-dx .te-riga { font-size: clamp(40px, 4.7vw, 92px); }
+
 .te-cue {
   position: absolute;
   left: 50%;
-  bottom: 5vh;
+  bottom: 4vh;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  font: 500 11px/1 var(--sans);
-  letter-spacing: 0.34em;
+  font: 700 13px/1 var(--te-font);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: rgba(232, 199, 122, 0.8);
+  color: var(--te-vino);
   pointer-events: none;
 }
 .te-cue i {
-  width: 1px;
-  height: 42px;
-  background: linear-gradient(to bottom, #e8c77a, transparent);
+  width: 3px;
+  height: 34px;
+  border-radius: 3px;
+  background: var(--te-vino);
   animation: te-cue 1.8s ease-in-out infinite;
   transform-origin: top;
 }
@@ -130,78 +116,98 @@
   60% { transform: scaleY(1); opacity: 1; }
   100% { transform: scaleY(1); opacity: 0; }
 }
+
 .te-fine {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 11vh;
+  bottom: 7vh;
   text-align: center;
   opacity: 0;
   pointer-events: none;
 }
-.te-fine button {
-  font: 400 clamp(17px, 1.6vw, 22px)/1 var(--serif);
-  letter-spacing: 0.24em;
+.te-piccolo {
+  margin: 0 0 14px;
+  font: 700 13px/1.2 var(--te-font);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: #1a0f08;
-  background: linear-gradient(180deg, #f6dc9a, #d4a24a);
+  color: var(--te-vino);
+}
+.te-fine button {
+  font: 800 clamp(18px, 1.7vw, 24px)/1 var(--te-font);
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: var(--te-rosso);
   border: 0;
   border-radius: 999px;
-  padding: 17px 46px;
+  padding: 18px 52px;
   cursor: pointer;
-  box-shadow: 0 0 36px rgba(232, 199, 122, 0.35);
-  transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.3s ease;
+  box-shadow: 0 8px 0 #8d0b22;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
-.te-fine button:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 0 52px rgba(232, 199, 122, 0.55);
-}
+.te-fine button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 0 #8d0b22; }
+.te-fine button:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 3px 0 #8d0b22; }
 .te-fine button:disabled {
   cursor: default;
-  color: #e8c77a;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgba(232, 199, 122, 0.45);
-  letter-spacing: 0.12em;
-  text-transform: none;
-  font-style: italic;
-}
-@media (max-width: 700px) {
-  .te-sx, .te-dx {
-    left: 7vw;
-    right: 7vw;
-    max-width: none;
-    top: auto;
-    bottom: 17vh;
-    margin-top: 0;
-    text-align: left;
-  }
-  .te-centro { top: 16%; }
-}
-.te-fine .te-piccolo {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.85);
+  color: var(--te-rosso);
+  background: #fff0f3;
+  box-shadow: inset 0 0 0 2px var(--te-rosso);
+  letter-spacing: 0;
 }
 
-/* ---- Cuore: pop, rosa e rosso, caratteri tondi e pieni ---- */
-.te-s-cuore { background: #f9c9d4; color: #b3122e; font-family: 'Arial Rounded MT Bold', 'Nunito', 'Segoe UI', var(--sans); }
-.te-s-cuore .te-velo { background: linear-gradient(to bottom, rgba(249, 201, 212, 0.45), transparent 18%, transparent 78%, rgba(249, 201, 212, 0.5)); }
-.te-s-cuore .te-top, .te-s-cuore .te-cue, .te-s-cuore .te-piccolo { color: #b3122e; }
-.te-s-cuore .te-bar { background: rgba(179, 18, 46, 0.25); }
-.te-s-cuore .te-bar b, .te-s-cuore .te-cue i { background: #b3122e; }
-.te-s-cuore .te-testo { text-shadow: 0 0 22px rgba(255, 230, 236, 0.8); }
-.te-s-cuore h1 {
-  font: 800 clamp(48px, 8vw, 140px)/0.9 'Arial Rounded MT Bold', 'Nunito', 'Segoe UI', var(--sans);
-  letter-spacing: -0.03em;
-  text-transform: none;
-  background: none;
-  color: #c8102e;
+@media (max-width: 700px) {
+  .te-titolo { left: 0; right: 0; top: 11%; margin-top: 0; text-align: center; }
+  .te-sx, .te-dx { left: 0; right: 0; top: 11%; margin-top: 0; text-align: center; }
 }
-.te-s-cuore .te-riga {
-  font: 800 clamp(38px, 5.2vw, 90px)/0.98 'Arial Rounded MT Bold', 'Nunito', 'Segoe UI', var(--sans);
-  font-style: normal;
-  letter-spacing: -0.02em;
-  color: #c8102e;
+
+/* ---- caricamento: una tazza che si riempie di te'. Si muovono solo transform, cosi' resta fluida anche mentre
+   il computer prepara il mondo. ---- */
+.te-carica {
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: linear-gradient(120deg, #cdb0e6 0%, #f9c9d4 42%, #f9c9d4 62%, #ef8f9b 100%);
+  transition: opacity 0.7s ease, visibility 0s linear 0.7s;
 }
-.te-s-cuore .te-fine button { font-family: inherit; font-weight: 800; color: #fff; background: #c8102e; box-shadow: 0 10px 0 #8d0b22; }
-.te-s-cuore .te-fine button:hover:not(:disabled) { box-shadow: 0 12px 0 #8d0b22; }
-.te-s-cuore .te-fine button:disabled { color: #c8102e; background: #fff0f3; box-shadow: inset 0 0 0 2px #c8102e; font-style: normal; }
-.te-s-cuore .te-fine .te-piccolo { text-shadow: 0 0 12px #fff; }
+.te-carica.via { opacity: 0; visibility: hidden; pointer-events: none; }
+.te-tazza { position: relative; width: 168px; height: 150px; margin-right: 34px; }
+.te-tazza__manico {
+  position: absolute;
+  left: 152px;
+  top: 30px;
+  width: 52px;
+  height: 72px;
+  border: 14px solid #fff;
+  border-left-color: transparent;
+  border-radius: 10px 40px 40px 10px;
+}
+.te-tazza__corpo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 10px solid #fff;
+  border-radius: 14px 14px 46px 46px;
+  box-shadow: 0 16px 0 -4px rgba(109, 6, 32, 0.14);
+}
+.te-tazza__te { position: absolute; inset: 0; transition: transform 0.7s cubic-bezier(0.3, 0.7, 0.3, 1); }
+.te-tazza__onda {
+  position: absolute;
+  left: 0;
+  top: -11px;
+  width: 444px;
+  height: 170px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='148' height='12'%3E%3Cpath d='M0 6 Q37 -6 74 6 T148 6 V12 H0Z' fill='%23c8102e'/%3E%3C/svg%3E") repeat-x 0 0 / 148px 12px,
+    linear-gradient(#c8102e, #8f1a5c) 0 11px / 100% 100% no-repeat;
+  animation: te-onda 2.4s linear infinite;
+}
+@keyframes te-onda { to { transform: translateX(-148px); } }
+.te-carica__n {
+  margin: 34px 0 0;
+  font: 800 clamp(46px, 6vw, 76px)/1 var(--te-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--te-vino);
+}
+.te-carica__t { margin: 12px 0 0; font: 700 17px/1.3 var(--te-font); color: var(--te-vino); }

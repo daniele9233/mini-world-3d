@@ -48,6 +48,7 @@ export async function launch({ width = 1920, height = 1080, uncapped = false, au
 export async function openGame(page, base, query = 'auto=1&hud=0', timeout = 180000) {
   await page.goto(`${base}/?${query}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__olw && window.__olw.ready === true, null, { timeout, polling: 250 });
+  await page.waitForFunction(() => window.__olw.complete !== false, null, { timeout, polling: 250 });
   const renderer = await page.evaluate(() => {
     const c = document.createElement('canvas').getContext('webgl2');
     const ext = c?.getExtension('WEBGL_debug_renderer_info');

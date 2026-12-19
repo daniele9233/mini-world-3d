@@ -246,7 +246,7 @@ strip_p0_riserva1()
 # ---------------------------------------------------------------- update planet.json and colliders.glb
 pj_path = os.path.join(OUT, 'planet.json')
 pj = json.load(open(pj_path))
-ar = [a for a in pj.get('files', {}).get('areas', []) if not a['name'].startswith('roma_')]
+ar = [a for a in pj.get('files', {}).get('areas', []) if not a['name'].startswith('roma_mangiatoia')]
 ar += entries
 pj.setdefault('files', {})['areas'] = ar
 json.dump(pj, open(pj_path, 'w'), indent=1)

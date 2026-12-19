@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { leggero } from './tools/leggero';
 
 /** Dev-only endpoint: saves Daniele's clicked 3D feedback pins + annotated screenshots to reports/feedback_pins.json. */
 function feedbackPlugin(): Plugin {
@@ -51,7 +52,7 @@ function feedbackPlugin(): Plugin {
 /** Every file under public/, as URLs. Baked into the build so that optional assets are never requested in vain. */
 function publicFiles(dir = 'public', base = ''): string[] {
   if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+  return readdirSync(dir, { withFileTypes: true }).filter((e) => e.name !== 'avatar_prove').flatMap((e) =>
     e.isDirectory() ? publicFiles(join(dir, e.name), `${base}/${e.name}`) : [`${base}/${e.name}`],
   );
 }
@@ -63,7 +64,7 @@ function publicFiles(dir = 'public', base = ''): string[] {
 const testing = process.env.OLW_TEST === '1';
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), ...(command === 'serve' ? [feedbackPlugin()] : [])],
+  plugins: [react(), leggero(), ...(command === 'serve' ? [feedbackPlugin()] : [])],
   define: { __OLW_FILES__: command === 'build' ? JSON.stringify(publicFiles()) : 'null' },
   server: {
     port: 5210,

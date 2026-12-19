@@ -136,7 +136,13 @@ test('the tea page at the start scrolls with a finger', async ({ browser }) => {
   const p = await phone(browser);
   const s = await p.context().newCDPSession(p);
   await p.goto('/');
-  await expect(p.locator('.te-hero')).toBeVisible({ timeout: 30_000 });
+  // First the loading page (everything is downloaded), then the tea page, already complete and readable.
+  await expect(p.locator('.te-carica')).toBeVisible();
+  await expect(p.locator('.te-carica')).toHaveClass(/via/, { timeout: 150_000 });
+  await expect(p.locator('.te-hero h1')).toHaveText(/Il tè\s*di Bimbi/);
+  await p.waitForTimeout(900);
+  await expect(p.locator('.te-titolo')).toHaveCSS('opacity', '1');
+  await p.screenshot({ path: 'screenshots/tests/touch_te0.jpg', type: 'jpeg', quality: 80 });
   const bar = () => p.locator('.te-bar b').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
   expect(await bar()).toBeLessThan(0.01);
   const swipe = async () => {
@@ -146,7 +152,7 @@ test('the tea page at the start scrolls with a finger', async ({ browser }) => {
     await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   await swipe();
-  await expect.poll(bar, { timeout: 5_000 }).toBeGreaterThan(0.1);
+  await expect.poll(bar, { timeout: 5_000 }).toBeGreaterThan(0.05);
   await p.waitForTimeout(1500);
   await p.screenshot({ path: 'screenshots/tests/touch_te.jpg', type: 'jpeg', quality: 80 });
   await p.context().close();

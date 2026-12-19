@@ -5,21 +5,21 @@
  * In development Vite answers missing paths with index.html, in production the list of shipped files is baked in by
  * vite.config.ts (`__OLW_FILES__`), so no request is made for something that is not there.
  */
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { inGzip } from '../world/pacchetti';
+import { lettoreGltf, scarica } from '../world/scarica';
 
 declare const __OLW_FILES__: string[] | null;
 
 const FILES: ReadonlySet<string> | null =
   typeof __OLW_FILES__ !== 'undefined' && __OLW_FILES__ ? new Set(__OLW_FILES__) : null;
 
-const loader = /* @__PURE__ */ (() => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder))();
-
 const path = (url: string) => import.meta.env.BASE_URL.replace(/\/$/, '') + url;
 
 /** Fetch a file that may be missing. `onProgress` gets 0..1. */
 export async function fetchOptional(url: string, onProgress?: (f: number) => void): Promise<ArrayBuffer | null> {
   if (FILES && !FILES.has(url)) return null;
+  if (inGzip(url)) return scarica(url, onProgress).catch(() => null);
   const res = await fetch(path(url)).catch(() => null);
   if (!res || !res.ok) return null;
   if ((res.headers.get('content-type') ?? '').includes('text/html')) {
@@ -64,7 +64,7 @@ export async function loadGltf(url: string, onProgress?: (f: number) => void): P
   const buf = await fetchOptional(url, onProgress);
   if (!buf || buf.byteLength < 20) return null;
   if (new DataView(buf).getUint32(0, true) !== 0x46546c67) return null;
-  return loader.parseAsync(buf, path(url.slice(0, url.lastIndexOf('/') + 1)));
+  return lettoreGltf().parseAsync(buf, path(url.slice(0, url.lastIndexOf('/') + 1)));
 }
 
 /** Whether an image of the story exists (checked by loading it). */
